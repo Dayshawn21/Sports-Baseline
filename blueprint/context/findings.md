@@ -1,5 +1,29 @@
 # Findings
 
+### F-79 [P2] open - Sport slate clock states stop advancing while the page stays open
+
+**File:** web/src/pages/NbaSlatePage.tsx:37; web/src/pages/NhlSlatePage.tsx:35; web/src/pages/NflIntelligencePage.tsx:70
+**Found:** 2026-11-29 by /audit (scope: full, partial coverage; lenses: quality, security, performance, tests)
+**Why it matters:** These pages capture `new Date()` inside memoized derivations whose dependencies are server data, with no clock tick. The slate queries have no refetch interval and window-focus refresh is disabled in `main.tsx:16`. Leaving a page open across tipoff or kickoff keeps upcoming states, remaining counts, gap links and odds-age checks at their earlier values until data changes or the page remounts. A five-minute `staleTime` does not itself schedule a refetch. NFL's digest is also memoized only by `games`, so an unrelated render cannot expire its started-game rows.
+**Suggested fix:** Use a shared minute clock as a dependency of time-sensitive slate derivations, including digest eligibility, remaining counts and stale-odds checks. Verify a page left open across a fixed game start; keep server refresh policy separate from the local clock.
+**Resolution:**
+
+### F-80 [P2] open - Home NBA gaps survive tipoff despite the home clock advancing
+
+**File:** web/src/hooks/useHomeData.ts:83; web/src/utils/homeSources.ts:236
+**Found:** 2026-11-29 by /audit (scope: full, partial coverage; lenses: quality, security, performance, tests)
+**Why it matters:** Home recomputes its NBA source every minute, but passes the cached gap items through `nbaSlateDigest` without checking their `startUtc`. `nbaSource` uses `now` for the schedule but filters gaps only for zero values. Thus a row loaded before tip remains in Largest gaps after tip, even while the same card removes the game from its upcoming schedule. The gaps query has no periodic refetch. A local Vite SSR reproduction confirmed the same nonzero digest row remains at both an earlier and much later `now`.
+**Suggested fix:** Filter the raw NBA gap items by `startUtc > now` before converting them to display strings. Add a fixed-time regression case that advances the home clock across tipoff without changing the response.
+**Resolution:**
+
+### F-81 [P2] fixed - Cancelling a partial Ask round releases its spend reservation without counting the round
+
+**File:** api/app/services/ask/loop.py:126; api/app/services/ask/answer_stream.py:52
+**Found:** 2026-11-29 by /audit (scope: full, partial coverage; lenses: quality, security, performance, tests)
+**Why it matters:** `run_ask` adds usage only after the entire provider stream finishes and `get_final_message()` returns. A disconnect while text is being generated cancels that round before `usage.add`. `ask_frames` then settles only previous completed rounds; if the first round was interrupted, `record_question` releases the entire hold and logs no request even though text has already been generated. Repeated partial cancellations therefore undercount activity against the in-memory spend cap. Existing cancellation tests cover silence and previously completed rounds, not partial usage in the interrupted round. Actual provider billing was not measured.
+**Suggested fix:** Track usage from provider stream events or snapshots during the round and settle it on cancellation. If final usage is unavailable after a request starts, conservatively retain the appropriate reservation rather than treating it as a request that never reached the provider. Add a partial-stream cancellation regression case with a fake provider.
+**Resolution:** Fixed on `fix/ask-cancel-hold` (2026-11-29): `AskUsage.round_in_flight` is set when a round's stream opens and cleared when its usage is added; a cancel with a round in flight settles the full worst-case hold (`partial=1` in the log). Regression tests for a cancel in round 1 and round 2 in `tests/test_ask_route.py`. Awaiting /audit re-review.
+
 > **Generated file.** The findings ledger: review findings raised by `/audit`
 > against the work in progress, each with a durable ID, severity (P0-P3), and
 > status. `/implement` marks repaired findings `fixed`, a later `/audit` pass

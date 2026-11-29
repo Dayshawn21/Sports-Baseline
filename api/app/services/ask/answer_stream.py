@@ -48,18 +48,22 @@ def record_question(
     usage: AskUsage, stop: str, tools: list[str], ms: int, settings: Settings, reservation: Reservation,
 ) -> None:
     """Settle the question's reservation to its cost and log it. Never the
-    question, the answer or the client IP: Ask stores no user data."""
-    if usage.requests == 0:
+    question, the answer or the client IP: Ask stores no user data.
+
+    A cancel that cuts a round off settles the whole hold: that round was billed,
+    and the hold is the question's worst case, so the cap can never undercount it."""
+    partial = stop == "cancelled" and usage.round_in_flight
+    if usage.requests == 0 and not partial:
         reservation.release()
         return
-    cost = estimate_cost_usd(usage, ask_prices(settings))
+    cost = reservation.amount_usd if partial else estimate_cost_usd(usage, ask_prices(settings))
     total = reservation.settle(cost)
     logger.info(
         "ask question stop=%s requests=%d input=%d output=%d cache_read=%d cache_write=%d "
-        "cost_usd=%.6f spent_today_usd=%.4f tools=%s ms=%d",
+        "cost_usd=%.6f spent_today_usd=%.4f tools=%s ms=%d partial=%d",
         stop, usage.requests, usage.input_tokens, usage.output_tokens,
         usage.cache_read_input_tokens, usage.cache_creation_input_tokens,
-        cost, total, ",".join(tools), ms,
+        cost, total, ",".join(tools), ms, int(partial),
     )
 
 

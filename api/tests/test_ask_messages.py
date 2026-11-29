@@ -55,6 +55,15 @@ def test_new_usage_is_all_zero():
     assert AskUsage() == AskUsage(0, 0, 0, 0, 0)
 
 
+def test_a_round_is_in_flight_from_start_until_its_usage_is_added():
+    usage = AskUsage()
+    assert not usage.round_in_flight
+    usage.start_round()
+    assert usage.round_in_flight and usage.requests == 0
+    usage.add(Usage(input_tokens=10, output_tokens=1))
+    assert not usage.round_in_flight and usage.requests == 1
+
+
 @pytest.mark.parametrize(("reason", "stop"), [
     ("end_turn", "answered"),
     ("max_tokens", "truncated"),

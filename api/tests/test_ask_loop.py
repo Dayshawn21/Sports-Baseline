@@ -479,4 +479,5 @@ def test_a_caller_owned_usage_keeps_the_rounds_before_a_failure(ran):
     usage = AskUsage()
     with pytest.raises(RuntimeError):
         asyncio.run(run_ask(client, QUESTION, CTX, SETTINGS, usage=usage))
-    assert usage == AskUsage(requests=1, input_tokens=900, output_tokens=60)
+    # The failed second round opened but never reported usage.
+    assert usage == AskUsage(requests=1, input_tokens=900, output_tokens=60, round_in_flight=True)

@@ -38,8 +38,15 @@ class AskUsage:
     output_tokens: int = 0
     cache_read_input_tokens: int = 0
     cache_creation_input_tokens: int = 0
+    # Set from opening a round's stream until its usage is added: a round cut off
+    # in between was billed, but its tokens are never known.
+    round_in_flight: bool = False
+
+    def start_round(self) -> None:
+        self.round_in_flight = True
 
     def add(self, usage: Usage) -> None:
+        self.round_in_flight = False
         self.requests += 1
         self.input_tokens += usage.input_tokens
         self.output_tokens += usage.output_tokens

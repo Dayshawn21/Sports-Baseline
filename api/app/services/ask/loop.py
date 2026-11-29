@@ -114,6 +114,7 @@ async def run_ask(
     tool_rounds = 0
     while True:
         final = tool_rounds == settings.ask_max_tool_iterations
+        usage.start_round()
         async with client.messages.stream(
             model=settings.ask_model,
             max_tokens=settings.ask_max_tokens,

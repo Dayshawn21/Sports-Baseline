@@ -334,10 +334,30 @@ def test_a_disconnect_after_a_round_records_it_as_cancelled(caplog, ran):
     seen = asyncio.run(run())
 
     assert [event for event, _ in _frames("".join(seen))] == ["tool_start", "tool_end"]
-    assert guardrails.spend.spent(NOW.date()) == pytest.approx(0.00012)
+    # Round 2 was cut off mid-stream, so the whole hold stands, not round 1's 0.00012 (F-81).
+    assert guardrails.spend.spent(NOW.date()) == pytest.approx(RESERVE)
     assert guardrails.spend.held(NOW.date()) == 0.0
     [line] = _question_lines(caplog)
     assert "stop=cancelled requests=1" in line
+    assert line.endswith("partial=1")
+
+
+def test_a_disconnect_during_the_first_round_keeps_the_hold(caplog):
+    caplog.set_level(logging.INFO, logger=QUESTION_LOG)
+    fake = HangingClient()
+
+    async def run():
+        frames = _frames_for(fake, FakeSessions())
+        await anext(frames)  # a ping: the stream is open, no usage yet
+        await frames.aclose()
+
+    asyncio.run(run())
+
+    assert guardrails.spend.spent(NOW.date()) == pytest.approx(RESERVE)
+    assert guardrails.spend.held(NOW.date()) == 0.0
+    [line] = _question_lines(caplog)
+    assert "stop=cancelled requests=0" in line
+    assert line.endswith("partial=1")
 
 
 def test_a_question_that_never_reached_claude_records_nothing(caplog):
