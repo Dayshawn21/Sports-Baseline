@@ -8,13 +8,6 @@
 **Suggested fix:** Confirm billing for a mid-stream provider error. If it is billed, apply the same partial-round settle when the error arrives after the stream opened (any `round_in_flight` stop other than an error raised on open, such as a 429 before the first event).
 **Resolution:**
 
-### F-84 [P3] fixed - The Ask docs still say a cut-off round is not counted
-
-**File:** docs/commands.md:335-340
-**Found:** 2026-11-29 by /audit (scope: commit 43d1c7b6; lenses: quality, security, performance, tests)
-**Why it matters:** Since F-81 and F-82, a disconnect that cuts a round off adds that round at one request's worst case and logs `partial=1`. The Ask notes still document the log line without `partial=` and end with "A round cut off mid-stream by a disconnect is not counted", which now states the opposite of the code. The hold paragraph above it (lines 322-327) also lists only the release cases.
-**Suggested fix:** Add `partial=` to the documented log line and replace the last sentence with what a cut-off round now costs (the finished rounds plus one request's worst case, capped at the hold).
-**Resolution:** Fixed on `fix/ask-docs-partial-round` (2026-11-29): `docs/commands.md` now describes the cut-off round charge and documents `partial=` in the log line; the `ask_frames` `finally` comment says `round_in_flight` still marks a cut-off round; the local study guide's limit 5 is rewritten (unstaged). Awaiting /audit re-review.
 
 > **Generated file.** The findings ledger: review findings raised by `/audit`
 > against the work in progress, each with a durable ID, severity (P0-P3), and

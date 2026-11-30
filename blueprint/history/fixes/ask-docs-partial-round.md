@@ -48,3 +48,13 @@ Must not break: anything. This is text only, apart from one code comment.
 - Run the Ask tests (the comment edit touches a source file):
   `cd api && .venv\Scripts\python.exe -m pytest tests/test_ask_route.py -q`
 - Then the full Verify command before `/complete`.
+
+## Findings
+
+### ask-docs-partial-round/F-84 [P3] closed - The Ask docs still say a cut-off round is not counted
+
+**File:** docs/commands.md:335-340
+**Found:** 2026-11-29 by /audit (scope: commit 43d1c7b6; lenses: quality, security, performance, tests)
+**Why it matters:** Since F-81 and F-82, a disconnect that cuts a round off adds that round at one request's worst case and logs `partial=1`. The Ask notes still document the log line without `partial=` and end with "A round cut off mid-stream by a disconnect is not counted", which now states the opposite of the code. The hold paragraph above it (lines 322-327) also lists only the release cases.
+**Suggested fix:** Add `partial=` to the documented log line and replace the last sentence with what a cut-off round now costs (the finished rounds plus one request's worst case, capped at the hold).
+**Resolution:** Fixed on `fix/ask-docs-partial-round` (2026-11-29): `docs/commands.md` now describes the cut-off round charge and documents `partial=` in the log line; the `ask_frames` `finally` comment says `round_in_flight` still marks a cut-off round; the local study guide's limit 5 is rewritten (unstaged). Closed by /audit re-review (2026-11-29, scope: commit 804f2fbb, all lenses): each claim checked against `record_question` and settings (one request $0.003524, hold $0.021144, log line ends `ms= partial=`); the `finally` comment matches the cancel path; the F-82 archive move kept the ledger at 27 entries. One nuance left as is: `start_round()` runs just before the stream opens, so a disconnect while the request is still connecting is charged rather than released, which the doc's "before the stream starts" reads loosely over.
