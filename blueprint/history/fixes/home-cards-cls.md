@@ -142,3 +142,33 @@ keep no next block.
   and the cards do not jump when the slates arrive.
 - After deploy (outside this fix): production Lighthouse mobile runs, compared
   with the earlier median CLS of about 0.12.
+
+## Post-deploy Lighthouse (2026-11-29)
+
+Production after this fix (`60487c18`) and the desktop follow-up (`d71d1100`)
+deployed: the live `HomePage` chunk carries `home-status__pending` and both
+two-line `min-height` rules. Lighthouse 13.6 mobile, one warm-up (score 72,
+CLS 0.024), then eight runs:
+
+| Run | Score | CLS | FCP | LCP (sim.) | TBT | LCP (obs.) |
+|---|---|---|---|---|---|---|
+| 1 | 75 | 0.052 | 2.30 s | 3.53 s | 510 ms | 947 ms |
+| 2 | 69 | 0.049 | 2.49 s | 3.42 s | 755 ms | 1049 ms |
+| 3 | 61 | 0.051 | 2.85 s | 3.52 s | 1160 ms | 1954 ms |
+| 4 | 58 | 0.051 | 3.18 s | 3.95 s | 1145 ms | 1499 ms |
+| 5 | 62 | 0.051 | 2.98 s | 3.66 s | 1037 ms | 1527 ms |
+| 6 | 64 | 0.051 | 2.85 s | 3.68 s | 893 ms | 1289 ms |
+| 7 | 77 | 0.000 | 2.19 s | 3.80 s | 410 ms | 815 ms |
+| 8 | 77 | 0.000 | 2.25 s | 3.68 s | 423 ms | 820 ms |
+| **Median** | **66.5** | **0.051** | **2.67 s** | **3.67 s** | **824 ms** | **1169 ms** |
+
+- **CLS 0.12 to 0.051**, under the 0.1 limit in every run.
+- **What is left:** in runs 1-6 Lighthouse names one shift, the NHL card
+  (0.049, plus 0.002 from Barlow Condensed loading). Every NHL game was in
+  progress, so the loaded card read "2 in progress" with no upcoming game and
+  no Next block: it shrank from the reserved 174 px to 122 px and the tennis
+  card below moved up 52 px. A ready card with nothing next drops the reserved
+  block by design (quiet cards keep none), and that case is now the one source.
+- **Score is not comparable** to the 2026-11-23 median of 83: TBT ran 410-1160
+  ms against 224, and FCP 2.19-3.18 s, most likely because the machine running Lighthouse was
+  under load. Runs 7 and 8 (TBT about 420 ms) scored 77.

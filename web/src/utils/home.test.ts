@@ -38,8 +38,8 @@ describe('todayStatus and sportNoun', () => {
       .toEqual({ when: 'Tue Nov 3 · 11:00 AM CT', refreshed: ' · slates refreshed 10:30 AM', pending: false })
   })
 
-  it('holds a widest-time placeholder until a slate loads', () => {
-    expect(todayStatus(NOW, null)).toEqual({ when: 'Tue Nov 3 · 11:00 AM CT', refreshed: ' · slates refreshed 12:00 PM', pending: true })
+  it('holds the current time as a pending placeholder until a slate loads', () => {
+    expect(todayStatus(NOW, null)).toEqual({ when: 'Tue Nov 3 · 11:00 AM CT', refreshed: ' · slates refreshed 11:00 AM', pending: true })
   })
 
   it('takes the newest load time and ignores slates that have not loaded', () => {

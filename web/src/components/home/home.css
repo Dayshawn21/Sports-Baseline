@@ -93,6 +93,11 @@
   border-top: 1px solid var(--border-subtle);
 }
 
+/* Kept empty when nothing is next, so the card's height never changes; no divider over blank space. */
+.home-card__next:empty {
+  border-top-color: transparent;
+}
+
 .home-card__links {
   display: flex;
   align-items: center;
