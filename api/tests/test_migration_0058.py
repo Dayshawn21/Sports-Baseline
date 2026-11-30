@@ -7,12 +7,12 @@ from alembic.operations import Operations
 
 
 def _offline_sql(direction: str) -> str:
-    path = Path(__file__).parents[1] / "app/db/migrations/versions/0057_tennis_elo_experiment_v4.py"
-    spec = importlib.util.spec_from_file_location("migration_0057", path)
+    path = Path(__file__).parents[1] / "app/db/migrations/versions/0058_tennis_elo_experiment_v4.py"
+    spec = importlib.util.spec_from_file_location("migration_0058", path)
     assert spec is not None and spec.loader is not None
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
-    assert (migration.revision, migration.down_revision) == ("0057", "0056")
+    assert (migration.revision, migration.down_revision) == ("0058", "0057")
     buffer = StringIO()
     context = MigrationContext.configure(dialect_name="postgresql", opts={"as_sql": True, "output_buffer": buffer})
     with Operations.context(context):

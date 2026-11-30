@@ -96,15 +96,15 @@ Notes for the owner to decide.
 
 - [x] **Step 2 - Pin v4 (code, tests, migration file).**
   `EXPERIMENT`, `IDENTITY_VERSION`, `SPEC_APPROVED_ON`, `RULE["identity"]`;
-  migration `0057` (constraint admits v1 to v4; downgrade refuses with v4
-  rows) with `tests/test_migration_0057.py`; `tennis_elo_experiment.json`
+  migration `0058` after Ask retrieval's `0057_doc_chunks` (constraint admits v1 to v4; downgrade refuses with v4
+  rows) with `tests/test_migration_0058.py`; `tennis_elo_experiment.json`
   rewritten from `runtime_pins` with `identity_contract` and
   `activated_at: null`; README experiment history; tests that hardcoded v3.
   *Done when:* pytest passes, including the committed-pins guard.
 
 - [x] **Step 3 - Verify.** `npm --prefix web run verify && cd api && python -m pytest`.
 
-- [ ] **Step 4 - Apply migration 0057 (owner, shared Neon, separate yes).**
+- [ ] **Step 4 - Apply migration 0058 (owner, shared Neon, separate yes).**
   *Done when:* the constraint admits v4 and v1 to v3 row counts are unchanged.
 
 - [ ] **Step 5 - Activate v4 (owner, separate yes).** Record a reviewed
@@ -128,7 +128,7 @@ Notes for the owner to decide.
   `test_committed_v4_pins_the_identity_contract_and_starts_with_no_amendments`.
 - Verify passed: web verify (typecheck, tests, build) and API 6,687 passed.
 - Merging and pushing with `activated_at: null` unblocks the daily refresh on
-  its own; the scheduled freeze skips while v4 is inactive, so migration 0057
+  its own; the scheduled freeze skips while v4 is inactive, so migration 0058
   is needed only before activation.
 
 ## Notes
