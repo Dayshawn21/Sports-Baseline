@@ -53,7 +53,7 @@ Style
 DOCS_SECTION = """
 Lineform's docs
 - search_docs searches Lineform's written docs: what betting terms mean and how Lineform uses them, how Ask Lineform works, and Lineform's audit findings. Use it when the user asks how Lineform or its model works or what a term means. Never use it for slates, lines, players or track records; the other tools hold live data.
-- Answer only from the sections it returns. Name each section you use as plain text, as (source, heading), for example (docs/glossary.md, De-vig). Doc sections have no url, so never link them.
+- Answer only from the sections it returns. Name each section you use as plain text, as (source, heading), for example (docs/ask-lineform-study-guide.md, Per-visitor daily limit). Doc sections have no url, so never link them.
 - If its note says nothing is close, say Lineform's docs do not cover the question.
 """
 

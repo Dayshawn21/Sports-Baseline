@@ -119,10 +119,12 @@ search), plus the 10 answerable questions searched directly:
 The answer checks are each case's required facts, links and stop reason. Its
 "must call `search_docs`" rule is left out so the rows are scored alike,
 since only the search rows can call it. One caveat on the "cited" column:
-the prompt's citation example, `(docs/glossary.md, De-vig)`, is also the
-expected answer of one eval case. The two runs that cited it (search with
-full-sentence queries, and every doc in the prompt) may owe that one
-citation to the example; the first search version did not cite it.
+when these runs were made, the prompt's citation example,
+`(docs/glossary.md, De-vig)`, was also the expected answer of one eval case.
+The two runs that cited it (search with full-sentence queries, and every doc
+in the prompt) may owe that one citation to the example; the first search
+version did not cite it. The example now names a section no case expects,
+and a test keeps it that way; these runs have not been repeated since.
 
 Searching each question directly put the right section in the top 4 for
 10 of 10 (first for 8). The first version's one miss was the distance

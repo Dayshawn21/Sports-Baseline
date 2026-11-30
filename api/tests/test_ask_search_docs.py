@@ -98,7 +98,8 @@ def test_with_search_only_the_tool_and_its_section_are_added():
     assert tools.TOOLS_WITH_SEARCH[:-1] == tools.TOOLS
     assert tools.TOOLS_WITH_SEARCH[-1]["name"] == "search_docs"
     assert SYSTEM_WITH_SEARCH[0]["text"] == SYSTEM_PROMPT + DOCS_SECTION
-    for rule in ("never link them", "(docs/glossary.md, De-vig)", "do not cover the question"):
+    for rule in ("never link them", "(docs/ask-lineform-study-guide.md, Per-visitor daily limit)",
+                 "do not cover the question"):
         assert rule in DOCS_SECTION
     assert "2026" not in DOCS_SECTION and "{" not in DOCS_SECTION
 
@@ -114,3 +115,19 @@ def test_the_loop_sends_the_variant_matching_the_context(docs, tools_sent, syste
     expected_system = SYSTEM if system_sent == "SYSTEM" else SYSTEM_WITH_SEARCH
     assert request["tools"] is getattr(tools, tools_sent)
     assert request["system"] is expected_system
+
+
+def test_no_citation_example_is_an_eval_case_answer():
+    """F-87: a prompt example that is a case's expected pair hands that case its citation."""
+    import json
+    from pathlib import Path
+
+    from app.core.ask_docs import FULL_CONTEXT_INTRO
+
+    path = Path(__file__).resolve().parents[1] / "app" / "evals" / "ask_retrieval_questions.json"
+    cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
+    pairs = {(s["source"], s["heading"]) for case in cases for s in case.get("expect_sources", [])}
+    assert pairs
+    for source, heading in pairs:
+        for prompt in (DOCS_SECTION, FULL_CONTEXT_INTRO):
+            assert f"({source}, {heading})" not in prompt

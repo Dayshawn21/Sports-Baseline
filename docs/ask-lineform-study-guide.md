@@ -740,7 +740,9 @@ cut-off or margin rule could fix it. The cut-off stayed, and the tool now
 asks for the user's question as a full sentence. The rerun with search
 passed 10 of 10 answerable cases and cited 10 of 10, at $0.00079 a question;
 one not-covered case failed on its wording rule where it had passed before.
-One caveat on the citation counts: the prompt's citation example,
-`(docs/glossary.md, De-vig)`, is also one case's expected answer. The rerun
-and the every-doc run both cited it, so that one citation may come from the
-example; the first search run did not cite it.
+One caveat on the citation counts: in these runs the prompt's citation
+example, `(docs/glossary.md, De-vig)`, was also one case's expected answer.
+The rerun and the every-doc run both cited it, so that one citation may come
+from the example; the first search run did not cite it. The example now
+names a section no case expects (a test checks it), and the runs have not
+been repeated with it.

@@ -58,7 +58,7 @@ Lineform's docs (complete)
 Lineform works, and Lineform's audit findings. Use them when the user asks how Lineform or its model works or what \
 a term means. Never use them for slates, lines, players or track records; the tools hold live data.
 - Answer only from these sections. Name each section you use as plain text, as (source, heading), for example \
-(docs/glossary.md, De-vig). Doc sections have no url, so never link them.
+(docs/ask-lineform-study-guide.md, Per-visitor daily limit). Doc sections have no url, so never link them.
 - If no section covers the question, say Lineform's docs do not cover it.
 """
 
