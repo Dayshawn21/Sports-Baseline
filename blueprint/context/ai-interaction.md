@@ -61,10 +61,10 @@ something done.
    normalized. See the Testing section of `coding-standards.md` for the gate.
    Run `/ci` separately when you want one Verify command and matching automatic
    GitHub checks; CI setup is not part of this feature loop.
-6. **Try manually (optional)** - Run `/try` when you want a human walkthrough:
-   what to start, where to go, what to click or run, what to expect, and what
-   would count as wrong. `/check` proves behavior from the agent side; `/try`
-   gives you the manual review path.
+6. **Try manually (optional)** - Run `/check guide` when you want a human
+   walkthrough: what to start, where to go, what to click or run, what to
+   expect, and what would count as wrong. Plain `/check` proves behavior from
+   the agent side; `/check guide` gives you the manual review path.
 7. **Audit (optional)** - Run `/audit` when you want a read-only code quality pass
    before closing a feature or after a larger automated run. It checks for
    duplication, dead code, missing tests for logic, standards drift, and
@@ -89,10 +89,8 @@ something done.
 12. **Squash-merge** - `/complete` squash-merges the branch to main (explicit yes)
     and deletes it, so the feature lands as one commit. Then it must ask
     separately before pushing main; merge approval does not approve a push.
-13. **Release prep (optional)** - run `/release render` or `/release vercel`
-    after a completed feature or milestone when you want local provider config,
-    env var review, build/start checks, and a smoke-test path. `/release` must
-    stop before deploy, remote service creation, remote env changes, push, or
+13. **Deploy changes** - deployment setup is a build-plan feature or a `/fix`.
+    Stop before deploy, remote service creation, remote env changes, push, or
     publish unless the user gives a separate yes in the current chat.
 
 **Resuming after a context clear.** Progress lives in files, not the chat:

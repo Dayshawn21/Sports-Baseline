@@ -1,11 +1,8 @@
 # Current Feature
 
-> **Nothing in progress.**
+> **Generated file.** Holds the one feature or fix being built in this checkout. Run
+> `/feature <number-or-name>` to spec a build-plan feature, or `/fix "<bug>"` for
+> an ad-hoc fix. Build one thing at a time in this checkout; `/complete` archives
+> it under `blueprint/history/` and resets this file.
 
-> Run `/feature` to spec the next item from `blueprint/build-plan.md`, `/fix` to
-> document an ad-hoc bug or small change, or `/rollback` to plan the reversal of
-> a completed feature. Any of them overwrites this file with the active spec,
-> and `/complete` archives it to `blueprint/history/` and resets this stub.
-
-Completed work lives in `blueprint/history/features/`,
-`blueprint/history/fixes/`, and `blueprint/history/rollbacks/`.
+_Nothing in progress. Run `/feature` or `/fix` to start._

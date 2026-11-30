@@ -1,10 +1,23 @@
 ---
 name: discovery
-description: "Optional deep, multi-turn project discovery that helps the user develop detailed Blueprint project-plan.md and build-plan.md files through an adaptive conversation, then drafts them only after the user says they are ready. Use when the user explicitly runs /discovery or $discovery, asks for a guided planning interview, wants to think through a new product before writing the plans, or wants help deepening existing plans. Do not use merely because planning files are empty, after /onboard, or before /overview; users may always write the plans directly or create them through any conversation they prefer."
+description: Run an optional guided product-discovery interview and draft project-plan.md and build-plan.md only after the user is ready. Use for /discovery, guided planning, thinking through a new product, or deepening plans. Never require it before /overview.
 disable-model-invocation: true
 ---
 
 # discovery - develop the plans through a deep conversation
+
+**Context reuse:** Reuse any required file already loaded in project instructions or the current session. Read it again only if absent, changed, or exact current bytes or line references are needed.
+
+**First action:** Before project inspection, preflight, or any other tool call,
+publish `running` to `blueprint/.state/run.json` when `blueprint/.state/`
+exists. From the project root, run the first helper that exists,
+`node .agents/skills/blueprint-doctor/scripts/run-state.mjs` or
+`node .claude/skills/blueprint-doctor/scripts/run-state.mjs`, with `start --command
+<skill> --summary "<truthful summary>" --boundary
+<read-only|reviewed|local-only>`. Use `update` at milestones, with `--status
+blocked --resume <command>` for a blocker, and `finish --status ready|completed`
+at the end; `--help` lists every option and `blueprint/workflow.md` has the full
+activity contract. A missing or failing helper is a warning, not a blocker.
 
 Where this can sit in the workflow:
 
@@ -21,6 +34,9 @@ user asks for drafts.
 Running `/onboard` never starts this skill. Empty plans never require it. A user
 who writes detailed plans manually, has another AI conversation, or arrives with
 finished plans continues directly to `/overview` exactly as before.
+
+For a focused idea or technical tradeoff without drafting plans, use `/explore`.
+Discovery develops the broader product plans.
 
 ## Step 1 - establish the starting point
 
@@ -66,6 +82,10 @@ Depth is the goal. Follow a consequential answer until its implications are
 clear instead of racing to the next category. Do not ask the user to repeat facts
 already established in the conversation or repository. Do not force irrelevant
 topics merely to complete a checklist.
+
+Follow the proportional-engineering contract in `AGENTS.md`: ask about optional
+usage or trust constraints only when they materially change the solution, record
+established non-requirements, and leave unknowns blank.
 
 Periodically return a compact discovery snapshot with:
 

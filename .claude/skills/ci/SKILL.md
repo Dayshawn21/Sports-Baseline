@@ -1,10 +1,23 @@
 ---
 name: ci
-description: Set up or normalize automatic GitHub checks for a Blueprint project around one documented Verify command. Detects the real stack, package manager, existing checks, default branch, and workflows; preserves existing CI; combines only configured typecheck, test, and build commands; runs the command locally; and stops before push or remote ruleset changes. Use when the user runs /ci, invokes $ci, asks to add CI, set up GitHub Actions, add pull-request checks, or create automatic GitHub checks.
+description: Set up or normalize one project Verify command and matching GitHub Actions checks while preserving existing CI. Use for /ci, GitHub Actions setup, pull-request checks, automatic checks, or aligning typecheck, test, and build verification.
 disable-model-invocation: true
 ---
 
 # ci - set up automatic GitHub checks
+
+**Context reuse:** Reuse any required file already loaded in project instructions or the current session. Read it again only if absent, changed, or exact current bytes or line references are needed.
+
+**First action:** Before project inspection, preflight, or any other tool call,
+publish `running` to `blueprint/.state/run.json` when `blueprint/.state/`
+exists. From the project root, run the first helper that exists,
+`node .agents/skills/blueprint-doctor/scripts/run-state.mjs` or
+`node .claude/skills/blueprint-doctor/scripts/run-state.mjs`, with `start --command
+<skill> --summary "<truthful summary>" --boundary
+<read-only|reviewed|local-only>`. Use `update` at milestones, with `--status
+blocked --resume <command>` for a blocker, and `finish --status ready|completed`
+at the end; `--help` lists every option and `blueprint/workflow.md` has the full
+activity contract. A missing or failing helper is a warning, not a blocker.
 
 Where this sits in the workflow:
 
@@ -21,8 +34,8 @@ Keep the beginner explanation simple:
 - **A GitHub ruleset is the lock.** That optional remote setting can require the
   worker to report green before merge.
 
-This skill configures the recipe and worker. It never changes the remote ruleset,
-pushes, publishes, deploys, or adds local git hooks.
+This skill configures the recipe and worker. It never changes the remote
+ruleset, pushes, publishes, or deploys.
 
 ## Input
 
@@ -110,6 +123,12 @@ Run the exact documented `Verify` command locally. The individual build, test,
 or typecheck commands may still be run separately for diagnosis, but the final
 proof must use Verify because that is what GitHub will run.
 
+A passing local run proves the recipe against the current working copy. It does
+not prove dependency installation or command behavior from a fresh checkout.
+Until the workflow is pushed and reports green on GitHub, describe the setup as
+prepared locally, not CI verified. The first successful GitHub run is the
+authoritative clean-checkout proof.
+
 If Verify fails, report the failing subcommand and stop. Do not weaken the
 command, remove a legitimate check, or describe CI as ready.
 
@@ -125,7 +144,8 @@ Finish with a concise setup report:
 - checks included and checks omitted
 - test gate status
 - workflow path and triggers
-- local Verify result
+- local Verify result and whether CI is only prepared locally or confirmed by a
+  successful GitHub run
 - files changed
 - any overlap, uncertainty, or follow-up
 
@@ -139,15 +159,14 @@ part of this skill.
   creates CI by itself.
 - `/implement`, `/complete`, and `/autopilot` run Verify when it is documented,
   with their existing fallback behavior when it is absent.
-- `/doctor` diagnoses drift between `AGENTS.md`, the project command, and the
+- `/blueprint-doctor` diagnoses drift between `AGENTS.md`, the project command, and the
   workflow. Missing CI remains informational.
 
 ## Rules
 
 - Preserve existing CI and custom checks.
 - Never invent tests or install a runner as part of CI setup.
-- Never add git hooks, coverage, browser tests, security scans, or matrices by
-  default.
+- Never add coverage, browser tests, security scans, or matrices by default.
 - Never push or change a remote ruleset without separate explicit approval.
 - Keep one exact Verify command shared by local work and GitHub.
 

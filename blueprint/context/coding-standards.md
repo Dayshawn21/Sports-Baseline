@@ -114,6 +114,11 @@ The test gate is **on**. `AGENTS.md` declares test commands for both sides, whic
 per the Blueprint switch means a step that adds logic must ship a passing test in
 the same diff.
 
+**Test first for bug fixes and `app/core/`.** For bug fixes and new `app/core/`
+logic, write the failing test first and show it failing before the fix. The
+failing run proves the test reaches the bug or the missing behavior; a test
+written after the code can pass for the wrong reason.
+
 `pytest` is declared in `api/requirements.txt`. In this managed Codex shell, the
 bare `pytest` command may not be on PATH; use the local venv equivalent
 `.venv\Scripts\python.exe -m pytest` from `api/` when needed.

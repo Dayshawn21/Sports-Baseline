@@ -1,9 +1,22 @@
 ---
 name: adopt
-description: Bring the blueprint into an existing (brownfield) codebase. Surveys the real repo, interviews for intent, generates the owned plans and coding standards, documents existing verification and CI, asks whether Blueprint workflow files should be committed or kept local-only, and points to the optional standalone CI setup. Use when the user runs /adopt, is overlaying the blueprint onto an app that already has meaningful code, or asks to adopt or bootstrap the workflow into an existing project. For freshly scaffolded or early projects, use onboard instead.
+description: Adopt Blueprint into an existing brownfield codebase by surveying shipped behavior and generating plans, standards, commands, adapter choices, and visibility setup. Use for /adopt or requests to bootstrap Blueprint into an established app. Use onboard for a fresh scaffold.
 ---
 
 # adopt - bootstrap the blueprint from an existing codebase
+
+**Context reuse:** Reuse any required file already loaded in project instructions or the current session. Read it again only if absent, changed, or exact current bytes or line references are needed.
+
+**First action:** Before project inspection, preflight, or any other tool call,
+publish `running` to `blueprint/.state/run.json` when `blueprint/.state/`
+exists. From the project root, run the first helper that exists,
+`node .agents/skills/blueprint-doctor/scripts/run-state.mjs` or
+`node .claude/skills/blueprint-doctor/scripts/run-state.mjs`, with `start --command
+<skill> --summary "<truthful summary>" --boundary
+<read-only|reviewed|local-only>`. Use `update` at milestones, with `--status
+blocked --resume <command>` for a blocker, and `finish --status ready|completed`
+at the end; `--help` lists every option and `blueprint/workflow.md` has the full
+activity contract. A missing or failing helper is a warning, not a blocker.
 
 Where this sits in the workflow:
 
@@ -98,7 +111,7 @@ it rather than inherit a wrong guess.
 - **`blueprint/build-plan.md`** - the ordered feature list as a checklist. **Mark
   shipped features `- [x]`** (this is the brownfield difference: the build plan
   reflects reality, so most of an existing app starts checked) and the roadmap
-  items from the interview as `- [ ]`. This makes `/status` and `/feature` work
+  items from the interview as `- [ ]`. This makes `/blueprint-status` and `/feature` work
   immediately - the next unchecked item is genuinely what's next.
 - **`blueprint/context/coding-standards.md`** - rewrite the default to match the
   project's *actual* conventions from Step 1, not the shipped Next.js/Prisma
@@ -108,6 +121,13 @@ it rather than inherit a wrong guess.
 - **`AGENTS.md` Commands section** - fill in the real dev / build / test / lint
   commands you found, so the rest of the workflow (and the testing gate) uses the
   project's actual scripts. Include `Verify` when a real combined command exists.
+  Remove the shipped `<!-- blueprint:onboarding-required -->` marker and the
+  `For a standard Next.js project` instruction when replacing the placeholder
+  commands. Status and doctor use that marker to report incomplete setup, so
+  leaving it sends the user to `/onboard` after adoption.
+- **`CLAUDE.md` title** - if `CLAUDE.md` exists and still has the placeholder
+  `# Project Name`, replace it with the project name. Keep `@AGENTS.md` and any
+  other existing lines.
 
 Do not write `project-overview.md`; that's `/overview`'s job, downstream of these.
 
@@ -193,6 +213,8 @@ the normal loop.
 - **Reflect reality, don't prescribe.** `coding-standards.md` must match the code
   that exists. A project using Zustand and REST routes should not be handed
   standards about Server Actions and Prisma just because that's the default.
+- Follow and preserve the proportional-engineering contract in `AGENTS.md`;
+  record only established usage or trust constraints and leave unknowns blank.
 - **Never invent intent.** Ask for the why and the roadmap; mark anything inferred
   with `> TODO (confirm)`. Silent guesses about purpose are the main failure mode.
 - **Don't clobber owned work.** If the plans already have real content, confirm

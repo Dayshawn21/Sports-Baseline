@@ -1,54 +1,39 @@
 ---
 name: implement
-description: "Build the feature, fix, or rollback spec'd in blueprint/context/current-feature.md, one small reviewable step at a time. Creates the matching branch, implements each step, shows the diff and explains it in plain English, tests, and iterates until it works. Type: Rollback specs use a guarded reverse patch that preserves Blueprint history. After each approved step it offers an optional commit checkpoint on the branch; the work-level commit, merge, and logging are /complete's job. Use when the user runs /implement, or asks to build, implement, or start the current feature, fix, or rollback once its spec is ready."
+description: Start coding or resume the approved current feature or fix on its branch, testing each step and presenting review. Use for /implement or building current-feature.md.
+disable-model-invocation: true
 ---
 
-# implement - build the current spec, one reviewed step at a time
+# implement - build the approved spec
 
-Where this sits in the workflow:
+**Context reuse:** Reuse any required file already loaded in project instructions or the current session. Read it again only if absent, changed, or exact current bytes or line references are needed.
 
-    /feature, /fix, or /rollback  ->  [implement]  ->  /complete  ->  next
-    (the spec)                         (build it,       (commit +
-                                        reviewed)        merge + log)
+The approved `blueprint/context/current-feature.md` is the authoritative feature
+packet. Implement it and stop before the work-level commit or merge.
 
-`/feature`, `/fix`, or `/rollback` wrote the spec to
-`blueprint/context/current-feature.md` and stopped.
-This skill turns that spec into code, following the build loop in
-`blueprint/context/ai-interaction.md`, without vibe coding: small steps, a visible diff plus
-a plain-English explanation for each, testing, and iteration until it works, all
-behind your approval. It builds on a branch and offers an optional commit
-checkpoint after each step; the work-level commit, merging, and logging are
-`/complete`'s job.
+## Start
 
-## Before you start
+**First action:** Before project inspection, preflight, or any other tool call,
+publish the `implement` activity as `running` when `blueprint/.state/` exists.
+From the project root, run the first helper that exists,
+`node .agents/skills/blueprint-doctor/scripts/run-state.mjs` or
+`node .claude/skills/blueprint-doctor/scripts/run-state.mjs`, with `start --command
+<skill> --summary "<truthful summary>" --boundary
+<read-only|reviewed|local-only>`. Use `update` at milestones, with `--status
+blocked --resume <command>` for a blocker, and `finish --status ready|completed`
+at the end; `--help` lists every option and `blueprint/workflow.md` has the full
+activity contract. A missing or failing helper is a warning, not a blocker.
+Combine it with the first preflight tool batch when supported.
 
-Read `blueprint/context/current-feature.md`. If it has no real spec (still the stub, or its
-status is already complete), stop and tell the user to run `/feature` (for a
-planned feature), `/fix` (for an ad-hoc bug or change), or `/rollback` (for a
-completed feature reversal) first. Pull the
-conventions from `blueprint/context/coding-standards.md` and the data model from
-`blueprint/context/project-overview.md` so the code matches them.
+In one preflight batch, read:
 
-If the spec's Design reference points at `prototypes/*.html`, those mockups are
-the visual target - build components to match them, and treat `prototypes/theme.css`
-as the token source (the spec's first step ports it into the app's global
-stylesheet before the components are built).
+- `blueprint/config.json`
+- `blueprint/context/current-feature.md`
+- the current branch, status, and recent relevant log
+- the Commands section already loaded from `AGENTS.md`
 
-**Resuming?** If the spec already has some build steps checked off (`- [x]`), this
-feature was started earlier and interrupted (often a cleared context). The spec and
-its ticked steps are files, so pick up where it left off: read which steps are done,
-check the git branch and `git status`/log to see what is committed and what is still
-in the working tree, then continue from the **first unchecked step** instead of
-starting over. No separate save/load is needed - the project instructions load
-`current-feature.md` every session.
-
-## Step 1 - branch
-
-Create and check out a branch named from the spec: `feature/<name>` for a feature,
-`fix/<name>` for a fix, or `rollback/<name>` for a Type: Rollback spec. If the
-project isn't a git repo yet, say so and ask the user to run `git init` first;
-the loop needs branches. On resume, the branch already exists - check it out
-instead of creating a new one.
+Stop for `/blueprint-doctor` on invalid config. Stop for `/feature` or `/fix`
+when the active spec is empty. Preserve unrelated worktree changes.
 
 **Checkout guard.** Before creating or switching a branch, check
 `git branch --show-current`, `git status --short` and `git worktree list`. If
@@ -61,158 +46,209 @@ other item's spec back here if this one replaced it, and tell the user to
 continue `/implement` in a session opened on the worktree. If the branch is
 already checked out in another worktree, continue there instead.
 
-### Type: Rollback safeguard
+Do not reread the full project overview, coding standards, interaction guide,
+history, findings, or review ledger before coding. The approved spec already
+contains the product contract and applicable conventions. Read one targeted
+section only when the spec explicitly depends on a missing detail. Read findings
+and review state once at the final handoff.
 
-For a rollback spec, do not hand-delete the old feature and do not run a whole
-commit `git revert`. Completed feature commits also contain Blueprint history and
-plan bookkeeping, while `current-feature.md` now contains the active rollback
-spec. Reversing the whole commit would damage that state.
+Inspect the implementation surface in one targeted, batched read before editing.
+Use one additional read batch only when an exact dependency remains unknown and
+blocks the next change. Do not list or survey the repository, inspect unrelated
+examples, or run scratch environment probes. Follow the declared runtime and
+existing target-area patterns, then let the narrow check expose incompatibilities.
 
-Before the first rollback build step:
+If the spec says `Type: Rollback`, it predates the removal of the rollback
+workflow. Stop without changing product files and suggest removing the feature
+through `/fix` instead.
 
-1. Re-resolve the target archive's introducing commit and confirm it matches the
-   full Target commit SHA recorded in the approved spec.
-2. Confirm the target is an ancestor of `HEAD`, has the recorded single parent,
-   and the only dirty path before applying the patch is the approved rollback
-   spec. Stop on drift.
-3. Preview the target's product diff while excluding `.agents/**`, `.claude/**`,
-   `blueprint/**`, `AGENTS.md`, `CLAUDE.md`, and
-   `prototypes/**`. Confirm the preview is non-empty and matches the Product
-   paths in the spec.
-4. Apply that product diff in reverse with three-way conflict detection and
-   stage it. Substitute the two approved full SHAs before running:
+Resolve the work branch before editing. Use the exact `**Branch:**` value in the
+spec when present. For an older spec without it, combine the configured prefix
+for its type with the work title: lowercase ASCII letters and digits, replace
+each run of other characters with one hyphen, and trim edge hyphens. Feature
+titles come from the named build-plan item; fix titles come from their spec
+heading. Stop if the type or title is ambiguous. Create or
+switch to that exact branch and never implement on the default branch. On
+resume, start at the first unchecked build step and use git status plus the
+checked boxes to distinguish finished work from unfinished work.
 
-       git diff --binary <target-parent> <target-commit> -- . \
-         ':(exclude).agents/**' \
-         ':(exclude).claude/**' ':(exclude)blueprint/**' \
-         ':(exclude)AGENTS.md' ':(exclude)CLAUDE.md' \
-         ':(exclude)prototypes/**' |
-         git apply --reverse --3way --index
+## Build loop
 
-   Never omit the protected pathspec exclusions for convenience.
-5. Show both `git diff --cached` and `git status`. Confirm no protected path is
-   staged or modified before presenting the step for review.
+Follow build steps in order. Build only what the spec says. If a step requires an
+unresolved product decision, unsafe action, missing prerequisite, or material
+scope expansion, stop and revise the spec instead of improvising.
 
-If the reverse patch conflicts, stop and report the exact paths and later commit
-that appears involved. Do not auto-resolve, discard, stash, reset, or switch to a
-broad checkout. Ask whether to resolve only the conflict allowed by the approved
-spec or abandon the attempt. A cascade into another completed feature needs a
-new rollback plan.
+Add an abstraction, dependency, service, configuration surface, compatibility
+layer, or security mechanism only when the approved spec or an established
+repository requirement needs it now. Prefer existing code, the standard library,
+native platform features, and installed dependencies. If the simplest complete
+implementation conflicts with the spec, stop and revise the spec instead of
+silently building a larger design.
 
-## Step 2 - build one step, review, iterate, checkpoint
+For each step:
 
-Work through the spec's build steps in order, one at a time. For each step:
+1. Make the smallest coherent change that satisfies its `Done when`.
+2. Add focused tests with logic when a test runner is configured. Never install
+   a runner or runtime dependency unless the spec authorizes it.
+3. Run the narrowest useful check while iterating. Do not run the full Verify
+   command after every step when `workflow.stepReview` is `feature`; run it once
+   after all steps. Run Verify earlier only when the step explicitly requires it
+   or later work cannot proceed without it.
+4. Self-review the diff for contract coverage, authorization and tenant scope,
+   error handling, accidental scope, and unrelated changes.
+5. Check the step box only after its code and focused check pass. Mark a repaired
+   finding `fixed`, never `closed`.
 
-1. Implement just that step: the smallest change that satisfies its "done when."
-2. Show the **diff**, not whole files.
-3. **Explain it, and prove it.** Give a short summary: what the step delivered,
-   one line per changed file on what it does and why, then confirm the step's
-   "done when" is met with evidence (build output, a screenshot, a passing
-   assertion). This summary is the comprehension gate, so keep it concrete, not
-   ceremonial. Include a short **How to try it** note when the step has a manual
-   path: the command, URL, click, endpoint, or output the user can check.
-4. **Verify the step.** If `AGENTS.md` declares a `Verify` command, run that exact
-   command as the automated gate. It is only an umbrella for checks the project
-   actually has, so do not invent tests or other checks to satisfy it. If no
-   `Verify` command exists, run the documented build command and the test command
-   when the project declares one. A step that adds logic must ship a passing test
-   in the same diff when the test gate is on, and the suite must be green before
-   the step is approved (see the Testing gate in `coding-standards.md`). UI and
-   integration-only steps ride on screenshot plus build evidence. Run a focused
-   test separately when it gives faster feedback, then use `Verify` as the final
-   automated gate. For UI or integration done-whens, prefer Playwright when it is
-   already installed or declared in `AGENTS.md`; do not add it silently for an
-   unrelated feature. Create focused test files next to the source they cover,
-   per `coding-standards.md`. Never install a runner mid-step unless the current
-   spec is explicitly the unit-testing setup itself (for example `/fix "add unit
-   testing"`). If a step surfaces non-trivial logic the spec did not foresee, add
-   a focused test then, or note why not. When a step's done-when is behavioral (a
-   click, a download, or a flow across screens), run `/check` to prove it against
-   the running app rather than eyeballing it.
-5. **Iterate until it works.** If it fails or the user wants changes, revise the
-   step (re-prompt or hand-edit the code), show the updated diff, and re-test.
-   Repeat until it works and the user approves. Nothing is committed until the
-   user is happy with the step.
-6. **Mark it done, then prompt to move on.** Once the step is approved, check that
-   step off (`- [x]`) in `blueprint/context/current-feature.md` so progress survives a context
-   clear. If the step repaired a finding tracked in
-   `blueprint/context/findings.md`, set that finding's status to `fixed` now too
-   and note the repair in its **Resolution** line. Never set `closed`: a repair
-   is re-reviewed by `/audit` before it clears, because a fix can introduce a
-   worse defect than the one it removed. Then offer a short choice, noting that checkpoints are optional since
-   `/complete` makes the real feature-level commit. Use the current tool's short
-   user-input prompt when available; when you've just produced a long block to
-   read (a deep explanation, a big
-   walk-through), ask in plain text instead, so the prompt doesn't cover what the
-   user is still reading:
-   - **Continue** (default) - roll into the next step without committing.
-   - **Commit checkpoint** - commit just this step on the branch with a
-     conventional message (a cheap rollback point).
-   - **Walk me through it** - give a deeper, line-level explanation of the new or
-     changed code (why this approach, what each part does, any gotchas), then
-     re-ask this checkpoint prompt. A loop-back, not a terminal choice.
-   - **Stop here** - pause the loop so the user can review or come back later.
+With `verification.logicTests: required`, any logic-bearing step stops and
+points to `/tests` when no test runner is configured. Its focused logic tests
+must pass before the step can be checked. With `verification.uiEvidence:
+required`, a UI done-when cannot pass on build output alone. Capture the
+configured browser evidence, or stop and ask the user to start the required
+server when live evidence cannot run automatically.
 
-   On **Continue** or after **Commit checkpoint**, go to the next step. On **Walk
-   me through it**, explain in depth and then re-ask this prompt in plain text (the
-   explanation is long, so a modal would cover it). On **Stop here**, stop and say
-   where things stand: the branch is intact; run `/implement` again to resume, or
-   `/complete` to wrap up what's built so far.
+With `workflow.stepReview: feature`, continue through passing steps and present
+one final review packet, with no per-step choices. With `workflow.stepReview:
+every`, stop after each step with the diff, a short explanation, evidence, and a
+manual try path when one exists, then offer these choices:
 
-Never batch the whole thing into one diff. If a step's diff is too big to read,
-split it. The documented `Verify` command, or the fallback build and tests, must
-pass before any commit.
+1. Continue to the next step.
+2. Commit a checkpoint, then continue. Offer this only when
+   `workflow.checkpointCommits` is `enabled`.
+3. Walk me through this step.
+4. Stop here.
 
-## Step 3 - hand off to /complete
+Continue only after the user picks continue or a checkpoint. A reply asking for
+changes revises this step, then the choices return. A step walkthrough is a
+read-only tour of this step's diff: its purpose, key files and symbols, and
+non-obvious decisions; offer the choices again afterward. Stop here leaves the
+finished step checked so a later `/implement` resumes at the next one.
 
-Before handing off, check `blueprint/context/findings.md`. A P0 or P1 finding
-still `open` or `fixed` there means `/complete` will refuse the merge, so close
-the loop now:
+The user's checkpoint pick is the commit approval for that step only. Before
+committing, run Verify, or the fallback build and tests, and stop if it fails.
+Commit the step's code, tests, and updated `current-feature.md` checkbox on the
+work branch with a conventional message such as `feat: checkpoint <step>`. Never
+commit without current approval. `/complete` owns the final work-level commit
+and merge.
 
-- Repair each `open` P0 or P1 as an extra reviewed step. First append it to the
-  spec's build steps in `current-feature.md` (`- [ ] Repair F-03 - <title>`) so
-  the repair is on the record and survives a context clear, then run the same
-  loop as Step 2: smallest change, diff, plain-English explanation, evidence.
-  Check the step off and mark the finding `fixed` together.
-- Then run `/audit` so the repairs are re-reviewed and can move to `closed`.
-  A repair this skill made never closes itself.
-- If the user decides a finding should not be fixed, only they can set
-  `accepted` (reason recorded). A finding that looks wrong goes back to
-  `/audit` to invalidate with recorded evidence; this skill never sets
-  `accepted` or `invalid`.
+Do not create a separate tool round merely to narrate a passing internal step.
+Keep the durable checkbox current and continue. Split a step when its diff is too
+large to review.
 
-When every step is built and `Verify`, or the fallback build and tests, passes
-(committed as checkpoints or not), stop with a compact review packet:
+Before final verification, compare every In scope item and `Done when` against
+the finished diff. For user-facing work, inspect the reachability and error
+classification of each required state. Catch only known expected errors at a
+boundary; unexpected failures must reach the unexpected-error path. Fix any
+missing or contradicted contract before marking the spec verified.
 
-- branch name
-- what changed, grouped by file or area
-- checks run, with the exact command or proof used
-- how to try it manually, or a pointer to `/try`
-- ledger state: any findings still `open` or `fixed`, by ID
-- known risks, skipped checks, or follow-up notes
-- next action, usually `/complete`
+Run a proportionality check before final verification: every new abstraction,
+dependency, service, configuration surface, compatibility layer, and security
+mechanism must trace to the approved spec or an established repository
+requirement. Remove speculative machinery this work added without weakening real
+trust-boundary validation, data-loss prevention, accessibility, or configured
+verification.
 
-Then tell the user `/complete` makes the one work-level commit, logs it (archive,
-update the build plan for a feature or rollback, reset), and merges with
-approval. This skill does not touch main.
+## Verification
 
-## Rules
+After all steps pass, run the project's final automated gate once. If
+`AGENTS.md` declares a `Verify` command, run that exact command. Otherwise run
+the fallback build and tests that are actually declared. Never claim a check
+passed without its output.
 
-- One small step per diff; the user reviews and approves each before any commit.
-- Explain every change in plain English. Understanding the code is the point.
-- Iterate on the branch until each step works; never commit code the user hasn't
-  approved.
-- Follow `blueprint/context/coding-standards.md` (server vs client, scope user-owned queries
-  by the authenticated user id, validate inputs, and so on).
-- Build only what the spec says. If the spec is wrong or thin, stop and fix the
-  spec first, do not improvise.
-- Per-step commits are optional checkpoints. The work-level commit, the merge,
-  and any push are `/complete`'s job.
-- For Type: Rollback, reverse only the approved product diff and preserve all
-  protected Blueprint paths.
+Apply configured regular gates:
 
-## Formatting
+- Audit and independent review follow `qualityGates.regular`; `when-sensitive`
+  selects them for authentication, authorization, payments, secrets, personal
+  or user data, migrations, destructive operations, external side effects,
+  security boundaries, or unusually broad changes.
+- Check runs for `always`, for behavioral work under `when-behavioral`, or when
+  explicitly requested.
+- `/check guide` follows `qualityGates.regular.tryGuide`: it runs for `always`,
+  for user-facing work under `when-user-facing`, for work with a safe meaningful
+  direct observation under `when-testable`, or when explicitly requested.
 
-Format the output to match the project's conventions in
-`blueprint/context/ai-interaction.md`: concise, scannable markdown, with lists for
-enumerations and tables for matrices rather than dense paragraphs.
+After final Verify and required Check pass, apply the selected try-guide policy.
+For `when-testable`, follow only `../check/reference/try-it-now.md` for its
+conservative classification; the full guide is not needed. Other selected
+policies run `/check guide`. Keep the generated `## Try it now` section for the
+final packet. When no safe, meaningful direct observation exists, record that
+the gate was skipped and do not fabricate a section. Guide output never counts
+as verification or user acceptance.
+
+Do not start a dev server. When a required runtime check needs one, ask the user
+to start it. Build output does not prove visual, persisted-data, authenticated,
+or end-to-end behavior.
+
+If Verify or a required gate fails, repair only in-scope defects, rerun the
+narrow failing check, then rerun the final gate. Stop on repeated failure,
+missing infrastructure, or a product decision.
+
+After final Verify and required Check pass, set the active spec to `verified`
+with every completed box checked. Then resolve independent review before the
+final packet:
+
+1. If `qualityGates.regular.independentReview` does not select review and no
+   request already exists, proceed directly to the final review packet.
+2. Otherwise show the exact product/test checkpoint candidate and verified spec.
+   Include the spec when tracked; an intentionally ignored spec uses Audit's
+   local `Spec snapshot` contract without changing visibility. Obtain explicit
+   commit approval when the exact checkpoint does not already exist, then create
+   or use it. Configuration, including `review.independentExecution: "automatic"`,
+   never grants commit permission, even when normal checkpoint commits are disabled.
+   A local-spec-only revision may reuse the same approved product HEAD after
+   normal spec and verification gates, with a new snapshot/request and full
+   fresh review. Do not create an empty commit for ignored spec changes.
+3. Follow `/audit independent current` to prepare or reuse the request and record
+   `Requested execution`. For requested `automatic`, start and wait for the
+   generic isolated current-runtime child instructed from the project-local
+   Audit skill, then validate the receipt. For requested `manual`, or when
+   automatic capability or access to the same local spec/snapshot is unavailable,
+   preserve the request and stop with the manual fresh-session handoff. Treat an
+   existing request without `Requested execution` as legacy manual-only:
+   never add execution fields or run a subagent against it.
+4. Continue to the final packet only with a current passing receipt whose
+   requested execution, actual execution, and reviewer context form an allowed
+   pairing. Never self-review or silently skip a selected gate.
+
+## Final handoff
+
+Read `blueprint/context/findings.md` and `blueprint/context/review.md` once.
+Open or fixed P0/P1 findings block `/complete`. Repair an open blocker as a new
+spec checklist step, mark it fixed after its check passes, then send it back to
+`/audit` for closure. Only the user can accept a finding.
+
+When all steps and required gates pass:
+
+- Update activity to `ready` with `/complete` as the resume command.
+- Present the branch, changes grouped by area, exact checks run, findings and
+  independent-review state, known risks, configured gate outcomes, and
+  `/complete` as the next action.
+- Include the generated `## Try it now` section verbatim when guide mode produced
+  one. Do not replace it with a vague summary or a pointer. When the selected
+  policy found no safe direct path, omit the section and state that outcome with
+  the gate results.
+
+After the final packet, always offer these choices:
+
+1. Walk me through the implementation.
+2. Request changes.
+3. Continue to the exact next workflow command.
+
+The final walkthrough is available with either `workflow.stepReview` value and
+regardless of `workflow.checkpointCommits`. It is a read-only code tour, not the
+manual product-review path produced by `/check guide`, and it is not verification.
+
+When the user chooses the walkthrough, begin with a short map of the completed
+feature, then follow the spec's build steps. For each step, explain its purpose,
+key files and symbols, important data or control flow, and non-obvious decisions.
+Use file and line links when the client supports them. Do not narrate every line
+or reload broad project context. End by offering a focused deep dive into one
+named area. If the feature spans too many distinct areas for one useful pass,
+name the sections first and let the user choose where to begin. Remain read-only
+unless the user separately requests changes.
+
+The only commits this skill may make are an approved step checkpoint from the
+Build loop and exactly one immutable independent-review checkpoint after showing
+its exact candidate and receiving current explicit commit approval.
+Configuration never supplies either approval. Never create any other commit,
+including a product or work-level commit, and never merge, push, deploy,
+publish, or start unrelated work from this skill.

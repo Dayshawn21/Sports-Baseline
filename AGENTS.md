@@ -29,20 +29,24 @@ context files below). Never run a framework scaffolder in this directory.
 
 ## Workflow
 
-Build one feature, fix, or rollback at a time, behind review gates. Skills live
+Build one feature or fix at a time, behind review gates. Skills live
 in `.claude/skills/<skill>/SKILL.md` (Claude Code, `/name`) and
 `.agents/skills/<skill>/SKILL.md` (Codex `$name`, Copilot, OpenCode); when
 changing shared workflow behavior, update the skill in both folders. Each
 skill's own description says when to use it.
 
-Core loop: `brief` -> `feature` (or `fix`) -> `implement` -> `check` / `try` /
-`audit` -> `complete`. Also: `status`, `debug`, `overview`, `rollback`,
-`invariants-review`, and setup skills (`onboard`, `adopt`, `discovery`,
-`doctor`, `tests`, `ci`, `release`, `prototype`).
+Core loop: `brief` -> `feature` (or `fix`) -> `implement` -> `check` (or
+`check guide` for a manual walkthrough) / `audit` -> `complete`. Also:
+`blueprint-status`, `explore`, `debug`, `overview`, `invariants-review`, and
+setup skills (`onboard`, `adopt`, `discovery`, `blueprint-doctor`, `tests`,
+`ci`, `prototype`). Removing a shipped feature is a `/fix`; deploy setup is a
+build-plan feature or a `/fix`. The workflow reference is
+`blueprint/workflow.md`; read it only when a command needs it.
 
 `autopilot` runs only when explicitly invoked and stops before `/complete`,
-merge, push, deploy, or destructive actions. `/release` stops before any
-deploy, remote change, push, or publish without a separate yes in chat.
+merge, push, deploy, or destructive actions. `continuous` also runs only when
+explicitly invoked and never pushes. Nothing deploys, changes a remote service,
+pushes, or publishes without a separate yes in chat.
 
 ## Automatic verification
 
@@ -275,7 +279,7 @@ until separately approved merge/push; GitHub runner acceptance remains pending.
 - **History:** it starts from one snapshot commit (`2312f3a`). Everything
   before 37e lives in the archived private `Dayshawn21/SportAppV2` (remote
   `private`), so the commit hashes in pre-37e archives resolve only there.
-  `/rollback` of a pre-37e feature reads its commit from that repo.
+  Removing a pre-37e feature (a `/fix`) reads its commit from that repo.
 - **Workflows register only when a push changes their file.** A new
   workflow that runs only on a schedule or by hand does not appear in
   Actions until a commit touches it.

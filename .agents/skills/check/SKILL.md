@@ -1,100 +1,60 @@
 ---
 name: check
-description: Prove the current work actually does what its spec says by running the real app and observing behavior against the "done when" criteria in current-feature.md. Drives the app (browser, CLI, or server), captures evidence (screenshots, output, console/network errors), and reports pass/fail per criterion. Does not edit source or commit - it observes; fixing stays /implement's job. Use when the user runs /check, asks to confirm a step or feature works, wants proof before /complete, or wants to check a change in the running app rather than just the build. (Supersedes the built-in /verify with a spec-aware version inside blueprint projects.)
+description: Check the running app, CLI, or server against the active spec's done-when criteria and capture pass or fail evidence without editing source. Use /check to verify real behavior, /check guide [latest|scope] for a read-only walkthrough of how to test manually (where to click, expected and incorrect results), or /check demo [latest|scope] to watch it run live in a browser with narration.
 ---
 
-# check - prove it works against the spec, with evidence
+# check - verify behavior or explain how to try it
 
-Where this sits in the workflow:
+**Context reuse:** Reuse any required file already loaded in project instructions or the current session. Read it again only if absent, changed, or exact current bytes or line references are needed.
 
-    /implement  ->  [check]  ->  /complete
-    (built a       (run the app,    (only once the
-     step or        prove each       done-whens are
-     the feature)   done-when)       proven)
+## Select the mode before any tool call
 
-`/implement` builds and does a quick build-plus-screenshot check inline. `/check`
-is the deeper, repeatable gate for when a "done when" needs the *real running app*,
-not just a green build: a click that triggers a download, a route that returns a
-file, a flow across screens. Run it on a single step whose done-when is
-behavioral, or on the whole feature as the acceptance check before `/complete`.
+- `/check guide` or `$check guide`: generate a read-only manual walkthrough.
+  Pass remaining arguments such as `latest`, a step, a path, route, or command
+  to `reference/guide.md`. Read and follow that reference only. Do not write
+  activity state, run checks or the app, edit files, update spec status, or
+  produce verification receipts.
+- A natural-language request for instructions on how the user can manually test
+  or review a change also selects guide mode. If the request mixes a guide with
+  agent verification, clarify which mode to run first before any activity.
+- `/check demo` or `$check demo`: run the work's Try It Now path live in a
+  browser the user can watch, narrating each step. Pass remaining arguments
+  such as `latest`, an archive path, a step, or a route to `reference/demo.md`.
+  Read and follow that reference only. Do not write activity state, edit files,
+  update spec status, or produce verification receipts.
+- A natural-language request to watch the work run, such as "show me it
+  working" or "walk me through it live", also selects demo mode. A request for
+  proof that it works selects verification.
+- `/check` or `$check`, optionally with a verification scope: verify observed
+  behavior against the spec. Follow verification startup below, then read and
+  follow `reference/verify.md` only.
 
-The point is evidence. A passing build proves the code compiles; `/check` proves
-the thing the spec promised actually happens. It changes no source and commits
-nothing - it runs the app and reports what it saw.
+Load only the selected reference. Do not read the other references
+preemptively. Guide generation never satisfies a verification gate. The existing
+`qualityGates.regular.tryGuide` and `qualityGates.continuous.tryGuide` keys now
+select `/check guide`. `manual`, `always`, and `when-user-facing` retain their
+existing behavior. `when-testable` asks guide mode to classify whether the work
+has a safe, meaningful observation path and generate a compact `## Try it now`
+section only when one exists. The separate `check` gates continue to select
+verification mode.
 
-## Input
+A demo is not verification either: it never marks a done-when passed, changes
+the spec status, or counts as UI evidence or the user's acceptance. The
+`qualityGates.regular.demo` and `qualityGates.continuous.demo` keys select
+automatic demos in Complete and Continuous. `manual`, the default, runs one only
+on request; `when-available` runs one when demo mode's live conditions hold.
 
-Optional: a specific thing to check (a step, a flow, a URL). With no argument,
-verify the whole current feature against every "done when" in
-`blueprint/context/current-feature.md`.
+## Verification startup (verification mode only)
 
-## Step 1 - build the checklist
-
-Read `blueprint/context/current-feature.md`. Pull the observable "done when"
-criteria from the build steps (and any acceptance notes in the Testing section).
-Turn them into a concrete checklist of claims to prove - each one a specific,
-observable behavior, not "it works". If the user named one thing, scope to that.
-
-If there's no current feature spec, ask what to verify rather than guessing.
-
-## Step 2 - get the app running
-
-Use the project's real commands (see Commands in `AGENTS.md`). Match the project
-type:
-
-- **Web app** - start (or reuse) the dev/preview server, then drive a real browser
-  to the relevant routes. Prefer reusing an already-running server over starting a
-  duplicate. If Playwright is already installed or declared in `AGENTS.md`, prefer
-  it for browser driving, screenshots, console errors, and failed request checks.
-  If it is not installed, do not add it from `/check`; use another real-browser
-  evidence path and report what you used.
-- **CLI** - run the actual command(s) with representative inputs.
-- **Server/API** - start it and hit the endpoints.
-- **Library** - exercise the public API through an example or the test command.
-
-If a `test` command is declared in `AGENTS.md`, you may run it as *one* input, but
-`/check` is broader than unit tests: it checks real behavior, which is exactly the
-evidence UI and integration steps ride on instead of unit tests.
-
-## Step 3 - exercise each claim
-
-Drive the app to each checklist item and capture evidence as you go:
-
-- Navigate and interact for real (click, type, submit, download) - don't assert
-  from the code what the running app would do.
-- Capture **screenshots** for visual/UI claims, **output** for CLI/API claims.
-- Watch for **console errors and failed network requests**; a clean-looking screen
-  with errors in the console is not a pass.
-
-## Step 4 - report
-
-Give a short, honest verdict, one line per checklist item:
-
-    [pass] Download PDF saves certificate-<slug>.pdf - file downloaded, opened to the cert
-    [pass] Both buttons show a loading state - screenshot: loading-state.png
-    [fail] PDF border missing - printBackground not set; screenshot: pdf-no-border.png
-    [skip] Vercel render - can't verify locally (feature 9)
-
-Then state the bottom line: are all the feature's done-whens proven, or not yet.
-
-- All proven -> say it's ready for `/complete`.
-- Anything failed -> hand back to `/implement` to fix; name what to fix. Don't fix
-  it here.
-- Anything unverifiable -> say so plainly and why; never report it as a pass.
-
-## Rules
-
-- **Observe, don't change.** `/check` runs the app and reports. It never edits
-  source, never commits, never merges. Fixing is `/implement`'s job.
-- **Evidence or it didn't happen.** Every `pass` is backed by something observed -
-  a screenshot, output, a response. No assumed passes from reading the code.
-- **Honest over green.** "Couldn't verify" and "failed" are valid, useful results.
-  Faking a pass defeats the entire gate.
-- **Check the spec, not vibes.** Verify against the done-whens in
-  `current-feature.md`, so "works" means what the spec said it would do.
-
-## Formatting
-
-Format the output to match the project's conventions in
-`blueprint/context/ai-interaction.md`: concise, scannable markdown, with lists for
-enumerations and tables for matrices rather than dense paragraphs.
+**First action:** Before project inspection, preflight, or any other tool call,
+publish `running` to `blueprint/.state/run.json` when `blueprint/.state/`
+exists, with command `check`. From the project root, run the first helper that
+exists, `node .agents/skills/blueprint-doctor/scripts/run-state.mjs` or
+`node .claude/skills/blueprint-doctor/scripts/run-state.mjs`, with `start --command
+<skill> --summary "<truthful summary>" --boundary
+<read-only|reviewed|local-only>`. Use `update` at milestones, with `--status
+blocked --resume <command>` for a blocker, and `finish --status ready|completed`
+at the end; `--help` lists every option and `blueprint/workflow.md` has the full
+activity contract. A missing or failing helper is a warning, not a blocker. This
+precedes reading the verification reference. Guide and demo modes must skip this
+startup entirely.
