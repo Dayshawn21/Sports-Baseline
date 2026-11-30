@@ -10,8 +10,8 @@
 .nfl-context-table a:hover { color: var(--text-primary); text-decoration-thickness: 2px; }
 .nfl-context-table a:focus-visible, .nfl-context-usage summary:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 3px; }
 .nfl-context-metric { display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
-.nfl-context-metric__value { color: var(--text-primary); font: 500 14px/1.4 var(--font-mono); }
-.nfl-context-metric small, .nfl-context-rank { display: block; color: var(--text-secondary); font: 400 11px/1.5 var(--font-mono); }
+.nfl-context-metric__value { color: var(--text-primary); font: 500 14px/1.4 var(--font-num); }
+.nfl-context-metric small, .nfl-context-rank { display: block; color: var(--text-secondary); font: 400 11px/1.5 var(--font-num); }
 .nfl-context-rank { margin-top: 2px; }
 .nfl-context-na { color: var(--text-secondary); font-size: 11px; }
 .nfl-context-usage summary { padding: 12px 16px; cursor: pointer; color: var(--text-primary); font-size: 13px; }

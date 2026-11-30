@@ -7,7 +7,7 @@ type Source = TrackCalibrationSeries['source']
 
 const SOURCE_LABELS: Record<Source, string> = { ensemble: 'Ensemble', market: 'Market', ml: 'LightGBM v6' }
 const TICKS = [0, 25, 50, 75, 100]
-const AXIS_TICK = { fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)' }
+const AXIS_TICK = { fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'var(--font-num)' }
 
 function CalibrationTooltip({ active, payload }: { active?: boolean, payload?: { payload: CalibrationDatum }[] }) {
   const datum = payload?.[0]?.payload

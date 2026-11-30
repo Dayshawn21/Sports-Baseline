@@ -39,7 +39,7 @@ export function ParlayCard({ parlay }: { parlay: SuggestedParlay }) {
           <ConfidenceBadge confidence={parlay.confidence} />
         </div>
         <span style={{
-          fontFamily: 'var(--font-mono)',
+          fontFamily: 'var(--font-num)',
           fontSize: 14,
           fontWeight: 700,
           color: 'var(--text-secondary)',
@@ -58,7 +58,7 @@ export function ParlayCard({ parlay }: { parlay: SuggestedParlay }) {
             gap: 10,
           }}>
             <span style={{
-              fontFamily: 'var(--font-mono)',
+              fontFamily: 'var(--font-num)',
               fontSize: 11,
               fontWeight: 700,
               color: 'var(--text-muted)',
@@ -90,7 +90,7 @@ export function ParlayCard({ parlay }: { parlay: SuggestedParlay }) {
             </div>
             <div style={{ textAlign: 'right' }}>
               <div style={{
-                fontFamily: 'var(--font-mono)',
+                fontFamily: 'var(--font-num)',
                 fontSize: 12,
                 fontWeight: 600,
                 color: 'var(--text-primary)',
@@ -98,7 +98,7 @@ export function ParlayCard({ parlay }: { parlay: SuggestedParlay }) {
                 {fmtPct(leg.ourProb)}
               </div>
               <div style={{
-                fontFamily: 'var(--font-mono)',
+                fontFamily: 'var(--font-num)',
                 fontSize: 11,
                 color: 'var(--text-muted)',
               }}>

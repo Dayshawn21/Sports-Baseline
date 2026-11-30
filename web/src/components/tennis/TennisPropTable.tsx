@@ -1,17 +1,15 @@
-import { Tooltip } from 'antd'
-import { Link, useNavigate } from 'react-router-dom'
-import type { MouseEvent, ReactNode } from 'react'
-import { ProbabilityRing } from '~/components/shared/ProbabilityRing'
+import { useState } from 'react'
+import { PropRowDivider, PropRowList, PropRowsBlock, type PropColumn, type PropRowModel } from '~/components/props/PropRows'
+import { TennisPropReasons } from '~/components/tennis/TennisPropReasons'
+import { startMsOf } from '~/components/watchlist/attachWatch'
 import type { TennisBoardCategory, TennisBoardLine } from '~/utils/tennisPropBoard'
-import { propCard, type TennisPropCardModel } from '~/utils/tennisPropCards'
+import { propCard } from '~/utils/tennisPropCards'
+import { hasReasons } from '~/utils/tennisPropReasons'
 import { tourTone } from '~/utils/tennisSlate'
-import { probabilityRing, tennisRowSignal, type RowSignal } from '~/utils/propRowVisuals'
-import '~/components/shared/prop-table.css'
+import { DASH, dash } from '~/utils/propRows'
+import type { WatchDraft } from '~/utils/watchlist'
 import '~/components/tennis/tennis-slate.css'
 import './tennis-prop-table.css'
-import { Fragment, useState } from 'react'
-import { TennisPropReasons } from '~/components/tennis/TennisPropReasons'
-import { hasReasons } from '~/utils/tennisPropReasons'
 
 const OTHER_LINES_NOTE = "Not rated. These are unpriced, ungraded, or have missing, stale, unsupported or thin-sample data. Open the player for each line's context."
 
@@ -21,92 +19,87 @@ export interface TennisPropTableRow {
   rated: boolean
 }
 
-function Player({ card, path, from }: { card: TennisPropCardModel, path: string | null, from: string }) {
-  const tone = tourTone(card.tour, card.tour)
-  return <>
-    <span className="prop-table__player-name">
-      {path ? <Link className="prop-table__open" to={path} state={{ from }} aria-label={`Open ${card.playerName}'s page`}>{card.playerName}</Link>
-        : <span className="prop-table__open">{card.playerName}</span>}
-      {tone && <span className={`tennis-tour-tag is-${tone}`}>{card.tour}</span>}
-    </span>
-    <small title={card.meta}>{card.meta || 'Match unavailable'}</small>
-    <small className="tennis-prop-table__start">{card.startText}</small>
-  </>
+const COLUMNS: PropColumn[] = [
+  { key: 'line', label: 'Line' },
+  { key: 'model', label: 'Model', numeric: true },
+  { key: 'gap', label: 'Gap', numeric: true },
+  { key: 'hit', label: 'Model P(over) / BE' },
+  { key: 'ev', label: 'EV', numeric: true },
+  { key: 'trust', label: 'Trust' },
+]
+const TEMPLATE = '128px 64px 64px 124px 68px 104px'
+
+function initials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '--'
 }
 
-function Line({ card }: { card: TennisPropCardModel }) {
-  // A PrizePicks row names its playable sides, not a pick, so it stays gray (48f)
-  // unless 48e adopted its slice (48g); an adopted under is a pick, not a negative.
-  const unadopted = card.pickLabel === '--' || card.payoutTier ? ' is-none' : card.isUnder ? ' is-negative' : ''
-  const side = card.adopted ? '' : unadopted
-  const payout = card.payoutTier ? ` · ${card.payoutTier}` : ''
-  return <>
-    <span className={`tennis-prop-table__pick${side}`}>{card.pickLabel}</span>{' '}
-    <b className="tennis-prop-table__line-value">{card.valueText}</b>
-    <small>{card.valueLabel} · {card.source}{payout}</small>
-  </>
+/** A tennis row is one line already, so its draft is that line, with its source; a payout type the store does not know is not saved. */
+function watchDraft(row: TennisBoardLine, playerName: string, label: string, path: string | null): WatchDraft | null {
+  const payout = row.oddsType ?? 'standard'
+  const line = Number(row.line)
+  if ((payout !== 'standard' && payout !== 'goblin' && payout !== 'demon') || !Number.isFinite(line) || row.playerId === null) return null
+  return {
+    sport: 'tennis', market: row.statType, marketLabel: label, playerId: String(row.playerId), playerName, line, payout,
+    source: row.source, eventId: row.matchId === null ? null : String(row.matchId), matchup: row.matchup,
+    startMs: startMsOf(row.startTime), path,
+  }
 }
 
-function HitAgainstBreakEven({ card, signal }: { card: TennisPropCardModel, signal: RowSignal }) {
-  return <>
-    <span><ProbabilityRing ring={probabilityRing(card.hitPct, signal, card.breakEvenPct)} />{card.hitPct == null ? '--' : `${card.hitPct.toFixed(0)}%`}</span>
-    <small>{card.breakEvenLabel ?? 'Break-even --'}</small>
-    {card.marginText && <small className="tennis-prop-table__margin">{card.marginText}</small>}
-  </>
-}
-
-function Trust({ card }: { card: TennisPropCardModel }) {
-  return <>
-    <span className="tennis-prop-table__mobile-gap">{card.gapText ?? '--'} · </span>
-    <span className={`tennis-prop-table__trust${card.flags.length ? ' is-flagged' : ''}`}>{card.trust}</span>
-    <Tooltip title={card.flags.length ? card.flags.join(' · ') : 'No quality notes'}>
-      <small>{card.sampleText}</small>
-    </Tooltip>
-  </>
-}
-
-interface PropRowProps {
+interface RowInput {
   item: TennisPropTableRow
   path: string | null
   from: string
-  /** The Why over / Why under toggle; null for a row the panel cannot explain. */
+  label: string
   reasons: { open: boolean, panelId: string, onToggle: () => void } | null
 }
 
-function PropRow({ item: { row, rated }, path, from, reasons }: PropRowProps) {
-  const navigate = useNavigate()
+/**
+ * One row per line, in the board's order (48g): adopted lines first, by margin. Only an adopted line shows
+ * a side in green with the VALIDATED tag; every other side, EV and trust label stays gray.
+ */
+function rowModel({ item: { row, rated }, path, from, label, reasons }: RowInput): PropRowModel {
   const card = propCard(row)
-  const classes = [path && 'is-row', !rated && 'is-dim'].filter(Boolean).join(' ')
-  // Links keep their native behavior, including modified clicks.
-  const onRowClick = (event: MouseEvent) => {
-    if (!path || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-    if (event.target instanceof Element && event.target.closest('a, button')) return
-    navigate(path, { state: { from } })
-  }
+  const tone = tourTone(card.tour, card.tour)
   const market = row.statType.replaceAll('_', ' ')
-  return <tr className={classes} onClick={onRowClick}>
-    <td className="prop-table__player"><Player card={card} path={path} from={from} /></td>
-    <td className="tennis-prop-table__line"><Line card={card} /></td>
-    <td className="is-num" data-label="model">{card.projectionText}</td>
-    <td className="is-num tennis-prop-table__gap" data-label="gap">{card.gapText ?? '--'}</td>
-    <td className="tennis-prop-table__hit" data-label="P(over)"><HitAgainstBreakEven card={card} signal={tennisRowSignal(row)} /></td>
-    <td className={`prop-table__end is-num tennis-prop-table__ev${card.evTone ? ` is-${card.evTone}` : ''}`} data-label="EV">{card.evText}</td>
-    <td><Trust card={card} />
-      {path && <Link to={path} state={{ from }} className="tennis-prop-text-action tennis-prop-table__evidence" aria-label={`Open ${card.playerName}'s page, ${market}, ${card.valueText}`}>Open player</Link>}
-      {reasons && <button type="button" className="tennis-prop-text-action tennis-prop-table__reasons-toggle" onClick={reasons.onToggle}
+  const payout = card.payoutTier ? ` · ${card.payoutTier}` : ''
+  return {
+    key: card.key,
+    playerName: card.playerName,
+    to: path,
+    linkState: { from },
+    badge: initials(card.playerName),
+    meta: `${card.meta || 'Match unavailable'} · ${card.startText}`,
+    tags: tone && <span className={`tennis-tour-tag is-${tone}`}>{card.tour}</span>,
+    validated: card.adopted,
+    dim: !rated,
+    watch: watchDraft(row, card.playerName, label, path),
+    cells: {
+      line: <span className="prop-line">
+        <span className={`tennis-pick${card.adopted ? ' is-validated' : ''}`}>{card.pickLabel}</span>
+        <b>{card.valueText}</b>
+        <small>{card.valueLabel} · {card.source}{payout}</small>
+      </span>,
+      model: dash(card.projectionText),
+      gap: dash(card.gapText),
+      hit: <>{card.hitPct == null ? dash(null) : `${card.hitPct.toFixed(0)}%`}
+        <small>{card.breakEvenLabel ?? `Break-even ${DASH}`}</small>
+        {card.marginText && <small className="tennis-margin is-validated">{card.marginText}</small>}
+      </>,
+      ev: dash(card.evText),
+      trust: <span title={card.flags.length ? card.flags.join(' · ') : 'No quality notes'}>
+        {card.trust}<small>{card.sampleText}{card.flags.length > 0 && ` · ${card.flags.length} ${card.flags.length === 1 ? 'note' : 'notes'}`}</small>
+      </span>,
+    },
+    footer: reasons && <>
+      <button type="button" className="tennis-prop-text-action" onClick={reasons.onToggle}
         aria-expanded={reasons.open} aria-controls={reasons.open ? reasons.panelId : undefined}
         aria-label={`${reasons.open ? 'Hide' : 'Show'} why ${card.playerName}'s ${market} ${card.valueText} could go over or under`}>
         {reasons.open ? 'Hide why' : 'Why over / under'}
-      </button>}
-    </td>
-  </tr>
+      </button>
+      {reasons.open && <div id={reasons.panelId} className="tennis-prop-reasons-panel"><TennisPropReasons propId={row.id} /></div>}
+    </>,
+  }
 }
-
-const COLUMNS: Array<[string, ReactNode]> = [
-  ['player', 'Player'], ['line', 'Line'], ['model', 'Model'], ['gap', 'Gap'],
-  ['hit', 'P(over) / BE'], ['ev', 'EV'], ['trust', 'Trust'],
-]
-const NUMERIC = new Set(['model', 'gap', 'ev'])
 
 interface Props {
   tableId?: string
@@ -129,25 +122,19 @@ export function TennisPropTable({ category, rateable, other, pathFor, from, tabl
     if (!keys.delete(key)) keys.add(key)
     setOpen({ market: category.market, keys })
   }
-  const renderRow = (item: TennisPropTableRow) => {
+  const model = (item: TennisPropTableRow) => {
     const key = `${item.row.source}-${item.row.id}`
-    const panelId = `${tableId}-reasons-${item.row.id}`
-    const isOpen = openKeys.has(key)
-    return <Fragment key={key}>
-      <PropRow item={item} path={pathFor(item.row)} from={from}
-        reasons={hasReasons(item.row) ? { open: isOpen, panelId, onToggle: () => toggle(key) } : null} />
-      {isOpen && <tr className="tennis-prop-table__reasons-row" id={panelId}>
-        <td colSpan={COLUMNS.length}><TennisPropReasons propId={item.row.id} /></td>
-      </tr>}
-    </Fragment>
+    const reasons = hasReasons(item.row)
+      ? { open: openKeys.has(key), panelId: `${tableId}-reasons-${item.row.id}`, onToggle: () => toggle(key) }
+      : null
+    return rowModel({ item, path: pathFor(item.row), from, label: category.label, reasons })
   }
-  return <table id={tableId} className="prop-table tennis-prop-table" aria-label={`${category.label} lines`}>
-    <colgroup>{COLUMNS.map(([key]) => <col key={key} className={`is-${key}`} />)}</colgroup>
-    <thead><tr>{COLUMNS.map(([key, label]) => <th key={key} className={NUMERIC.has(key) ? 'is-num' : undefined}>{label}</th>)}</tr></thead>
-    <tbody>
-      {rateable.map(renderRow)}
-      {other.length > 0 && <tr className="prop-table__divider"><td colSpan={COLUMNS.length}><strong>Lines for review</strong><small>{OTHER_LINES_NOTE}</small></td></tr>}
-      {other.map(renderRow)}
-    </tbody>
-  </table>
+  return <div id={tableId}>
+    <PropRowList label={`${category.label} lines`} columns={COLUMNS} template={TEMPLATE} rows={rateable.map(model)} watchable>
+      {other.length > 0 && <>
+        <PropRowDivider title="Lines for review" note={OTHER_LINES_NOTE} />
+        <PropRowsBlock columns={COLUMNS} rows={other.map(model)} />
+      </>}
+    </PropRowList>
+  </div>
 }

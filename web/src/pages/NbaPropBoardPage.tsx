@@ -1,7 +1,10 @@
 import { useMemo } from 'react'
+import { WatchlistPanel } from '~/components/watchlist/WatchlistPanel'
+import { rungBoardLines } from '~/utils/watchlist'
 import { useSearchParams } from 'react-router-dom'
 import NbaPropBoardMarket from '~/components/nba/NbaPropBoardMarket'
 import { NbaSlateDigest } from '~/components/nba/NbaSlateDigest'
+import { MarketChips } from '~/components/props/MarketChips'
 import BoardFilterBar from '~/components/shared/BoardFilterBar'
 import BoardRecordStrip from '~/components/shared/BoardRecordStrip'
 import ErrorState from '~/components/shared/ErrorState'
@@ -24,6 +27,7 @@ export default function NbaPropBoardPage() {
   const requested = parseSlateDate(params.get('date'))
   const board = useNbaPropBoard(requested)
   const groups = useMemo(() => nbaPropBoard(board.data?.games ?? []), [board.data])
+  const watchBoard = useMemo(() => rungBoardLines('nba', groups), [groups])
   const market = nbaBoardMarket(params.get('market'), groups)
   const games = board.data?.games
   const { filter, teams, onPlayers, onTeam, onGames } = useBoardFilters(games)
@@ -55,18 +59,18 @@ export default function NbaPropBoardPage() {
       period={{ label: 'Prop board date', previous: nbaBoardPath(previousDate, market), next: nbaBoardPath(nextDate, market) }} />
     <BoardRecordStrip record={record} />
     <NbaSlateDigest items={digest} />
-    <nav className="nfl-prop-pills" aria-label="Prop categories">
-      {filtered.map(item => <button key={item.market} type="button"
-        className={[item.market === shownMarket && 'is-selected', item.rows.length === 0 && 'is-empty'].filter(Boolean).join(' ')}
-        aria-pressed={item.market === shownMarket} onClick={() => selectMarket(item.market)}>
-        {nbaMarketLabel(item.market)}<em>{item.rows.length}</em>
-      </button>)}
-    </nav>
+    <MarketChips chips={filtered.map(item => ({ value: item.market, label: nbaMarketLabel(item.market), count: item.rows.length }))}
+      selected={shownMarket} onSelect={selectMarket} />
     {rowCount > 0 && <BoardFilterBar games={board.data.games} teams={teams} playerNames={players} filter={filter} onPlayers={onPlayers} onTeam={onTeam} onGames={onGames} />}
     <p className="nba-prop-board__legend">Reference only, no picks. The strip above lists the day's largest gaps; rows below follow tip time, then player name, and are not ranked. Gaps are projection minus line; P(over) is served for eligible assists lines. Dates follow the Eastern game calendar; tip times are CT.</p>
-    {gameCount === 0 ? <div className="nfl-empty">No NBA games on this date.</div>
-      : rowCount === 0 ? <div className="nfl-empty">NBA games are scheduled on this date, but no prop lines are available.</div>
-        : filteredCount === 0 ? <div className="nfl-empty">No lines match these filters. Clear the search or choose another team or game.</div>
-          : <NbaPropBoardMarket key={`${requested}:${date}:${shownMarket}`} group={group} date={date} />}
+    <div className="board-watch">
+      <div>
+        {gameCount === 0 ? <div className="nfl-empty">No NBA games on this date.</div>
+          : rowCount === 0 ? <div className="nfl-empty">NBA games are scheduled on this date, but no prop lines are available.</div>
+            : filteredCount === 0 ? <div className="nfl-empty">No lines match these filters. Clear the search or choose another team or game.</div>
+              : <NbaPropBoardMarket key={`${requested}:${date}:${shownMarket}`} group={group} date={date} />}
+      </div>
+      <WatchlistPanel sport="nba" board={watchBoard} />
+    </div>
   </div></div>
 }

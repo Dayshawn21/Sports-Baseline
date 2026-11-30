@@ -6,21 +6,23 @@
 .nfl-game-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; margin-top: 18px; }
 .nfl-game-main, .nfl-game-side { display: grid; gap: 14px; }
 
-.nfl-game-card { background: var(--bg-card); border: 1px solid var(--border-card); border-radius: 10px; }
+.nfl-game-card { overflow: hidden; background: var(--bg-card); border: 1px solid var(--border-card); border-radius: var(--radius); }
 .nfl-game-card__head {
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px;
-  padding: 12px 16px; border-bottom: 1px solid var(--border-subtle);
+  padding: 16px 20px 12px; border-bottom: 1px solid var(--border-subtle);
 }
-.nfl-game-card__head > .nfl-game-label { flex: none; }
+/* A card's own title reads as a heading, as in the design; row labels inside the card keep the small caps. */
+.nfl-game-card__head > .nfl-game-label { flex: none; color: var(--text-primary); font: 600 18px/1.3 var(--font-display); letter-spacing: -0.01em; text-transform: none; }
+.nfl-game-card__head > .nfl-game-caveat { padding: 3px 10px; border: 1px solid var(--border-card); border-radius: 999px; letter-spacing: 0.06em; }
 .nfl-game-label { margin: 0; color: var(--text-muted); font: 700 11px var(--font-display); letter-spacing: 0.15em; text-transform: uppercase; }
 .nfl-game-caveat { color: var(--text-muted); font: 600 11px var(--font-display); letter-spacing: 0.14em; text-transform: uppercase; }
 .nfl-game-note { margin: 0; padding: 10px 16px 12px; color: var(--text-muted); font-size: 11px; line-height: 1.5; }
-.nfl-game-big { display: block; font: 500 22px/1.1 var(--font-mono); }
+.nfl-game-big { display: block; font: 500 22px/1.1 var(--font-num); }
 
 .nfl-game-mm { display: grid; grid-template-columns: 90px repeat(3, minmax(0, 1fr)); }
 .nfl-game-mm > div { padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); }
 .nfl-game-mm > .nfl-game-label { display: flex; align-items: center; }
-.nfl-game-mm small { display: block; margin-top: 2px; color: var(--text-muted); font: 400 11px var(--font-mono); }
+.nfl-game-mm small { display: block; margin-top: 2px; color: var(--text-muted); font: 400 11px var(--font-num); }
 .nfl-game-mm .is-model, .nfl-game-mm .is-model small { color: var(--text-muted); }
 .nfl-game-mm__empty { grid-column: span 3; color: var(--text-secondary); font-size: 12px; }
 .nfl-game-implied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); }
@@ -28,11 +30,11 @@
 .nfl-game-implied p { margin: 4px 0 0; color: var(--text-muted); font-size: 11px; }
 .nfl-game-implied dl { display: flex; gap: 24px; margin: 0; }
 .nfl-game-implied dl > div { display: grid; gap: 4px; }
-.nfl-game-implied dt { color: var(--text-secondary); font: 500 11px var(--font-mono); }
-.nfl-game-implied dd { margin: 0; color: var(--text-primary); font: 500 18px var(--font-mono); }
+.nfl-game-implied dt { color: var(--text-secondary); font: 500 11px var(--font-num); }
+.nfl-game-implied dd { margin: 0; color: var(--text-primary); font: 500 18px var(--font-num); }
 .nfl-game-injury-group + .nfl-game-injury-group { margin-top: 12px; }
 .nfl-game-injury-group summary { padding: 6px 0; color: var(--text-secondary); font: 600 12px/1.5 var(--font-body); cursor: pointer; }
-.nfl-game-injury-group summary span { margin-left: 6px; color: var(--text-muted); font-family: var(--font-mono); }
+.nfl-game-injury-group summary span { margin-left: 6px; color: var(--text-muted); font-family: var(--font-num); }
 .nfl-game-injury-group summary:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
 .nfl-game-injury-note { margin: 12px 0 0; color: var(--text-muted); font-size: 11px; line-height: 1.5; }
 
@@ -41,12 +43,12 @@
 .nfl-game-bl > div, .nfl-game-bl__row > div { min-width: 0; padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); }
 .nfl-game-bl .nfl-game-label { display: flex; align-items: center; }
 .nfl-game-bl .is-span { grid-column: span 2; }
-.nfl-game-bl__price { display: block; font: 500 16px/1.25 var(--font-mono); overflow-wrap: anywhere; }
+.nfl-game-bl__price { display: block; font: 500 16px/1.25 var(--font-num); overflow-wrap: anywhere; }
 .nfl-game-bl__price b { font-weight: 600; }
-.nfl-game-bl small { display: block; margin-top: 2px; color: var(--text-muted); font: 400 11px var(--font-mono); }
+.nfl-game-bl small { display: block; margin-top: 2px; color: var(--text-muted); font: 400 11px var(--font-num); }
 .nfl-game-bl .is-fair, .nfl-game-bl .is-fair .nfl-game-bl__price { color: var(--text-muted); }
 
-@media (max-width: 1100px) {
+@media (max-width: 1352px) {
   .nfl-game-layout { grid-template-columns: 1fr; }
 }
 
@@ -63,10 +65,10 @@
 .nfl-line-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 18px; padding: 12px 16px 14px; }
 .nfl-line-panel { display: grid; gap: 8px; margin: 0; }
 .nfl-line-panel figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.nfl-line-panel figcaption strong { font: 500 13px var(--font-mono); }
+.nfl-line-panel figcaption strong { font: 500 13px var(--font-num); }
 .nfl-line-panel__plot { width: 100%; height: 90px; overflow: visible; border-bottom: 1px solid var(--border-card); }
 .nfl-line-panel__plot polyline { stroke: var(--text-primary); stroke-width: 1.8; }
-.nfl-line-panel__axis { display: flex; justify-content: space-between; gap: 8px; color: var(--text-muted); font: 400 11px var(--font-mono); }
+.nfl-line-panel__axis { display: flex; justify-content: space-between; gap: 8px; color: var(--text-muted); font: 400 11px var(--font-num); }
 
 .nfl-game-section-title {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 10px 0 0;
@@ -100,7 +102,7 @@
 .nfl-line-only__market h4 { margin: 0; color: var(--text-secondary); font: 600 12px var(--font-body); }
 /* Same card as the modelled props, minus the pick, edge and model: nothing here opens a drawer. */
 .nfl-line-only-card { cursor: default; }
-.nfl-line-only-card__rungs { color: var(--text-secondary); font: 400 12px var(--font-mono); }
+.nfl-line-only-card__rungs { color: var(--text-secondary); font: 400 12px var(--font-num); }
 .nfl-game-note.is-inline { padding: 0; }
 .nfl-game-note.is-qb-change { padding-bottom: 0; color: var(--text-primary); font-size: 12px; }
 
@@ -127,7 +129,7 @@
 .nfl-game-tag.is-out { border-color: var(--text-secondary); color: var(--text-primary); font-weight: 700; }
 
 .nfl-game-side__form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 10px; font-size: 12px; }
-.nfl-game-side__form ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; text-align: right; font: 400 11px var(--font-mono); }
+.nfl-game-side__form ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; text-align: right; font: 400 11px var(--font-num); }
 .nfl-game-side__form li small { margin-right: 6px; color: var(--text-muted); font-size: 11px; }
 
 /* Item 30's team stats: each half is one team's offense beside the other team's defense. */
@@ -142,9 +144,9 @@
 .nfl-game-stats__key { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .nfl-game-stats__key b { color: var(--text-secondary); font-weight: 600; }
 .nfl-game-stats abbr { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
-.nfl-game-stats td small { display: block; margin-top: 3px; color: var(--text-muted); font: 400 11px/1.3 var(--font-mono); }
+.nfl-game-stats td small { display: block; margin-top: 3px; color: var(--text-muted); font: 400 11px/1.3 var(--font-num); }
 .nfl-game-stats col.is-rank { width: 44px; }
-.nfl-game-stats th, .nfl-game-stats td { padding: 5px 4px; border-bottom: 1px solid var(--border-subtle); text-align: right; font: 400 12px var(--font-mono); white-space: nowrap; }
+.nfl-game-stats th, .nfl-game-stats td { padding: 5px 4px; border-bottom: 1px solid var(--border-subtle); text-align: right; font: 400 12px var(--font-num); white-space: nowrap; }
 .nfl-game-stats thead th { color: var(--text-muted); font: 700 11px var(--font-display); letter-spacing: 0.14em; text-transform: uppercase; }
 .nfl-game-stats tbody th { text-align: left; font-family: var(--font-body); color: var(--text-secondary); }
 .nfl-game-stats td.is-rank { padding-left: 6px; text-align: left; color: var(--text-muted); font-size: 11px; }
@@ -154,7 +156,7 @@
   .nfl-game-stats__body { grid-template-columns: minmax(0, 1fr); gap: 18px; }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1352px) {
   .nfl-game-side__availability { display: none; }
   .nfl-game-availability { display: block; padding: 12px 0; border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); }
   .nfl-game-availability summary { padding: 10px 0; color: var(--text-primary); font-size: 14px; font-weight: 600; cursor: pointer; }
@@ -164,9 +166,6 @@
 }
 
 /* Shared game header stays above the two task-specific sections. */
-.nfl-game-tabs > .ant-tabs-nav { margin: 8px 0 18px; }
-.nfl-game-tabs > .ant-tabs-nav .ant-tabs-tab { min-height: 44px; font-size: 14px; }
-.nfl-game-tabs > .ant-tabs-nav .ant-tabs-tab-btn:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 4px; }
 .nfl-game-tabs > .ant-tabs-content-holder { min-width: 0; }
 .nfl-game-tabs .nfl-game-layout { margin-top: 0; }
 

@@ -1,46 +1,41 @@
-import { Link } from 'react-router-dom'
 import type { NflSeasonWeek } from '~/types/nfl'
 import { nflPlayerMarketLink } from '~/utils/nflPlayer'
-import { AltLinesChip } from '~/components/shared/AltLinesChip'
-import { MiniBars } from '~/components/shared/MiniBars'
-import { StatStrip } from '~/components/shared/StatStrip'
-import '~/components/shared/prop-table.css'
+import { LastFiveBars, PropRowList, StandardLine, type PropColumn, type PropRowModel } from '~/components/props/PropRows'
 import { useNflLineOnlyProps } from '~/hooks/useNfl'
 import { marketLabel } from '~/utils/nflLabels'
-import { lineOnlyBars, lineOnlyGroups, mainRung, type NflLineOnlyGroup, type NflLineOnlyRow } from '~/utils/nflLineOnly'
+import { lineOnlyGroups, type NflLineOnlyGroup, type NflLineOnlyRow } from '~/utils/nflLineOnly'
 import type { NflPositionFilter } from '~/utils/nflPositions'
 import { gamePropRowMatches, type GamePropFilter } from '~/utils/propFilters'
-import { REFERENCE, groupAltLines, statStrip } from '~/utils/propRowVisuals'
+import { DASH, lastFive, splitStandardLine } from '~/utils/propRows'
 import './nfl-prop-table.css'
 
-function rungLabel(line: number, oddsType: string | null): string {
-  return oddsType && oddsType !== 'standard' ? `${line} ${oddsType}` : `${line}`
-}
+const COLUMNS: PropColumn[] = [
+  { key: 'line', label: 'Standard' },
+  { key: 'last5', label: 'Last 5' },
+  { key: 'record', label: 'Record', numeric: true },
+]
 
-function Row({ row, market, week }: { row: NflLineOnlyRow, market: string, week: NflSeasonWeek | null }) {
-  const main = mainRung(row)
-  const alts = groupAltLines(row.rungs)?.alts.map(rung => rungLabel(rung.line, rung.oddsType)) ?? []
-  return <tr>
-    <td className="prop-table__player">
-      <Link className="prop-table__open" to={nflPlayerMarketLink(row.playerId, market, week)}>{row.playerName}</Link>
-      <small>{row.position ?? '--'} · {marketLabel(market)}</small>
-    </td>
-    <td className="is-num" data-label="line">{main.line}<small>{main.oddsType ?? ''}</small></td>
-    <td className="nfl-line-only-table__also" data-label="also">{alts.length ? <AltLinesChip labels={alts} context={marketLabel(market)} /> : '--'}</td>
-    <td>
-      <MiniBars interactive bars={lineOnlyBars(row)} empty="No earlier games" title={bar => `${bar.value} vs ${bar.opponentTeam ?? '--'}`} />
-      <StatStrip cells={statStrip(row.recent.flatMap(game => game.value === null ? [] : [game.value]), main.line, REFERENCE)} />
-    </td>
-    <td className="prop-table__end is-num">{row.count ? `over ${row.overCount} of ${row.count}` : '--'}</td>
-  </tr>
+function rowModel(row: NflLineOnlyRow, market: string, week: NflSeasonWeek | null): PropRowModel {
+  const { standard, alts } = splitStandardLine(row.rungs)
+  const values = row.recent.flatMap(game => game.value === null ? [] : [game.value])
+  return {
+    key: String(row.playerId),
+    playerName: row.playerName,
+    to: nflPlayerMarketLink(row.playerId, market, week),
+    badge: row.team ?? row.position ?? '--',
+    meta: `${row.position ?? '--'} · ${marketLabel(market)}`,
+    cells: {
+      line: <StandardLine line={standard ? String(standard.line) : null} />,
+      last5: <LastFiveBars lastFive={lastFive(values, standard?.line ?? null)} />,
+      record: row.count ? `over ${row.overCount} of ${row.count}` : DASH,
+    },
+    alts: alts.map(rung => ({ line: String(rung.line), type: rung.oddsType, detail: null })),
+  }
 }
 
 export function NflLineOnlyTable({ group, week = null }: { group: NflLineOnlyGroup, week?: NflSeasonWeek | null }) {
-  return <table className="prop-table nfl-line-only-table" aria-label={`${marketLabel(group.market)} lines`}>
-    <colgroup><col className="is-player" /><col className="is-line" /><col className="is-also" /><col className="is-bars" /><col className="is-over" /></colgroup>
-    <thead><tr><th>Player</th><th className="is-num">Line</th><th>Also</th><th>Last 5</th><th className="is-num">Record</th></tr></thead>
-    <tbody>{group.rows.map(row => <Row key={row.playerId} row={row} market={group.market} week={week} />)}</tbody>
-  </table>
+  return <PropRowList label={`${marketLabel(group.market)} lines`} columns={COLUMNS} template="112px 112px 112px"
+    rows={group.rows.map(row => rowModel(row, group.market, week))} />
 }
 
 /** Item 35: stored line-only markets with recent results. Display only: no projection, edge, rank, drawer or signal color. */
@@ -57,7 +52,7 @@ export function NflLineOnlyProps({ game, position, week, filter }: {
     {query.isLoading && <p className="nfl-line-only__status">Loading other lines...</p>}
     {query.isError && <p className="nfl-line-only__status">Other lines could not load.</p>}
     {groups.length > 0 && shown.length === 0 && <p className="nfl-line-only__status">No other markets match these filters.</p>}
-    {shown.map(group => <div key={group.market} className="nfl-line-only__market prop-table-panel">
+    {shown.map(group => <div key={group.market} className="nfl-line-only__market">
       <h4>{marketLabel(group.market)}</h4>
       <NflLineOnlyTable group={group} week={week} />
     </div>)}

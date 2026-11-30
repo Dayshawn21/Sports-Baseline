@@ -18,12 +18,12 @@
 .mini-bars-group { display: block; }
 .mini-bars-group.has-values { width: 172px; padding: 4px 0; }
 .mini-bars.has-values { margin-top: 22px; border-bottom: 1px solid var(--border-card); }
-.mini-bars__value { position: absolute; z-index: 2; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); padding: 0 2px; background: var(--bg-card); color: var(--text-secondary); font: 400 11px/1.2 var(--font-mono); white-space: nowrap; }
+.mini-bars__value { position: absolute; z-index: 2; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); padding: 0 2px; background: var(--bg-card); color: var(--text-secondary); font: 400 11px/1.2 var(--font-num); white-space: nowrap; }
 .prop-table .mini-bars.has-values { width: 172px; max-width: none; --mini-bars-h: 44px; --mini-bars-gap: 8px; }
-.mini-bars__caption { display: flex; align-items: center; justify-content: flex-end; gap: 6px; color: var(--text-secondary); font: 400 11px/1.2 var(--font-mono); }
+.mini-bars__caption { display: flex; align-items: center; justify-content: flex-end; gap: 6px; color: var(--text-secondary); font: 400 11px/1.2 var(--font-num); }
 .mini-bars__caption::before { content: ''; width: 16px; border-top: 1px dashed var(--text-secondary); }
 .mini-bars__opponents { display: flex; gap: 8px; margin-top: 6px; }
-.mini-bars__opponents > span { flex: 1; min-width: 0; text-align: center; color: var(--text-muted); font: 400 11px/1.2 var(--font-mono); }
+.mini-bars__opponents > span { flex: 1; min-width: 0; text-align: center; color: var(--text-muted); font: 400 11px/1.2 var(--font-num); }
 
 .mini-bars > span.is-above {
   background: var(--text-primary);
@@ -66,16 +66,16 @@
 .mini-bars-history { max-width: 260px; color: var(--text-primary); font-size: 13px; line-height: 1.5; }
 .mini-bars-history p { margin: 0 0 8px; color: var(--text-secondary); }
 .mini-bars-history p:last-child { margin: 8px 0 0; }
-.mini-bars-history ol { margin: 0; padding-left: 20px; font-family: var(--font-mono); }
+.mini-bars-history ol { margin: 0; padding-left: 20px; font-family: var(--font-num); }
 
 .alt-lines-chip {
   display: inline-flex; align-items: center; min-height: 22px; margin-left: 6px; padding: 0 7px;
   border: 1px solid var(--border-card); border-radius: 999px; background: var(--bg-raised);
-  color: var(--text-secondary); font: 500 11px/1 var(--font-mono); white-space: nowrap; cursor: pointer; vertical-align: middle;
+  color: var(--text-secondary); font: 500 11px/1 var(--font-num); white-space: nowrap; cursor: pointer; vertical-align: middle;
 }
 .alt-lines-chip:hover, .alt-lines-chip[aria-expanded="true"] { border-color: var(--text-muted); color: var(--text-primary); }
 .alt-lines-chip:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
-.alt-lines { max-width: 260px; margin: 0; padding: 0; list-style: none; color: var(--text-primary); font: 400 13px/1.7 var(--font-mono); }
+.alt-lines { max-width: 260px; margin: 0; padding: 0; list-style: none; color: var(--text-primary); font: 400 13px/1.7 var(--font-num); }
 
 .prob-ring { display: inline-block; flex: none; margin-right: 6px; vertical-align: -5px; }
 .prob-ring circle { fill: none; stroke-width: 3; }
@@ -86,13 +86,13 @@
 
 .stat-strip { display: flex; gap: 6px; margin: 6px 0 0; white-space: nowrap; }
 .stat-strip > div { min-width: 0; }
-.stat-strip dt { color: var(--text-muted); font: 500 11px/1.2 var(--font-mono); }
-.stat-strip dd { margin: 0; color: var(--text-primary); font: 500 11px/1.3 var(--font-mono); }
+.stat-strip dt { color: var(--text-muted); font: 500 11px/1.2 var(--font-num); }
+.stat-strip dd { margin: 0; color: var(--text-primary); font: 500 11px/1.3 var(--font-num); }
 .stat-strip .is-tone-positive dd { color: var(--positive); }
 .stat-strip .is-tone-negative dd { color: var(--negative); }
 
 /* One prop line per row, after the slate tables (38b). Each sport sets its column widths and signal colors;
-   this file adds none. Below 1100px rows wrap to two lines: cells with order 1 to 2 lead, the rest follow. */
+   this file adds none. Below 1352px (about 1100px of content beside the sidebar) rows wrap to two lines: cells with order 1 to 2 lead, the rest follow. */
 .prop-table-panel {
   min-width: 0;
   padding: var(--space-4);
@@ -107,9 +107,9 @@
 }
 .prop-table td {
   padding: 8px 10px; border-top: 1px solid var(--border-subtle); vertical-align: middle;
-  color: var(--text-primary); font: 400 13px/1.35 var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--text-primary); font: 400 13px/1.35 var(--font-num); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.prop-table td small { display: block; color: var(--text-muted); font: 400 11px/1.35 var(--font-mono); overflow: hidden; text-overflow: ellipsis; }
+.prop-table td small { display: block; color: var(--text-muted); font: 400 11px/1.35 var(--font-num); overflow: hidden; text-overflow: ellipsis; }
 .prop-table .is-num { text-align: right; }
 .prop-table tbody tr.is-row { cursor: pointer; }
 .prop-table tbody tr.is-row:hover td { background: var(--bg-card-hover); }
@@ -129,7 +129,7 @@
 .prop-table tr.prop-table__divider strong { color: var(--text-secondary); font: 600 12px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; }
 .prop-table tr.prop-table__divider small { font-family: var(--font-body); }
 
-@media (max-width: 1100px) {
+@media (max-width: 1352px) {
   .prop-table, .prop-table tbody { display: block; }
   .prop-table colgroup, .prop-table thead { display: none; }
   .prop-table tbody tr {

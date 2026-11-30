@@ -4,7 +4,7 @@
   list-style: none; cursor: pointer;
 }
 .player-evidence summary::-webkit-details-marker { display: none; }
-.player-evidence summary::after { content: '+'; margin-left: auto; color: var(--text-muted); font: 400 16px var(--font-mono); }
+.player-evidence summary::after { content: '+'; margin-left: auto; color: var(--text-muted); font: 400 16px var(--font-num); }
 .player-evidence[open] summary::after { content: '-'; }
 .player-evidence summary:hover { background: var(--bg-card-hover); }
 .player-evidence summary:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: -2px; }

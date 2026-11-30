@@ -11,7 +11,7 @@
 .slate-matchup__side { display: inline-flex; flex-direction: column; min-width: 0; }
 .slate-matchup__team { white-space: nowrap; }
 .slate-matchup__record {
-  overflow: hidden; color: var(--text-muted); font: 400 11px/1.35 var(--font-mono);
+  overflow: hidden; color: var(--text-muted); font: 400 11px/1.35 var(--font-num);
   white-space: nowrap; text-overflow: ellipsis;
 }
 .slate-matchup__logo { margin-right: 5px; }

@@ -40,7 +40,7 @@ interface PlayerLinesTableProps {
 }
 
 const CORE: Array<{ key: PlayerLinesColumn, label: string }> = [
-  { key: 'gap', label: 'Gap' }, { key: 'pOver', label: 'P(over)' }, { key: 'pUnder', label: 'P(under)' },
+  { key: 'gap', label: 'Gap' }, { key: 'pOver', label: 'Model P(over)' }, { key: 'pUnder', label: 'Model P(under)' },
 ]
 
 /** The lines on offer for one market, the same on every player page. The type tag is always gray: a goblin or demon line is a payout tier, not a signal. */

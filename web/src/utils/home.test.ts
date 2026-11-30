@@ -57,7 +57,7 @@ describe('todayStatus and sportNoun', () => {
 const source = (overrides: Partial<HomeSource> = {}): HomeSource => ({
   gameCount: 0, startsMs: [], propLines: null, gaps: [], moneyline: [], nextGames: [], schedule: [], period: null, days: [], ...overrides,
 })
-const game = (key: string, title: string) => ({ key, title, when: '', path: `/nba/game/${key}` })
+const game = (key: string, title: string) => ({ key, title, when: '', startMs: 0, path: `/nba/game/${key}` })
 
 describe('homeCard', () => {
   it('describes the NFL week with its days', () => {
@@ -97,7 +97,7 @@ describe('homeCard', () => {
   it('keeps a title that is not "AWAY @ HOME" as plain text', () => {
     expect(matchupSegment('Rune vs Sinner')).toEqual({ text: 'Rune vs Sinner' })
     expect(matchupSegment('LAL @ ATL')).toEqual({ away: 'LAL', home: 'ATL' })
-    const tennis = homeCard(sportData('tennis', [3]), source({ nextGames: [{ key: '1', title: 'Rune vs Sinner', when: '', path: '/tennis/match/1' }] }), NOW)
+    const tennis = homeCard(sportData('tennis', [3]), source({ nextGames: [{ key: '1', title: 'Rune vs Sinner', when: '', startMs: 0, path: '/tennis/match/1' }] }), NOW)
     expect(tennis.nextSegments).toEqual([{ text: 'Next: ' }, { text: 'Rune vs Sinner', path: '/tennis/match/1' }])
   })
 
@@ -148,7 +148,7 @@ describe('gaps tabs', () => {
   const sports = (): HomeSportView[] => [
     view('nfl', [56], { gaps: [gap('nfl', 'f1'), gap('nfl', 'f2')] }),
     view('nba', [7], { gaps: [gap('nba', 'b1')] }),
-    view('nhl', [], { schedule: [{ key: '1', title: 'A @ B', when: '6:00 PM', path: '/nhl/game/1' }] }),
+    view('nhl', [], { schedule: [{ key: '1', title: 'A @ B', when: '6:00 PM', startMs: 0, path: '/nhl/game/1' }] }),
     view('tennis', [], {}, { status: 'loading' }),
   ]
 
@@ -242,7 +242,7 @@ describe('gaps tabs', () => {
     const mlSports = (): HomeSportView[] => {
       const list = sports()
       list[0] = view('nfl', [56], { moneyline: [ml('nfl', 'f1')] })
-      list[1] = view('nba', [7], { schedule: [{ key: '9', title: 'X @ Y', when: '7:00 PM', path: '/nba/game/9' }] })
+      list[1] = view('nba', [7], { schedule: [{ key: '9', title: 'X @ Y', when: '7:00 PM', startMs: 0, path: '/nba/game/9' }] })
       list[3] = view('tennis', [3], { moneyline: [ml('tennis', 't1')] })
       return list
     }

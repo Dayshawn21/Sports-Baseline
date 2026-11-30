@@ -1,8 +1,10 @@
 import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { HomeGaps } from '~/components/home/HomeGaps'
+import { HomePicks } from '~/components/home/HomePicks'
 import { HomeRecords } from '~/components/home/HomeRecords'
 import { HomeSportCard } from '~/components/home/HomeSportCard'
+import { HomeUpNext } from '~/components/home/HomeUpNext'
 import ErrorState from '~/components/shared/ErrorState'
 import PageHead from '~/components/shared/PageHead'
 import { useHomeData } from '~/hooks/useHomeData'
@@ -37,13 +39,20 @@ export default function HomePage() {
   if (home.failed) return <ErrorState error={new Error('No sport could be loaded.')} onRetry={() => home.sports.forEach(sport => sport.retry())} />
   return <div className="page-shell"><div className="page-container is-wide">
     <PageHead title="Today" meta={<TodayLine status={todayStatus(home.now, home.refreshedAt)} />} />
+    <Heading title="Validated picks" note="passed a pre-registered check" />
+    <HomePicks picks={home.picks} status={home.picksStatus} />
+    <div className="home-row">
+      <HomeUpNext games={home.upNext} loading={home.sports.some(sport => sport.data.status === 'loading')} />
+      <aside className="home-side" aria-labelledby="home-records-title">
+        <h2 id="home-records-title" className="home-side__title">Model records <small>published track records</small></h2>
+        <HomeRecords records={home.records} />
+      </aside>
+    </div>
     <h2 className="home-section-title">Slates</h2>
     <div className="home-cards">
       {home.cards.map(card => <HomeSportCard key={card.sport} card={card} onRetry={card.retry} />)}
     </div>
     <Heading title="Largest gaps across sports" note="reference only, not picks" />
     <HomeGaps tabs={tabs} selected={selected} kind={kind} tabHref={tabHref} kindHref={kindHref} body={body} />
-    <Heading title="Model records" note="published track records, per sport" />
-    <HomeRecords records={home.records} />
   </div></div>
 }

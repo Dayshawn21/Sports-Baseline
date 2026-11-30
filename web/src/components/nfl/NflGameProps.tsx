@@ -75,10 +75,10 @@ export function NflGameProps({ games, game, week, now }: Props) {
     {hasKickedOff(game.startUtc, at) && <p className="nfl-game-note is-inline">Lines closed at kickoff. Rows are as the board showed them just before.</p>}
     {game.lines.length === 0 && <div className="nfl-game-empty">No prop lines stored for this game yet.</div>}
     {game.lines.length > 0 && visible.length === 0 && <div className="nfl-game-empty">{filtering ? 'No comparable lines match these filters.' : 'No comparable full-game lines for this position.'} {!showAll ? 'Include alternate and thin-sample lines, or choose another position.' : 'Choose another position or check the other markets below.'}</div>}
-    {visible.map(item => <section key={item.category.market} className="nfl-game-props__market prop-table-panel" aria-label={`${marketLabel(item.category.market)} lines`}>
+    {visible.map(item => <section key={item.category.market} className="nfl-game-props__market" aria-label={`${marketLabel(item.category.market)} lines`}>
       <h3 className="nfl-game-label">{marketLabel(item.category.market)}</h3>
       <NflPropTable category={item.category} now={at.getTime()} inGame week={week}
-        rateable={item.rateable} other={showAll ? item.other : []} />
+        rateable={item.rateable} other={item.other} showOther={showAll} />
     </section>)}
     <NflLineOnlyProps game={game} position={position} week={week} filter={filter} />
   </section>

@@ -28,7 +28,7 @@
   line-height: 1.5;
   color: var(--text-muted);
 }
-.tennis-model .num { font-family: var(--font-mono); color: var(--text-primary); }
+.tennis-model .num { font-family: var(--font-num); color: var(--text-primary); }
 .tennis-model .is-positive { color: var(--positive); }
 .tennis-model .is-negative { color: var(--negative); }
 .tennis-model .is-dim { color: var(--text-secondary); }
@@ -43,7 +43,7 @@
 .tennis-model-verdict__label { font-size: 12px; color: var(--text-secondary); }
 .tennis-model-verdict__value {
   margin-top: var(--space-1);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 30px;
   font-weight: 500;
   letter-spacing: -0.02em;
@@ -80,7 +80,7 @@
 .tennis-model-table td {
   padding: 8px 0 8px var(--space-3);
   border-bottom: 1px solid var(--border-subtle);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   text-align: right;
   white-space: nowrap;
   color: var(--text-primary);
@@ -125,7 +125,7 @@
 .tennis-model-calibration { margin-top: var(--space-3); }
 .tennis-model-calibration-tip {
   display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--border-card); border-radius: var(--radius-sm);
-  background: var(--bg-raised); color: var(--text-secondary); font: 400 12px/1.4 var(--font-mono);
+  background: var(--bg-raised); color: var(--text-secondary); font: 400 12px/1.4 var(--font-num);
 }
 .tennis-model-calibration-tip strong { color: var(--text-primary); font-weight: 600; }
 .tennis-model-chart-empty { margin-top: var(--space-3); }
@@ -137,7 +137,7 @@
 }
 .tennis-model-clv__value {
   margin-top: var(--space-1);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 26px;
   font-weight: 500;
   letter-spacing: -0.02em;
@@ -228,19 +228,19 @@
 }
 .tennis-model-tier__value {
   margin-top: var(--space-1);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 28px;
   font-weight: 500;
   letter-spacing: -0.02em;
   color: var(--text-primary);
 }
-.tennis-model-tier__sub { margin-top: var(--space-1); font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
+.tennis-model-tier__sub { margin-top: var(--space-1); font-family: var(--font-num); font-size: 12px; color: var(--text-secondary); }
 .tennis-model-tier__foot { margin-top: 6px; font-size: 12px; color: var(--text-muted); }
 .tennis-model-progress { height: 4px; margin-top: var(--space-3); border-radius: 999px; background: var(--bg-raised); }
 .tennis-model-progress i { display: block; width: var(--w); height: 100%; border-radius: 999px; background: var(--text-secondary); }
 .tennis-model-note code { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); }
 
-@media (max-width: 1100px) {
+@media (max-width: 1352px) {
   .tennis-model-verdicts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tennis-model-grid { grid-template-columns: minmax(0, 1fr); }
   .tennis-model-tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); }

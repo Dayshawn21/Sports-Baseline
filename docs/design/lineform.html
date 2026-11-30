@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lineform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root {
+  --bg: #0A0D13;
+  --surface: #131823;
+  --surface-2: #1B2130;
+  --surface-sunk: #0F131C;
+  --border: rgba(255, 255, 255, 0.08);
+  --divider: rgba(255, 255, 255, 0.06);
+  --text: #EEF1F6;
+  --text-2: #9AA3B2;
+  --muted: #7D8696;
+  --bar-off: #2A3142;
+  --positive: #2BD67B;            /* validated picks only */
+  --positive-soft: rgba(43, 214, 123, 0.14);
+  --caution: #FFB547;             /* injury status */
+  --caution-soft: rgba(255, 181, 71, 0.12);
+  --goblin: #8FA8FF;
+  --demon: #C9A2FF;
+  --radius: 20px;
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-body); -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+h1, h2 { margin: 0; font-family: var(--font-display); }
+.num { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+
+/* Layout */
+.app { display: flex; min-height: 100vh; }
+.sidebar { width: 252px; flex: none; padding: 24px 16px; border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; position: sticky; top: 0; height: 100vh; }
+.brand { display: flex; align-items: center; gap: 8px; padding: 0 10px 20px; font: 700 20px var(--font-display); }
+.brand-mark { width: 28px; height: 28px; border-radius: 8px; background: var(--text); display: grid; place-items: center; }
+.nav-item { display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 12px; font-size: 14px; color: var(--text-2); width: 100%; text-align: left; }
+.nav-item:hover { color: var(--text); }
+.nav-item.active { background: var(--surface); color: var(--text); font-weight: 600; }
+.nav-item .count { margin-left: auto; font-size: 12px; color: var(--muted); }
+.nav-label { margin: 18px 12px 6px; font-size: 11px; letter-spacing: 0.08em; color: var(--muted); }
+.ask-btn { margin-top: auto; height: 48px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); font-size: 14px; font-weight: 600; }
+main { flex: 1; padding: 28px 32px 48px; }
+.view { display: none; flex-direction: column; gap: 22px; max-width: 1240px; }
+.view.active { display: flex; }
+.tabbar { display: none; }
+
+/* Shared pieces */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.card-pad { padding: 18px 20px; }
+.card-head { display: flex; align-items: center; gap: 10px; }
+.card-head h2 { font-size: 18px; font-weight: 600; }
+.card-head .aside { margin-left: auto; font-size: 12px; color: var(--text-2); }
+.eyebrow { font-size: 11px; letter-spacing: 0.06em; color: var(--muted); text-transform: uppercase; }
+.sub { font-size: 12px; color: var(--text-2); }
+.page-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.page-head h1 { font-size: 36px; line-height: 1.1; letter-spacing: -0.02em; margin-top: 2px; }
+.back { font-size: 13px; color: var(--text-2); }
+.tag { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; border-radius: 6px; padding: 3px 8px; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+.tag.lock { background: var(--positive-soft); color: var(--positive); }
+.tag.caution { background: var(--caution-soft); color: var(--caution); letter-spacing: 0; }
+.row { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+.col-main { flex: 2 1 520px; display: flex; flex-direction: column; gap: 20px; }
+.col-side { flex: 1 1 280px; display: flex; flex-direction: column; gap: 20px; }
+.list-row { display: flex; align-items: center; gap: 14px; padding: 13px 20px; border-top: 1px solid var(--divider); }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { height: 36px; padding: 0 14px; border-radius: 999px; font-size: 13px; background: var(--surface); border: 1px solid var(--border); }
+.chip .n { opacity: 0.6; }
+.chip.active { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+.seg { display: flex; gap: 4px; background: var(--surface); border-radius: 14px; padding: 4px; }
+.seg button { height: 36px; padding: 0 16px; border-radius: 10px; font-size: 14px; color: var(--text-2); }
+.seg button.active { background: var(--text); color: var(--bg); font-weight: 600; }
+.seg.sunk { background: var(--surface-sunk); border-radius: 10px; padding: 3px; }
+.seg.sunk button { height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; }
+.field { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+.field input { flex: 1; background: none; border: 0; outline: 0; color: var(--text); font: 14px var(--font-body); }
+.btn { height: 44px; padding: 0 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); font-size: 14px; color: var(--text-2); }
+.btn.on { background: var(--surface-2); border-color: rgba(255,255,255,0.2); color: var(--text); }
+.btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; height: 48px; padding: 0 20px; border-radius: 14px; }
+.avatar { width: 38px; height: 38px; flex: none; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; font: 600 11px var(--font-display); color: var(--text-2); }
+.stat { background: var(--surface-sunk); border-radius: 14px; padding: 12px 14px; }
+.stat .v { font: 700 22px var(--font-display); margin-top: 2px; }
+.bars { display: flex; align-items: flex-end; gap: 4px; height: 26px; }
+.bars span { width: 12px; border-radius: 3px; background: var(--bar-off); }
+.bars span.over { background: var(--text); }
+.alt { font-size: 12px; background: var(--surface-2); border-radius: 8px; padding: 4px 8px; white-space: nowrap; }
+.alt .pct { color: var(--text-2); }
+.goblin { color: var(--goblin); font-weight: 600; }
+.demon { color: var(--demon); font-weight: 600; }
+.standard { color: var(--text-2); }
+
+/* Today */
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.pick { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.pick-top { display: flex; gap: 6px; align-items: center; }
+.pick-top .time { margin-left: auto; font-size: 12px; color: var(--text-2); }
+.pick-title { font: 600 19px var(--font-display); }
+.pick-foot { display: flex; border-top: 1px solid var(--border); padding-top: 12px; }
+.pick-foot .v { font: 600 18px var(--font-display); }
+.pick-foot .ev { margin-left: auto; text-align: right; }
+.pick-foot .ev .v { color: var(--positive); font-weight: 700; }
+.game-row .sport { width: 44px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: var(--text-2); }
+.game-row .main { flex: 1; }
+.game-row .title { font-size: 15px; font-weight: 600; }
+.game-row .val { width: 120px; text-align: right; }
+.game-row .val .v { font: 600 15px var(--font-display); }
+
+/* Props table */
+.ptable-head, .prow { display: grid; grid-template-columns: minmax(150px, 1fr) 96px 92px 56px 56px 64px 40px; gap: 10px 14px; align-items: center; padding: 14px 20px; }
+.ptable-head { font-size: 11px; letter-spacing: 0.06em; color: var(--muted); }
+.prow { border-top: 1px solid var(--divider); }
+.prow.hl { background: #171D2A; }
+.prow .who { display: flex; align-items: center; gap: 12px; }
+.prow .name { font-size: 15px; font-weight: 600; }
+.prow .line { font: 700 22px var(--font-display); }
+.prow .alts { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding-left: 50px; }
+.add { width: 40px; height: 40px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; }
+.more { display: block; width: 100%; height: 48px; border-top: 1px solid var(--divider); font-size: 13px; color: var(--text-2); }
+
+/* Game */
+.matchup { padding: 24px 28px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.team { display: flex; align-items: center; gap: 14px; }
+.team.away { flex-direction: row-reverse; text-align: right; }
+.team .avatar { width: 64px; height: 64px; font-size: 18px; color: var(--text); }
+.team .nm { font: 700 26px var(--font-display); }
+.kick { flex: 1; min-width: 200px; text-align: center; }
+.kick .t { font: 700 28px var(--font-display); }
+.mkt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.mkt-grid .stat .v { font-size: 26px; }
+.mkt-grid .model { display: flex; align-items: baseline; gap: 8px; border-top: 1px solid var(--divider); margin-top: 12px; padding-top: 10px; }
+.mkt-grid .model .num { font-weight: 600; font-size: 17px; color: var(--text-2); }
+.note { margin: 12px 0 0; font-size: 12px; line-height: 1.45; color: var(--text-2); }
+
+/* Player */
+.hitchart { position: relative; height: 200px; margin-top: 20px; display: flex; align-items: flex-end; gap: 24px; padding: 0 12px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+.hitchart .ln { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--muted); }
+.hitchart .ln span { position: absolute; right: 0; top: -18px; font-size: 12px; color: var(--text-2); }
+.hitchart .col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.hitchart .col b { font: 600 14px var(--font-display); color: var(--muted); }
+.hitchart .col i { width: 100%; max-width: 80px; border-radius: 8px 8px 2px 2px; background: var(--bar-off); }
+.hitchart .col.over b { color: var(--text); }
+.hitchart .col.over i { background: var(--text); }
+.opps { display: flex; gap: 24px; padding: 8px 12px 0; font-size: 12px; color: var(--muted); }
+.opps span { flex: 1; text-align: center; }
+.ladder-row { display: flex; align-items: center; gap: 12px; padding: 11px 20px; border-top: 1px solid var(--divider); }
+.ladder-row .l { width: 44px; font: 700 17px var(--font-display); }
+.ladder-row .k { width: 66px; font-size: 12px; }
+.meter { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.meter i { display: block; height: 6px; background: var(--text-2); border-radius: 3px; }
+.ladder-row .p { width: 40px; text-align: right; font: 600 14px var(--font-display); }
+
+/* Phone */
+@media (max-width: 900px) {
+  .sidebar { display: none; }
+  main { padding: 20px 16px 110px; }
+  .page-head h1 { font-size: 30px; }
+  .tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; height: 78px; padding: 8px 6px 22px; background: var(--bg); border-top: 1px solid var(--border); z-index: 10; }
+  .tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+  .tabbar button.active { color: var(--text); font-weight: 600; }
+  .ptable-head { display: none; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }
+  .chip { flex: none; }
+  .page-head .seg { margin-left: 0 !important; width: 100%; }
+  .page-head .seg button { flex: 1; padding: 0; }
+  .prow { grid-template-columns: repeat(3, minmax(0, 1fr)) 40px; padding: 16px; }
+  .prow .who { grid-column: 1 / 4; }
+  .prow .add { grid-column: 4; grid-row: 1; }
+  .prow .cell[data-label="STANDARD"] { grid-column: 1 / 3; }
+  .prow .cell[data-label="LAST 5"] { grid-column: 3 / 5; }
+  .prow .cell[data-label="LAST 5"] .sub { display: inline !important; }
+  .prow .cell::before { content: attr(data-label); display: block; font: 500 10px var(--font-body); letter-spacing: 0.06em; color: var(--muted); margin-bottom: 2px; }
+  .prow .alts { padding-left: 0; }
+  .matchup { padding: 18px; }
+  .team .nm { font-size: 18px; }
+  .team .avatar { width: 48px; height: 48px; font-size: 14px; }
+  .mkt-grid { grid-template-columns: 1fr; }
+  .hitchart { gap: 10px; }
+  .opps { gap: 10px; }
+  .game-row .val { width: 88px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .view.active { animation: fade 0.18s ease-out; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<aside class="sidebar">
+  <div class="brand"><span class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0A0D13" stroke-width="2.6" aria-hidden="true"><path d="M4 18 10 11l4 4 6-9"/></svg></span>Lineform</div>
+  <button class="nav-item" data-go="today">Today</button>
+  <button class="nav-item" data-go="props">Props</button>
+  <button class="nav-item" data-go="game">Games</button>
+  <button class="nav-item" data-go="player">Watchlist<span class="count">3</span></button>
+  <button class="nav-item">Model record</button>
+  <div class="nav-label">SPORTS</div>
+  <button class="nav-item">Tennis<span class="count">32</span></button>
+  <button class="nav-item">NFL<span class="count">14</span></button>
+  <button class="nav-item">NBA<span class="count">12</span></button>
+  <button class="nav-item">NHL<span class="count">9</span></button>
+  <button class="ask-btn">Ask Lineform</button>
+</aside>
+
+<main>
+
+<!-- TODAY -->
+<section class="view" id="view-today">
+  <div class="page-head">
+    <div><div class="sub">Friday · times in CT</div><h1>Today's board</h1></div>
+    <label class="field" style="margin-left:auto;width:320px;max-width:100%"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7D8696" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input placeholder="Search a game or player" aria-label="Search a game or player"></label>
+  </div>
+  <div>
+    <div class="card-head" style="margin-bottom:12px"><h2>Validated picks</h2><span class="sub">passed a pre-registered check</span></div>
+    <div class="picks" id="picks"></div>
+  </div>
+  <div class="row">
+    <div class="card col-main" style="gap:0;overflow:hidden">
+      <div class="card-head card-pad"><h2>Up next</h2><button class="aside" data-go="game">All games ›</button></div>
+      <div id="games"></div>
+    </div>
+    <div class="col-side">
+      <div class="card card-pad">
+        <div class="card-head"><h2>Watchlist</h2><span class="aside">3 props</span></div>
+        <div class="watch"></div>
+      </div>
+      <div class="card card-pad">
+        <div class="card-head"><h2 style="font-size:16px">Tennis spread picks · record</h2></div>
+        <div style="display:flex;gap:10px;margin-top:12px">
+          <div class="stat" style="flex:1;background:var(--surface-2)"><div class="eyebrow">Graded</div><div class="v">[W–L]</div></div>
+          <div class="stat" style="flex:1;background:var(--surface-2)"><div class="eyebrow">ROI</div><div class="v">[ROI]</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PROPS -->
+<section class="view" id="view-props">
+  <div class="page-head">
+    <div><div class="sub">NBA · Friday · 12 games</div><h1>Props</h1></div>
+    <div class="seg" style="margin-left:auto"><button>Tennis</button><button>NFL</button><button class="active">NBA</button><button>NHL</button></div>
+  </div>
+  <div class="chips" id="markets"></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <label class="field" style="flex:0 1 300px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7D8696" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="prop-search" placeholder="Search players" aria-label="Search players"></label>
+    <button class="btn">All games ▾</button>
+    <button class="btn">Line type ▾</button>
+    <button class="btn on" aria-pressed="true">Has projection</button>
+    <span style="margin-left:auto;display:flex;align-items:center;gap:8px" class="sub"><span class="tag" style="color:var(--text)">REFERENCE</span>No NBA picks yet</span>
+  </div>
+  <div class="row">
+    <div class="card" style="flex:3 1 760px;overflow:hidden">
+      <div class="ptable-head"><span>PLAYER</span><span>STANDARD</span><span>LAST 5</span><span>MODEL</span><span>GAP</span><span>P(OVER)</span><span></span></div>
+      <div id="prop-rows"></div>
+      <button class="more">3 line-only players (no projection) ▾</button>
+    </div>
+    <div class="card card-pad" style="flex:1 1 260px">
+      <div class="card-head"><h2>Watchlist</h2><span class="aside">3 props</span></div>
+      <div class="watch"></div>
+      <p class="note" style="color:var(--muted)">Bets are placed elsewhere. This list is for tracking only.</p>
+    </div>
+  </div>
+</section>
+
+<!-- GAME -->
+<section class="view" id="view-game">
+  <button class="back" data-go="today" style="align-self:flex-start">‹ Week 7 slate</button>
+  <div class="card matchup">
+    <div class="team"><span class="avatar">KC</span><div><div class="nm">Chiefs</div><div class="sub">5–0</div></div></div>
+    <div class="kick"><div class="t">Sun 7:20 PM CT</div><div class="sub" style="margin-top:4px">2026 · Week 7 · Outdoor · 53°F · wind 7 mph</div></div>
+    <div class="team away"><span class="avatar">SEA</span><div><div class="nm">Seahawks</div><div class="sub">3–3</div></div></div>
+  </div>
+  <div class="seg" style="align-self:flex-start"><button class="active">Matchup</button><button>Player props</button><button>Usage</button></div>
+  <div class="row">
+    <div class="col-main">
+      <div class="card card-pad">
+        <div class="card-head"><h2>Market vs model</h2><span class="tag" style="margin-left:auto">CONTEXT, NOT A PICK</span></div>
+        <div class="mkt-grid" id="market"></div>
+        <p class="note">Team-strength model. It did not beat closing lines in 2022–2025 testing. Market-implied points: KC 20.0, SEA 22.5.</p>
+      </div>
+      <div class="card card-pad">
+        <div class="card-head"><h2>Spread movement</h2><span class="aside">SEA · open → now · illustrative</span></div>
+        <svg width="100%" height="160" viewBox="0 0 640 160" preserveAspectRatio="none" role="img" aria-label="Spread movement chart, illustrative shape" style="display:block;margin-top:12px">
+          <path d="M0 40H640M0 80H640M0 120H640" stroke="rgba(255,255,255,0.06)"/>
+          <path d="M0 110 L90 106 L170 98 L250 100 L330 80 L410 72 L500 62 L580 64 L640 58" fill="none" stroke="#EEF1F6" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+          <path d="M0 92 L120 90 L240 86 L360 82 L480 74 L640 68" fill="none" stroke="#5C6577" stroke-width="2" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <div style="display:flex;gap:18px;margin-top:8px" class="sub"><span>━ DraftKings</span><span>┅ Pinnacle</span></div>
+      </div>
+    </div>
+    <div class="col-side">
+      <div class="card card-pad">
+        <div class="card-head"><h2>Best moneyline</h2><span class="aside">REFERENCE</span></div>
+        <div style="display:flex;gap:10px;margin-top:12px">
+          <div class="stat" style="flex:1"><div class="sub">SEA</div><div class="v">−143</div><div class="sub" style="color:var(--muted)">DraftKings · 3h ago</div></div>
+          <div class="stat" style="flex:1"><div class="sub">KC</div><div class="v">+124</div><div class="sub" style="color:var(--muted)">Bet365 · 3h ago</div></div>
+        </div>
+        <div class="sub" style="margin-top:10px">Fair: SEA 57.4% · Pinnacle · 18h ago</div>
+      </div>
+      <div class="card" style="overflow:hidden">
+        <div class="card-head card-pad" style="padding-bottom:8px"><h2>Injury report</h2><span class="aside">NFLverse</span></div>
+        <div id="injuries"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PLAYER -->
+<section class="view" id="view-player">
+  <button class="back" data-go="props" style="align-self:flex-start">‹ NBA props</button>
+  <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+    <span class="avatar" style="width:72px;height:72px;font-size:18px">CHI</span>
+    <div><h1 style="font-size:36px;letter-spacing:-0.02em">Josh Giddey</h1><div class="sub" style="display:flex;gap:10px;align-items:center;margin-top:6px;font-size:14px;flex-wrap:wrap">Guard · Chicago Bulls · CHI @ MIL, Fri 3:00 PM CT<span class="tag caution">Day-to-day</span></div></div>
+    <button class="btn primary" style="margin-left:auto">Add to watchlist</button>
+  </div>
+  <div class="chips" id="player-markets"></div>
+  <div class="row">
+    <div class="col-main">
+      <div class="card" style="padding:20px 24px">
+        <div style="display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap">
+          <div><div class="eyebrow">Assists line</div><div style="display:flex;align-items:baseline;gap:8px"><span class="num" style="font-size:48px;font-weight:700;line-height:1">9</span><span class="sub" style="font-size:13px">standard</span></div></div>
+          <div><div class="num" style="font-size:26px;font-weight:700">3 of 5</div><div class="sub" style="font-size:13px">games over 9</div></div>
+          <div class="seg sunk" style="margin-left:auto"><button class="active">L5</button><button>L10</button><button>L20</button><button>Season</button><button>vs MIL</button></div>
+        </div>
+        <div class="hitchart" id="hitchart"></div>
+        <div class="opps" id="opps"></div>
+        <div style="margin-top:10px;font-size:11px;color:var(--muted)">Sample values: wire to the game log.</div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">
+        <div class="card stat" style="background:var(--surface)"><div class="eyebrow">Projection</div><div class="v">9.8</div></div>
+        <div class="card stat" style="background:var(--surface)"><div class="eyebrow">Gap</div><div class="v" style="color:var(--text-2)">+0.8</div></div>
+        <div class="card stat" style="background:var(--surface)"><div class="eyebrow">P(over)</div><div class="v">—</div><div style="font-size:11px;color:var(--muted)">whole-number line</div></div>
+      </div>
+    </div>
+    <div class="col-side">
+      <div class="card" style="overflow:hidden">
+        <div class="card-head card-pad" style="padding-bottom:8px"><h2>Goblin / demon lines</h2><span class="aside">implied P(over)</span></div>
+        <div id="ladder"></div>
+      </div>
+      <div class="card card-pad">
+        <div class="card-head"><h2>Watchlist</h2><span class="aside">3 props</span></div>
+        <div class="watch"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+</div>
+
+<nav class="tabbar" aria-label="Main">
+  <button data-go="today"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4z"/></svg>Today</button>
+  <button data-go="props"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Props</button>
+  <button data-go="game"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Games</button>
+  <button data-go="player"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"/></svg>Watchlist</button>
+  <button><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg>Ask</button>
+</nav>
+
+<script>
+// ---- Data (replace with API data) ----
+const picks = [
+  { tour: 'ATP', time: '12:00 PM', pick: 'Nakashima −2.5 games', match: 'vs Flavio Cobolli · Lyon', odds: '−120', ev: '+51.9%' },
+  { tour: 'ATP', time: '8:30 AM', pick: 'Fritz −3.5 games', match: 'vs Daniel Altmaier · Lyon', odds: '−152', ev: '+38.3%' },
+  { tour: 'CHALLENGER', time: '10:00 PM', pick: 'Wong −2.5 games', match: 'vs Yi Zhou · Guangzhou', odds: '−120', ev: '+32.7%' },
+  { tour: 'CHALLENGER', time: '8:30 AM', pick: 'Rocha −2.5 games', match: 'vs Elmer Moller · Lisbon', odds: '−120', ev: '+29.0%' }
+];
+const games = [
+  { sport: 'TEN', title: 'Arthur Fils vs Alex Michelsen', time: 'Fri 11:30 AM · Brussels', line: '63.0%', sub: 'market', model: '63.4%' },
+  { sport: 'TEN', title: 'Jiri Lehecka vs Tallon Griekspoor', time: 'Fri 9:00 AM · Brussels', line: '71.0%', sub: 'market', model: '71.9%' },
+  { sport: 'NBA', title: 'CHI @ MIL', time: 'Fri 3:00 PM', line: '93 props', sub: 'assists', model: '—' },
+  { sport: 'TEN', title: 'Luca Van Assche vs Lorenzo Musetti', time: 'Fri 1:30 PM · Lyon', line: '31.9%', sub: 'market', model: '30.3%' },
+  { sport: 'NFL', title: 'KC @ SEA', time: 'Sun 7:20 PM', line: 'SEA −2.5', sub: 'O/U 42.5', model: 'SEA −3.6' }
+];
+const watch = [
+  { name: 'Josh Giddey', meta: 'Assists · CHI @ MIL', line: 'Over 9' },
+  { name: 'Jaime Jaquez Jr.', meta: 'Assists · CHI @ MIL', line: 'Over 4' },
+  { name: 'AJ Green', meta: 'Assists · CHI @ MIL', line: 'Over 1.5 goblin' }
+];
+const markets = [['Points',119],['Rebounds',121],['Assists',93],['3PM',111],['Blocks',62],['PRA',125],['Pts + reb',104],['Pts + ast',83],['Reb + ast',98],['Double-double',77]];
+// last5: the player's last five values; standard: the standard line (null if none posted)
+const props = [
+  { team: 'MIL', name: 'AJ Green', meta: 'G · vs CHI · 3:00 PM', standard: null, last5: [0,2,3,0,0], model: '2.0', gap: '—', pover: '—',
+    alts: [['1.5','goblin','60%'],['2.5','demon','32%'],['3.5','demon','15%'],['5.5','demon','3%']] },
+  { team: 'MIL', name: 'Jaime Jaquez Jr.', meta: 'F · vs CHI · 3:00 PM', standard: 4, last5: [2,5,6,5,2], model: '5.2', gap: '+1.2', pover: '—',
+    alts: [['2.5','goblin','77%'],['3.5','goblin','64%'],['5.5','demon','41%'],['8.5','demon','17%']] },
+  { team: 'CHI', name: 'Josh Giddey', meta: 'G · @ MIL · Day-to-day', standard: 9, last5: [7,11,12,10,8], model: '9.8', gap: '+0.8', pover: '—', highlight: true,
+    alts: [['6.5','goblin','65%'],['7.5','goblin','59%'],['8.5','goblin','53%'],['9.5','demon','47%'],['11.5','demon','35%']] }
+];
+const market = [
+  { label: 'Spread', mkt: 'SEA −2.5', src: 'DraftKings', model: 'SEA −3.6', diff: '1.1 more on SEA' },
+  { label: 'Win probability', mkt: 'SEA 56.3%', src: '−142 / +120 de-vigged', model: 'SEA 62.7%', diff: '6.3 pts more' },
+  { label: 'Total', mkt: '42.5', src: 'DraftKings', model: '42.4', diff: '0.1 under' }
+];
+const injuries = [
+  { team: 'KC', name: 'Rashee Rice', detail: 'WR · Hamstring · did not practice', status: 'DNP', out: true },
+  { team: 'KC', name: 'Travis Kelce', detail: 'TE · Ankle · limited practice', status: 'Limited' },
+  { team: 'SEA', name: 'Drew Lock', detail: 'QB · Elbow · limited practice', status: 'Limited' },
+  { team: 'SEA', name: 'Rashid Shaheed', detail: 'WR · Hip · limited practice', status: 'Limited' }
+];
+// Sample game log (placeholder values)
+const giddey = { line: 9, games: [['BKN',7],['@ TOR',11],['DET',12],['@ IND',10],['ORL',8]] };
+const ladder = [['6.5','goblin','65%'],['7.5','goblin','59%'],['8.5','goblin','53%'],['9.5','demon','47%'],['11.5','demon','35%'],['14.5','demon','23%']];
+
+// ---- Rendering ----
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const $ = (id) => document.getElementById(id);
+const plus = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#EEF1F6" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+
+$('picks').innerHTML = picks.map((p) => `
+  <div class="card pick">
+    <div class="pick-top"><span class="tag lock">LOCK</span><span class="tag">${esc(p.tour)}</span><span class="time">${esc(p.time)}</span></div>
+    <div><div class="pick-title">${esc(p.pick)}</div><div class="sub" style="font-size:13px;margin-top:2px">${esc(p.match)}</div></div>
+    <div class="pick-foot"><div><div class="eyebrow">Odds</div><div class="v">${esc(p.odds)}</div></div><div class="ev"><div class="eyebrow">Model EV</div><div class="v">${esc(p.ev)}</div></div></div>
+  </div>`).join('');
+
+$('games').innerHTML = games.map((g) => `
+  <button class="list-row game-row" data-go="game" style="width:100%;text-align:left">
+    <span class="sport">${esc(g.sport)}</span>
+    <span class="main"><span class="title" style="display:block">${esc(g.title)}</span><span class="sub">${esc(g.time)}</span></span>
+    <span class="val"><span class="v" style="display:block">${esc(g.line)}</span><span class="sub" style="color:var(--muted)">${esc(g.sub)}</span></span>
+    <span class="val"><span class="v" style="display:block;color:var(--text-2)">${esc(g.model)}</span><span class="sub" style="color:var(--muted)">model</span></span>
+  </button>`).join('');
+
+document.querySelectorAll('.watch').forEach((el) => {
+  el.innerHTML = watch.map((w) => `
+    <div style="display:flex;align-items:center;padding:12px 0;border-bottom:1px solid var(--divider)">
+      <div><div style="font-size:14px;font-weight:600">${esc(w.name)}</div><div class="sub">${esc(w.meta)}</div></div>
+      <span class="num" style="margin-left:auto;font-weight:600;font-size:15px">${esc(w.line)}</span>
+    </div>`).join('');
+});
+
+const chipList = (list, active) => list.map(([name, n]) =>
+  `<button class="chip${name === active ? ' active' : ''}">${esc(name)}${n != null ? ` <span class="n">${n}</span>` : ''}</button>`).join('');
+$('markets').innerHTML = chipList(markets, 'Assists');
+$('player-markets').innerHTML = chipList([['Assists'],['Points'],['Rebounds'],['PRA'],['3PM']], 'Assists');
+
+function bars(values, line) {
+  const max = Math.max(...values, line || 1, 1);
+  return values.map((v) => {
+    const over = line != null && v > line;
+    return `<span class="${over ? 'over' : ''}" style="height:${Math.max(3, Math.round((v / max) * 26))}px"></span>`;
+  }).join('');
+}
+
+function renderProps(filter = '') {
+  const q = filter.trim().toLowerCase();
+  $('prop-rows').innerHTML = props.filter((r) => !q || r.name.toLowerCase().includes(q)).map((r) => {
+    const overs = r.standard == null ? null : r.last5.filter((v) => v > r.standard).length;
+    return `
+    <div class="prow${r.highlight ? ' hl' : ''}">
+      <button class="who" data-go="player" style="text-align:left"><span class="avatar">${esc(r.team)}</span><span><span class="name" style="display:block">${esc(r.name)}</span><span class="sub">${esc(r.meta)}</span></span></button>
+      <span class="cell" data-label="STANDARD">${r.standard == null
+        ? '<span class="num" style="font-size:22px;font-weight:700;color:var(--muted)">—</span> <span style="font-size:12px;color:var(--muted);white-space:nowrap">none posted</span>'
+        : `<span class="line">${r.standard}</span> <span class="standard" style="font-size:12px">standard</span>`}</span>
+      <span class="cell" data-label="LAST 5"><span class="bars">${bars(r.last5, r.standard)}</span><span class="sub" style="font-size:11px;display:block;margin-top:3px">${overs == null ? 'no standard line' : `${overs} of 5 over`}</span></span>
+      <span class="cell num" data-label="MODEL" style="font-weight:600">${esc(r.model)}</span>
+      <span class="cell num" data-label="GAP" style="font-weight:600;color:var(--text-2)">${esc(r.gap)}</span>
+      <span class="cell num" data-label="P(OVER)" style="font-weight:600">${esc(r.pover)}</span>
+      <button class="add" aria-label="Add ${esc(r.name)} to watchlist">${plus}</button>
+      <div class="alts"><span class="eyebrow" style="margin-right:4px">Goblin / demon</span>${r.alts.map(([l, t, p]) =>
+        `<span class="alt">${l} <span class="${t}">${t}</span> <span class="pct">${p}</span></span>`).join('')}</div>
+    </div>`;
+  }).join('') || '<div class="list-row sub">No players match.</div>';
+}
+renderProps();
+$('prop-search').addEventListener('input', (e) => renderProps(e.target.value));
+
+$('market').innerHTML = market.map((m) => `
+  <div class="stat">
+    <div class="eyebrow">${esc(m.label)}</div>
+    <div class="v">${esc(m.mkt)}</div>
+    <div class="sub" style="color:var(--muted)">${esc(m.src)}</div>
+    <div class="model"><span class="num">${esc(m.model)}</span><span class="sub" style="color:var(--muted)">model · ${esc(m.diff)}</span></div>
+  </div>`).join('');
+
+$('injuries').innerHTML = injuries.map((i) => `
+  <div class="list-row" style="padding:11px 20px">
+    <span style="width:34px;font-size:11px;font-weight:600;color:var(--text-2)">${esc(i.team)}</span>
+    <div style="flex:1"><div style="font-size:14px;font-weight:600">${esc(i.name)}</div><div class="sub">${esc(i.detail)}</div></div>
+    <span class="tag${i.out ? ' caution' : ''}">${esc(i.status)}</span>
+  </div>`).join('');
+
+(function renderHitChart() {
+  const max = Math.max(...giddey.games.map((g) => g[1]), giddey.line) * 1.15;
+  const px = (v) => Math.round((v / max) * 170);
+  $('hitchart').innerHTML = `<div class="ln" style="bottom:${px(giddey.line)}px"><span>line ${giddey.line}</span></div>` +
+    giddey.games.map(([, v]) => `<div class="col${v > giddey.line ? ' over' : ''}"><b>${v}</b><i style="height:${px(v)}px"></i></div>`).join('');
+  $('opps').innerHTML = giddey.games.map(([o]) => `<span>${esc(o)}</span>`).join('');
+})();
+
+$('ladder').innerHTML = ladder.map(([l, t, p]) => `
+  <div class="ladder-row"><span class="l">${l}</span><span class="k ${t}">${t}</span><span class="meter"><i style="width:${p}"></i></span><span class="p">${p}</span></div>`).join('');
+
+// ---- Navigation ----
+const views = ['today', 'props', 'game', 'player'];
+function show(view) {
+  if (!views.includes(view)) view = 'today';
+  views.forEach((v) => $('view-' + v).classList.toggle('active', v === view));
+  document.querySelectorAll('.nav-item[data-go], .tabbar button[data-go]').forEach((b) => {
+    const on = b.dataset.go === view;
+    b.classList.toggle('active', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  window.scrollTo(0, 0);
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-go]');
+  if (!t) return;
+  location.hash = t.dataset.go;
+});
+window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+show(location.hash.slice(1));
+</script>
+</body>
+</html>

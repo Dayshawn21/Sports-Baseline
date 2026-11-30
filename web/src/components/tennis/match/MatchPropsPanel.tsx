@@ -44,7 +44,7 @@ export default function MatchPropsPanel({ detail }: { detail: MatchDetail }) {
       {query.isLoading ? <LoadingState message="Loading match prop lines..." />
         : query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} />
         : visible.length === 0 ? <p className="tennis-match-empty">No current prop lines are available for this match and these filters. Historical lines may no longer be on the provider board.</p>
-        : visible.map(category => <section key={category.market} className="prop-table-panel" aria-label={`${category.label} prop lines`}>
+        : visible.map(category => <section key={category.market} className="tennis-match-props__market" aria-label={`${category.label} prop lines`}>
           <h3>{category.label}</h3>
           <TennisPropTable category={category} tableId={`match-props-${category.market}`} pathFor={row => propPlayerPath(row, sides)} from={from}
             rateable={category.rateable.map(row => ({ row, rated: true }))}

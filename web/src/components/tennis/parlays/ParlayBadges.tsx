@@ -69,7 +69,7 @@ export function StatPill({ label, value, color }: { label: string; value: string
         {label}
       </div>
       <div style={{
-        fontFamily: 'var(--font-mono)',
+        fontFamily: 'var(--font-num)',
         fontSize: 13,
         fontWeight: 700,
         color: color ?? 'var(--text-primary)',

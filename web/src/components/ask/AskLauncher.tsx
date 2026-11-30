@@ -1,5 +1,5 @@
 import { lazy, Suspense, useRef, useState } from 'react'
-import { MessageOutlined } from '@ant-design/icons'
+import { ASK_ICON } from '~/components/layout/shellIcons'
 import { useAskStatus } from '~/hooks/useAskStatus'
 import type { Sport } from '~/utils/sportNav'
 
@@ -7,8 +7,13 @@ import type { Sport } from '~/utils/sportNav'
 const loadAskDrawer = () => import('~/components/ask/AskDrawer')
 const AskDrawer = lazy(loadAskDrawer)
 
-/** The top-bar Ask button and its drawer; renders nothing while Ask Lineform is off. */
-export default function AskLauncher({ sport }: { sport: Sport | null }) {
+const VARIANT = {
+  sidebar: { className: 'app-sidebar__ask', label: 'Ask Lineform', icon: null },
+  tab: { className: 'app-tabbar__item', label: 'Ask', icon: ASK_ICON },
+} as const
+
+/** The Ask button (the sidebar's or the phone tab bar's) and its drawer; renders nothing while Ask Lineform is off. */
+export default function AskLauncher({ sport, variant }: { sport: Sport | null, variant: keyof typeof VARIANT }) {
   const { data } = useAskStatus()
   const [open, setOpen] = useState(false)
   // Mounted from the first open on, so a closed drawer keeps its conversation as before.
@@ -20,7 +25,7 @@ export default function AskLauncher({ sport }: { sport: Sport | null }) {
       <button
         ref={triggerRef}
         type="button"
-        className="ask-trigger"
+        className={VARIANT[variant].className}
         onPointerEnter={() => void loadAskDrawer()}
         onFocus={() => void loadAskDrawer()}
         onClick={() => {
@@ -30,8 +35,8 @@ export default function AskLauncher({ sport }: { sport: Sport | null }) {
         aria-haspopup="dialog"
         aria-expanded={open}
       >
-        <MessageOutlined aria-hidden="true" />
-        <span>Ask</span>
+        {VARIANT[variant].icon}
+        <span>{VARIANT[variant].label}</span>
       </button>
       {opened && (
         <Suspense fallback={null}>

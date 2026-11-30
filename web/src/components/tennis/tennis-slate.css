@@ -116,7 +116,7 @@
 .tennis-slate-table td {
   padding: 8px var(--space-3);
   border-bottom: 1px solid var(--border-subtle);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 13px;
   text-align: right;
   vertical-align: middle;
@@ -241,7 +241,7 @@ a.tennis-slate-table__toggle:hover { color: inherit; }
   display: none;
 }
 
-@media (min-width: 1680px) {
+@media (min-width: 1932px) {
   .tennis-slate-table .is-extra {
     display: table-cell;
   }

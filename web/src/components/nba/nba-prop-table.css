@@ -34,20 +34,7 @@
 .nba-prop-table .mini-bars__empty,
 .nba-line-only-table .mini-bars__empty { white-space: normal; overflow-wrap: anywhere; }
 
-.nba-board-table col.is-player { width: 190px; }
-.nba-board-table col.is-line { width: 120px; }
-.nba-board-table col.is-model { width: 65px; }
-.nba-board-table col.is-gap { width: 65px; }
-.nba-board-table col.is-probability { width: 72px; }
-.nba-board-table col.is-bars { width: 135px; }
-.nba-board-table col.is-note { width: 140px; }
-.nba-board-table col.is-game { width: 105px; }
-.nba-board-table col.is-tip { width: 155px; }
-.nba-board-table__game a { color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; }
-.nba-board-table__game a:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
-.nba-board-table__tip { color: var(--text-secondary); }
-
-@media (max-width: 1100px) {
+@media (max-width: 1352px) {
   .nba-prop-table tbody tr.is-row {
     display: grid; grid-template-columns: minmax(64px, 1.2fr) minmax(46px, 0.7fr) minmax(52px, 0.8fr) minmax(72px, 0.9fr) minmax(72px, 1fr);
     gap: 6px; padding: 9px 0;
@@ -75,16 +62,7 @@
   .nba-line-only-table tbody tr.is-row > td:nth-child(5) { grid-column: 3; grid-row: 1; text-align: right; }
 }
 
-@media (max-width: 1100px) {
-  .nba-board-table.nba-prop-table tbody tr.is-row > td.nba-board-table__game { grid-column: 1 / 3; grid-row: 4; }
-  .nba-board-table.nba-prop-table tbody tr.is-row > td.nba-board-table__tip { grid-column: 3 / -1; grid-row: 4; }
-  .nba-board-table.nba-line-only-table tbody tr.is-row > td.nba-board-table__game { grid-column: 1; grid-row: 3; }
-  .nba-board-table.nba-line-only-table tbody tr.is-row > td.nba-board-table__tip { grid-column: 2 / -1; grid-row: 3; }
-}
-
 @media (max-width: 480px) {
-  .nba-board-table.nba-prop-table tbody tr.is-row > td.nba-board-table__game { grid-column: 1; }
-  .nba-board-table.nba-prop-table tbody tr.is-row > td.nba-board-table__tip { grid-column: 2 / -1; }
   .nba-prop-table tbody tr.is-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .nba-prop-table tbody tr.is-row > td:nth-child(1) { grid-column: 1 / 3; }
   .nba-prop-table tbody tr.is-row > td:nth-child(4) { grid-column: 3; }

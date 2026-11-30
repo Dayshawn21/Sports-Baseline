@@ -12,7 +12,7 @@
   background: var(--nfl-surface);
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1432px) {
   .nfl-prop-detail {
     position: static;
     max-height: none;
@@ -23,7 +23,7 @@
 .nfl-prop-detail__list {
   margin: var(--space-2) 0 0;
   color: var(--text-secondary);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -85,7 +85,7 @@
   flex: 0 0 auto;
   margin: 0;
   color: var(--text-primary);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 13px;
   text-align: right;
 }
@@ -100,7 +100,7 @@
   width: fit-content;
   margin: var(--space-3) 0 0;
   color: var(--text-muted);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 12px;
   cursor: help;
 }
@@ -131,7 +131,7 @@
   min-width: 0;
   margin: 0;
   color: var(--text-primary);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   text-align: right;
 }
 

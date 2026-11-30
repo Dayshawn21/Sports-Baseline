@@ -6,7 +6,7 @@
 .hiw-card p + p { margin-top: 10px; }
 .hiw-flow { margin: 0; padding-left: 22px; display: grid; gap: 10px; list-style: decimal; }
 .hiw-flow li { color: var(--text-primary); font-size: 14px; line-height: 1.55; padding-left: 4px; }
-.hiw-flow li::marker { color: var(--text-secondary); font: 500 13px var(--font-mono); }
+.hiw-flow li::marker { color: var(--text-secondary); font: 500 13px var(--font-num); }
 .hiw-sports { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
 .hiw-sport { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; }
 .hiw-sport__name { margin: 0; color: var(--text-primary); font: 800 18px var(--font-display); letter-spacing: 0.04em; text-transform: uppercase; }

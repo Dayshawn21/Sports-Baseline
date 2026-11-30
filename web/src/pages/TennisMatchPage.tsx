@@ -44,7 +44,7 @@ function NotFound() {
 
 function MatchSections({ detail: data }: { detail: MatchDetail }) {
   const { view, setView } = useMatchView(data)
-  return <Tabs key={data.matchId} className="tennis-match-tabs" activeKey={view.tab}
+  return <Tabs key={data.matchId} className="tennis-match-tabs lf-pill-tabs" activeKey={view.tab}
     onChange={tab => setView({ tab: tab === 'props' ? 'props' : 'analysis' })} destroyOnHidden
     aria-label="Match sections" animated={false} items={[
       { key: 'analysis', label: 'Analysis', children: <div className="tennis-match-layout">
@@ -59,7 +59,7 @@ function MatchSections({ detail: data }: { detail: MatchDetail }) {
         </section>
         <MatchSidebar detail={data} onOpenProps={() => setView({ tab: 'props' })} />
       </div> },
-      { key: 'props', label: 'Picks & Props', children: <MatchPropsPanel detail={data} /> },
+      { key: 'props', label: 'Picks & props', children: <MatchPropsPanel detail={data} /> },
     ]} />
 }
 

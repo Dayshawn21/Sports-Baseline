@@ -23,7 +23,7 @@ export function SinglePickRow({ pick, rank }: { pick: BankrollPick; rank: number
       }}
     >
       <span style={{
-        fontFamily: 'var(--font-mono)',
+        fontFamily: 'var(--font-num)',
         fontSize: 14,
         fontWeight: 700,
         color: 'var(--text-secondary)',
@@ -80,7 +80,7 @@ export function SinglePickRow({ pick, rank }: { pick: BankrollPick; rank: number
       <ConfidenceBadge confidence={pick.confidence} />
 
       <span style={{
-        fontFamily: 'var(--font-mono)',
+        fontFamily: 'var(--font-num)',
         fontSize: 12,
         fontWeight: 600,
         color: 'var(--text-primary)',
@@ -92,7 +92,7 @@ export function SinglePickRow({ pick, rank }: { pick: BankrollPick; rank: number
 
       <div style={{ textAlign: 'right', minWidth: 64 }}>
         <div style={{
-          fontFamily: 'var(--font-mono)',
+          fontFamily: 'var(--font-num)',
           fontSize: 12,
           fontWeight: 700,
           color: 'var(--text-primary)',
@@ -100,7 +100,7 @@ export function SinglePickRow({ pick, rank }: { pick: BankrollPick; rank: number
           {fmtPct(pick.ev)} EV
         </div>
         <div style={{
-          fontFamily: 'var(--font-mono)',
+          fontFamily: 'var(--font-num)',
           fontSize: 11,
           color: 'var(--text-muted)',
         }}>
@@ -109,7 +109,7 @@ export function SinglePickRow({ pick, rank }: { pick: BankrollPick; rank: number
       </div>
 
       <span style={{
-        fontFamily: 'var(--font-mono)',
+        fontFamily: 'var(--font-num)',
         fontSize: 13,
         fontWeight: 700,
         color: 'var(--text-secondary)',

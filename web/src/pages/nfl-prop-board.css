@@ -1,57 +1,5 @@
 /* NFL prop board (build-plan 31d), after prototypes/nfl-prop-board.html. */
 
-.nfl-prop-board__other > .prop-table-panel + .prop-table-panel {
-  margin-top: var(--space-4);
-}
-
-.nfl-prop-pills {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--space-5);
-  margin-top: var(--space-5);
-  border-bottom: 1px solid var(--border-card);
-}
-
-.nfl-prop-pills button {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  margin-bottom: -1px;
-  padding: 10px 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--text-secondary);
-  font: 500 13px var(--font-body);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
-}
-
-.nfl-prop-pills button:hover {
-  color: var(--text-primary);
-}
-
-.nfl-prop-pills button.is-empty {
-  color: var(--text-muted);
-}
-
-.nfl-prop-pills button.is-selected {
-  border-bottom-color: var(--text-primary);
-  color: var(--text-primary);
-}
-
-.nfl-prop-pills em {
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-style: normal;
-}
-
-.nfl-prop-pills button.is-selected em {
-  color: var(--text-secondary);
-}
-
 .nfl-prop-filter-bar {
   display: flex;
   flex-wrap: wrap;
@@ -121,3 +69,6 @@
     margin-left: 0;
   }
 }
+
+.nfl-prop-board__rows { margin-top: var(--space-4); }
+.nfl-prop-board__game + .nfl-prop-board__game { margin-top: var(--space-5); }

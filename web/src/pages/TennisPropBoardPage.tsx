@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { WatchlistPanel } from '~/components/watchlist/WatchlistPanel'
+import { boardLines, payoutOf } from '~/utils/watchlist'
 import { useSearchParams } from 'react-router-dom'
 import { MarketPills, PropBoardFilters, PropBoardHead } from '~/components/tennis/TennisPropBoardControls'
 import { TennisPropTable } from '~/components/tennis/TennisPropTable'
@@ -34,6 +36,14 @@ export default function TennisPropBoardPage() {
     ...winASetBoardRows(bestPicks.data?.matches ?? []),
   ], [prizePicks.data, draftKings.data, predictions.data, bestPicks.data])
   const categories = useMemo(() => buildTennisPropBoard(props, predictions.data?.matches ?? [], source, effectiveFilter), [props, predictions.data, source, effectiveFilter])
+  // Every loaded line from every source, so a saved line is compared with what is posted, not what the filters show.
+  const watchBoard = useMemo(() => boardLines(props.flatMap(line => {
+    const payout = payoutOf(line.oddsType)
+    const value = Number(line.line)
+    return payout && line.playerId !== null && line.matchId !== null && line.line !== null && Number.isFinite(value)
+      ? [{ sport: 'tennis' as const, market: line.statType, playerId: String(line.playerId), payout, source: line.source, eventId: String(line.matchId), line: value }]
+      : []
+  })), [props])
   const players = useMemo(() => parsePlayerFilter(params), [params])
   const filtered = useMemo(() => filterTennisBoardCategories(categories, players), [categories, players])
   const playerNames = useMemo(() => tennisPlayerOptions(categories, players), [categories, players])
@@ -62,15 +72,20 @@ export default function TennisPropBoardPage() {
     <PropBoardFilters source={source} filter={filter} showAll={showAll} players={players} playerNames={playerNames} onSource={setSource}
       onFilter={value => setParams(withTennisContextFilter(params, value), { replace: true })} onShowAll={setShowAll}
       onPlayers={value => setParams(withPropListFilters(params, { player: value }), { replace: true })} />
-    {noMatches ? <div className="tennis-prop-empty-state">No lines for these players. Try a different source, tour, surface, format or line type.</div> : category ? <section className="prop-table-panel" aria-label={`${category.label} prop lines`}>
-      <div className="tennis-prop-availability">
-        <p role="status">Rated lines: {category.rateable.length}. Lines for review: {category.other.length}{category.other.length > 0 ? showAll ? ' (shown).' : ' (hidden).' : '.'}</p>
-        {category.other.length > 0 && <button type="button" className="tennis-prop-text-action" aria-expanded={showAll} aria-controls="tennis-prop-lines" onClick={() => setShowAll(!showAll)}>{showAll ? 'Hide lines for review' : 'Show lines for review'} ({category.other.length})</button>}
+    <div className="board-watch">
+      <div>
+        {noMatches ? <div className="tennis-prop-empty-state">No lines for these players. Try a different source, tour, surface, format or line type.</div> : category ? <section className="tennis-prop-board__rows" aria-label={`${category.label} prop lines`}>
+          <div className="tennis-prop-availability">
+            <p role="status">Rated lines: {category.rateable.length}. Lines for review: {category.other.length}{category.other.length > 0 ? showAll ? ' (shown).' : ' (hidden).' : '.'}</p>
+            {category.other.length > 0 && <button type="button" className="tennis-prop-text-action" aria-expanded={showAll} aria-controls="tennis-prop-lines" onClick={() => setShowAll(!showAll)}>{showAll ? 'Hide lines for review' : 'Show lines for review'} ({category.other.length})</button>}
+          </div>
+          <p className="tennis-prop-evidence-hint">Open a row for the player's recent matches, projection inputs, and quality notes.</p>
+          <TennisPropTable category={category} pathFor={row => propPlayerPath(row, predictions.data?.matches ?? [])} from={tennisBoardPath(players, effectiveFilter)}
+            rateable={category.rateable.map(row => ({ row, rated: true }))}
+            other={showAll ? category.other.map(row => ({ row, rated: false })) : []} />
+        </section> : <div className="tennis-prop-empty-state">No tennis prop lines are available for these filters. Try a different source, tour, surface, format or line type.</div>}
       </div>
-      <p className="tennis-prop-evidence-hint">Open a row for the player's recent matches, projection inputs, and quality notes.</p>
-      <TennisPropTable category={category} pathFor={row => propPlayerPath(row, predictions.data?.matches ?? [])} from={tennisBoardPath(players, effectiveFilter)}
-        rateable={category.rateable.map(row => ({ row, rated: true }))}
-        other={showAll ? category.other.map(row => ({ row, rated: false })) : []} />
-    </section> : <div className="tennis-prop-empty-state">No tennis prop lines are available for these filters. Try a different source, tour, surface, format or line type.</div>}
+      <WatchlistPanel sport="tennis" board={watchBoard} />
+    </div>
   </div></div>
 }

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType, type CSSProperties } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType, type CSSProperties, type MouseEvent } from 'react'
 import { ConfigProvider, Layout, Drawer, Button } from 'antd'
 import { MenuOutlined } from '@ant-design/icons'
 import { HashRouter, Link, Navigate, Routes, Route, useNavigate, useLocation } from 'react-router-dom'
@@ -7,18 +7,19 @@ import { useIsMobile } from '~/hooks/useIsMobile'
 import { appAntdTheme } from '~/theme/antdTheme'
 import { usePrefersReducedMotion } from '~/hooks/usePrefersReducedMotion'
 import { useAdminView } from '~/hooks/useAdmin'
-import { useLastSportView } from '~/hooks/useLastSportView'
+import { useLastSport, useLastSportView } from '~/hooks/useLastSportView'
 import { usePreloadWhenIdle } from '~/hooks/usePreloadWhenIdle'
 import { useShellShortcuts } from '~/hooks/useShellShortcuts'
 import { useSwipeToDismiss } from '~/hooks/useSwipeToDismiss'
 import { useViewTransitionLocation } from '~/hooks/useViewTransitionLocation'
-import { VIEW_SHORTCUT } from '~/utils/shellShortcuts'
-import { shellNav, sportViewForPath, type ShellNav } from '~/utils/sportNav'
+import { shellNav, sportViewForPath } from '~/utils/sportNav'
 import { DocumentTitleProvider } from '~/components/shared/DocumentTitleProvider'
 import { SlateCommandProvider, useSlateCommand } from '~/components/shared/SlateCommandProvider'
 import SlateCommandField from '~/components/shared/SlateCommandField'
 import MobileSportSwitcher from '~/components/shared/MobileSportSwitcher'
-import AskLauncher from '~/components/ask/AskLauncher'
+import AppSidebar from '~/components/layout/AppSidebar'
+import BottomTabBar from '~/components/layout/BottomTabBar'
+import { BrandMark } from '~/components/layout/shellIcons'
 import LoadingState from '~/components/shared/LoadingState'
 import TableSkeleton from '~/components/shared/TableSkeleton'
 import { routeLoadingShape } from '~/utils/routeLoading'
@@ -37,6 +38,7 @@ export async function preloadHomePage(): Promise<void> {
   LoadedHomePage = (await loadHomePage()).default
 }
 const ParlaysPage = lazy(() => import('~/pages/ParlaysPage'))
+const WatchlistPage = lazy(() => import('~/pages/WatchlistPage'))
 const HowItWorksPage = lazy(() => import('~/pages/HowItWorksPage'))
 const ToolsPage = lazy(() => import('~/pages/ToolsPage'))
 const AdminPage = lazy(() => import('~/pages/AdminPage'))
@@ -47,7 +49,7 @@ const loadShortcutsPanel = () => import('~/components/shared/ShortcutsPanel')
 const PhoneMenu = lazy(loadPhoneMenu)
 const ShortcutsPanel = lazy(loadShortcutsPanel)
 
-const { Header, Content } = Layout
+const { Header } = Layout
 
 const SPORT_ROUTES = sportRoutes()
 
@@ -57,107 +59,21 @@ const HEADER_STYLE: CSSProperties = {
   zIndex: 30,
   display: 'flex',
   alignItems: 'center',
+  gap: 10,
   height: 'var(--nav-height)',
   lineHeight: 'var(--nav-height)',
+  padding: '0 16px',
   backdropFilter: 'blur(12px)',
   borderBottom: '1px solid var(--border-subtle)',
 }
 
-/** The wordmark is the home link, so the sport tabs start with the first sport. */
-function Wordmark({ home }: { home: ShellNav['home'] }) {
-  return (
-    <Link to={home.path} className="app-wordmark" aria-label="Lineform home" aria-current={home.active ? 'page' : undefined}>
-      Line<b>form</b>
-    </Link>
-  )
-}
-
-/** On one of its views the sport tab links to the page itself; on a game or player page it is only the current section. */
-function sportCurrent(sport: ShellNav['sports'][number], nav: ShellNav): 'page' | 'true' | undefined {
-  if (!sport.active) return undefined
-  return nav.views.some(view => view.active) ? 'page' : 'true'
-}
-
-function ViewTabs({ nav, className = '' }: { nav: ShellNav, className?: string }) {
-  if (nav.views.length === 0) return null
-  return (
-    <nav className={`sport-view-switch ${className}`} aria-label="Views">
-      {nav.views.map(view => (
-        <Link
-          key={view.view}
-          to={view.path}
-          className={view.active ? 'is-selected' : ''}
-          aria-current={view.active ? 'page' : undefined}
-          aria-keyshortcuts={VIEW_SHORTCUT[view.view]}
-          title={`${view.label} (${VIEW_SHORTCUT[view.view]})`}
-        >
-          {view.label}
-        </Link>
-      ))}
-    </nav>
-  )
-}
-
-/** The full top bar needs about 1040px with the search field open and 850px with it as a button. */
-const PHONE_HEADER_MAX_WIDTH = 900
-const COMPACT_SEARCH_MAX_WIDTH = 1100
-
-interface CommandToggle {
-  compact: boolean
-  open: boolean
-  setOpen: (open: boolean) => void
-}
-
-function TopBar({ nav, command }: { nav: ShellNav, command: CommandToggle }) {
-  const headerStyle: CSSProperties = { ...HEADER_STYLE, padding: '0 clamp(20px, 3.2vw, 56px)', gap: 24 }
-  if (command.compact && command.open) {
-    return (
-      <Header style={headerStyle}>
-        <SlateCommandField mobile mobileExpanded onMobileExpandedChange={command.setOpen} />
-      </Header>
-    )
-  }
-  return (
-    <Header style={headerStyle}>
-      <Wordmark home={nav.home} />
-      {/* Views sit beside the sports, ahead of the search, so the search showing only on slates never moves them. */}
-      <div className="shell-nav-cluster">
-        <nav className="shell-tabs" aria-label="Sports">
-          {nav.sports.map((sport, index) => (
-            <Link
-              key={sport.code}
-              to={sport.path}
-              className={sport.active ? 'is-active' : ''}
-              aria-current={sportCurrent(sport, nav)}
-              aria-keyshortcuts={String(index + 1)}
-              title={`${sport.label} (${index + 1})`}
-            >
-              {sport.label}
-            </Link>
-          ))}
-        </nav>
-        <ViewTabs nav={nav} />
-      </div>
-      {command.compact
-        ? <SlateCommandField mobile onMobileExpandedChange={command.setOpen} />
-        : <SlateCommandField />}
-      <nav className="shell-tabs shell-tabs--end" aria-label="More">
-        {nav.links.map(link => (
-          <Link key={link.key} to={link.key} className={link.active ? 'is-active' : ''} aria-current={link.active ? 'page' : undefined}>
-            {link.label}
-          </Link>
-        ))}
-      </nav>
-      <AskLauncher sport={nav.sports.find(sport => sport.active)?.code ?? null} />
-    </Header>
-  )
-}
+/** At 900px and below the sidebar gives way to a top bar and a bottom tab bar (shell.css uses the same width). */
+const PHONE_SHELL_MAX_WIDTH = 900
 
 function Nav() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const isMobile = useIsMobile(PHONE_HEADER_MAX_WIDTH)
-  const compactSearch = useIsMobile(COMPACT_SEARCH_MAX_WIDTH)
+  const isMobile = useIsMobile(PHONE_SHELL_MAX_WIDTH)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [menuPanel, setMenuPanel] = useState<HTMLDivElement | null>(null)
   const closeMenu = useCallback(() => setDrawerOpen(false), [])
@@ -165,7 +81,8 @@ function Nav() {
   const [mobileCommandOpen, setMobileCommandOpen] = useState(false)
   const adminVisible = useAdminView()
   const lastView = useLastSportView(pathname)
-  const nav = shellNav(pathname, adminVisible, lastView)
+  const lastSport = useLastSport(pathname)
+  const nav = shellNav(pathname, adminVisible, lastView, lastSport)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   // Mounted from the first open on, so the close animation still plays.
   const [shortcutsMounted, setShortcutsMounted] = useState(false)
@@ -189,54 +106,10 @@ function Nav() {
     setMobileCommandOpen(false)
   }, [pathname])
 
-  if (isMobile) {
+  if (!isMobile) {
     return (
       <>
-        <Header style={{ ...HEADER_STYLE, padding: '0 20px', gap: 10 }}>
-          {mobileCommandActive ? (
-            <SlateCommandField mobile mobileExpanded onMobileExpandedChange={setMobileCommandOpen} />
-          ) : (
-            <>
-              <Wordmark home={nav.home} />
-              <MobileSportSwitcher sports={nav.sports} />
-              <SlateCommandField mobile onMobileExpandedChange={setMobileCommandOpen} />
-              <AskLauncher sport={nav.sports.find(sport => sport.active)?.code ?? null} />
-              <Button
-                type="text"
-                className="shell-menu-button"
-                icon={<MenuOutlined style={{ color: 'var(--text-primary)', fontSize: 20 }} />}
-                onClick={() => setDrawerOpen(true)}
-                aria-label="Open navigation menu"
-                aria-haspopup="dialog"
-                aria-expanded={drawerOpen}
-              />
-            </>
-          )}
-        </Header>
-        <ViewTabs nav={nav} className="shell-views-row" />
-
-        <Drawer
-          title="Menu"
-          placement="right"
-          onClose={closeMenu}
-          open={drawerOpen}
-          panelRef={setMenuPanel}
-          styles={{
-            header: { background: 'var(--bg-app)', color: 'var(--text-primary)', borderBottom: '1px solid var(--border-subtle)' },
-            body: { background: 'var(--bg-app)', padding: 0 },
-          }}
-        >
-          <Suspense fallback={null}>
-            <PhoneMenu
-              pathname={pathname}
-              adminVisible={adminVisible}
-              onNavigate={path => {
-                navigate(path)
-                setDrawerOpen(false)
-              }}
-            />
-          </Suspense>
-        </Drawer>
+        <AppSidebar nav={nav} pathname={pathname} />
         {shortcutsPanel}
       </>
     )
@@ -244,10 +117,63 @@ function Nav() {
 
   return (
     <>
-      <TopBar nav={nav} command={{ compact: compactSearch, open: mobileCommandActive, setOpen: setMobileCommandOpen }} />
+      <Header style={HEADER_STYLE}>
+        {mobileCommandActive ? (
+          <SlateCommandField mobile mobileExpanded onMobileExpandedChange={setMobileCommandOpen} />
+        ) : (
+          <>
+            <Link to={nav.home.path} className="app-brand" aria-label="Lineform home" aria-current={nav.home.active ? 'page' : undefined}>
+              <BrandMark />
+              Lineform
+            </Link>
+            <MobileSportSwitcher sports={nav.sports} />
+            <SlateCommandField mobile onMobileExpandedChange={setMobileCommandOpen} />
+            <Button
+              type="text"
+              className="shell-menu-button"
+              icon={<MenuOutlined style={{ color: 'var(--text-primary)', fontSize: 20 }} />}
+              onClick={() => setDrawerOpen(true)}
+              aria-label="More pages"
+              aria-haspopup="dialog"
+              aria-expanded={drawerOpen}
+            />
+          </>
+        )}
+      </Header>
+      <BottomTabBar nav={nav} pathname={pathname} />
+
+      <Drawer
+        title="More"
+        placement="right"
+        onClose={closeMenu}
+        open={drawerOpen}
+        panelRef={setMenuPanel}
+        styles={{
+          header: { background: 'var(--bg-app)', color: 'var(--text-primary)', borderBottom: '1px solid var(--border-subtle)' },
+          body: { background: 'var(--bg-app)', padding: 0 },
+        }}
+      >
+        <Suspense fallback={null}>
+          <PhoneMenu
+            pathname={pathname}
+            adminVisible={adminVisible}
+            modelPath={nav.sections.find(section => section.key === 'model')?.path ?? null}
+            onNavigate={path => {
+              navigate(path)
+              setDrawerOpen(false)
+            }}
+          />
+        </Suspense>
+      </Drawer>
       {shortcutsPanel}
     </>
   )
+}
+
+/** The hash router owns `#`, so the skip link moves focus itself instead of following `#main`. */
+function skipToMain(event: MouseEvent<HTMLAnchorElement>) {
+  event.preventDefault()
+  document.getElementById('main')?.focus()
 }
 
 // Each page's code loads on first visit; slates and boards show their table skeleton meanwhile, not the spinner.
@@ -272,6 +198,7 @@ function AppRoutes() {
       <Route path="/live-odds" element={<Navigate to="/" replace />} />
       <Route path="/bets" element={<Navigate to="/" replace />} />
       <Route path="/parlays" element={<ParlaysPage />} />
+      <Route path="/watchlist" element={<WatchlistPage />} />
       <Route path="/tools" element={<ToolsPage />} />
       <Route path="/how-it-works" element={<HowItWorksPage />} />
       <Route path="/admin" element={<AdminPage />} />
@@ -287,14 +214,15 @@ export default function App() {
       <HashRouter>
         <DocumentTitleProvider>
           <SlateCommandProvider>
-            <Layout style={{ minHeight: '100vh' }}>
+            <div className="app-shell">
+              <a className="app-skip-link" href="#main" onClick={skipToMain}>Skip to content</a>
               <Nav />
-              <Content style={{ background: 'transparent' }}>
+              <main id="main" className="app-main" tabIndex={-1}>
                 <Suspense fallback={<RouteFallback />}>
                   <AppRoutes />
                 </Suspense>
-              </Content>
-            </Layout>
+              </main>
+            </div>
           </SlateCommandProvider>
         </DocumentTitleProvider>
       </HashRouter>

@@ -25,7 +25,7 @@ interface Props {
 
 function Team({ sport, team, side, phone }: { sport: LogoSport, team: GameHeroTeam, side: 'away' | 'home', phone: boolean }) {
   return <div className={`game-hero__team is-${side}`}>
-    <TeamLogo sport={sport} code={team.code} size={phone ? 32 : 44} />
+    <TeamLogo sport={sport} code={team.code} size={phone ? 36 : 64} />
     <div className="game-hero__name"><strong>{team.code}</strong><small>{team.record}</small></div>
   </div>
 }

@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { WatchlistPanel } from '~/components/watchlist/WatchlistPanel'
+import { boardLines, payoutOf } from '~/utils/watchlist'
 import { Link, useSearchParams } from 'react-router-dom'
 import { NflLineOnlyTable } from '~/components/nfl/NflLineOnlyProps'
 import { NflMarketPills, NflPropBoardFilters, NflPropBoardHead } from '~/components/nfl/NflPropBoardControls'
@@ -41,6 +43,14 @@ export default function NflPropBoardPage() {
   const otherCategories = useMemo(() => nflWeekLineOnlyCategories(lineOnly.data?.games ?? [], position, selectedGameIds), [lineOnly.data, position, selectedGameIds])
   // The slate's own digest: the whole week as of now, ignoring the board's filters.
   const digest = useMemo(() => slateDigest(buildNflPropBoard(slate.data?.games ?? [], 'all', new Date())), [slate.data])
+  // The whole week's full-game lines, unfiltered, so a saved line is compared with what is posted, not what is shown.
+  const watchBoard = useMemo(() => boardLines(buildNflPropBoard(slate.data?.games ?? [], 'all')
+    .flatMap(category => [...category.rateable, ...category.other]).flatMap(line => {
+      const payout = payoutOf(line.oddsType)
+      return payout && line.segment === 'full_game' && line.line !== null
+        ? [{ sport: 'nfl' as const, market: line.market, playerId: String(line.playerId), payout, eventId: String(line.gameId), line: line.line }]
+        : []
+    })), [slate.data])
   const teams = useMemo(() => gameTeams(availableGames), [availableGames])
   const team = activeTeamFilter(view.team, teams)
   const filtered = useMemo(() => filterNflBoardCategories(categories, players, team), [categories, players, team])
@@ -75,26 +85,30 @@ export default function NflPropBoardPage() {
     <NflPropBoardFilters position={position} gameFilter={gameFilter} games={availableGames} showAll={showAll} showLineToggle={!otherCategory} players={players} playerNames={playerNames} team={team} teams={teams}
       onPosition={value => update({ position: value, market: null })} onGames={value => update({ games: value, team: teamAfterGames(team, value, availableGames) })} onShowAll={value => update({ showAll: value })}
       onPlayers={value => update({ players: value })} onTeam={value => update({ team: value })} />
-    {slate.isLoading && <TableSkeleton label="Loading prop comparisons..." columns={6} rows={5} rowHeight={157} stackedRowHeight={221} variant="board" />}
-    {slate.isError && <ErrorState error={slate.error} onRetry={() => void slate.refetch()} />}
-    {lineOnly.isLoading && <TableSkeleton label="Loading other markets..." columns={6} rows={3} rowHeight={157} stackedRowHeight={221} variant="board" />}
-    {lineOnly.isError && <ErrorState error={lineOnly.error} onRetry={() => void lineOnly.refetch()} />}
-    {noMatches && <div className="nfl-empty">No lines match these filters. Clear the search or choose another team or game.</div>}
-    {!noMatches && otherCategory && <section className="nfl-prop-board__other" aria-label={`${marketLabel(otherCategory.market)} recent results`}>
-      <p className="nfl-prop-table-empty">Recent results only. No model projection, edge, or ranking. Standard and alternate lines are shown together.</p>
-      {otherCategory.games.map(({ game, group }) => <section key={game.gameId} className="prop-table-panel" aria-label={`${game.awayTeam} at ${game.homeTeam}`}>
-        <h3 className="nfl-game-label"><Link to={`/nfl/game/${game.gameId}`}>{game.awayTeam} @ {game.homeTeam}</Link> · {formatKickoffTime(game.startUtc)}</h3>
-        <NflLineOnlyTable group={group} week={{ season: activeSeason, week: activeWeek }} />
-      </section>)}
-    </section>}
-    {!noMatches && selected && category && <>
-      <section className="prop-table-panel" aria-label="Prop lines">
-        {selected.rateable.length === 0 && <p className="nfl-prop-table-empty">{isTargetsReference(category.market) ? 'No standard full-game Rec Targets references available.' : `No rateable ${marketLabel(category.market).toLowerCase()} lines this week.`}</p>}
-        <NflPropTable category={category} now={Date.now()} week={{ season: activeSeason, week: activeWeek }}
-          rateable={selected.rateable}
-          other={showAll ? selected.other : []} />
-      </section>
-    </>}
-    {!pills.length && slate.isSuccess && lineOnly.isSuccess && <div className="nfl-empty">No upcoming prop lines for these filters. Choose another position, game, or week.</div>}
+    <div className="board-watch">
+      <div>
+        {slate.isLoading && <TableSkeleton label="Loading prop comparisons..." columns={6} rows={5} rowHeight={157} stackedRowHeight={221} variant="board" />}
+        {slate.isError && <ErrorState error={slate.error} onRetry={() => void slate.refetch()} />}
+        {lineOnly.isLoading && <TableSkeleton label="Loading other markets..." columns={6} rows={3} rowHeight={157} stackedRowHeight={221} variant="board" />}
+        {lineOnly.isError && <ErrorState error={lineOnly.error} onRetry={() => void lineOnly.refetch()} />}
+        {noMatches && <div className="nfl-empty">No lines match these filters. Clear the search or choose another team or game.</div>}
+        {!noMatches && otherCategory && <section className="nfl-prop-board__other" aria-label={`${marketLabel(otherCategory.market)} recent results`}>
+          <p className="nfl-prop-table-empty">Recent results only. No model projection, edge, or ranking. Standard and alternate lines are shown together.</p>
+          {otherCategory.games.map(({ game, group }) => <section key={game.gameId} className="nfl-prop-board__game" aria-label={`${game.awayTeam} at ${game.homeTeam}`}>
+            <h3 className="nfl-game-label"><Link to={`/nfl/game/${game.gameId}`}>{game.awayTeam} @ {game.homeTeam}</Link> · {formatKickoffTime(game.startUtc)}</h3>
+            <NflLineOnlyTable group={group} week={{ season: activeSeason, week: activeWeek }} />
+          </section>)}
+        </section>}
+        {!noMatches && selected && category && <>
+          <section className="nfl-prop-board__rows" aria-label="Prop lines">
+            {selected.rateable.length === 0 && <p className="nfl-prop-table-empty">{isTargetsReference(category.market) ? 'No standard full-game Rec Targets references available.' : `No rateable ${marketLabel(category.market).toLowerCase()} lines this week.`}</p>}
+            <NflPropTable category={category} now={Date.now()} week={{ season: activeSeason, week: activeWeek }}
+              rateable={selected.rateable} other={selected.other} showOther={showAll} />
+          </section>
+        </>}
+        {!pills.length && slate.isSuccess && lineOnly.isSuccess && <div className="nfl-empty">No upcoming prop lines for these filters. Choose another position, game, or week.</div>}
+      </div>
+      <WatchlistPanel sport="nfl" board={watchBoard} />
+    </div>
   </div></div>
 }

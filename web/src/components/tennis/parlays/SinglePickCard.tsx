@@ -22,7 +22,7 @@ export function SinglePickCard({ pick, rank }: { pick: BankrollPick; rank: numbe
       <div style={{ padding: '14px 16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
           <span style={{
-            fontFamily: 'var(--font-mono)',
+            fontFamily: 'var(--font-num)',
             fontSize: 13,
             fontWeight: 700,
             color: 'var(--text-secondary)',
@@ -78,7 +78,7 @@ export function SinglePickCard({ pick, rank }: { pick: BankrollPick; rank: numbe
           flexWrap: 'wrap',
         }}>
           <span style={{
-            fontFamily: 'var(--font-mono)',
+            fontFamily: 'var(--font-num)',
             fontSize: 12,
             fontWeight: 600,
             color: 'var(--text-primary)',
@@ -86,7 +86,7 @@ export function SinglePickCard({ pick, rank }: { pick: BankrollPick; rank: numbe
             Edge: {fmtSigned(pick.edgePct, 1, '%')}
           </span>
           <span style={{
-            fontFamily: 'var(--font-mono)',
+            fontFamily: 'var(--font-num)',
             fontSize: 12,
             fontWeight: 700,
             color: 'var(--text-primary)',
@@ -94,14 +94,14 @@ export function SinglePickCard({ pick, rank }: { pick: BankrollPick; rank: numbe
             {fmtPct(pick.ev)} EV
           </span>
           <span style={{
-            fontFamily: 'var(--font-mono)',
+            fontFamily: 'var(--font-num)',
             fontSize: 12,
             color: 'var(--text-muted)',
           }}>
             {fmtPct(pick.kellyFraction)} stake (¼ Kelly)
           </span>
           <span style={{
-            fontFamily: 'var(--font-mono)',
+            fontFamily: 'var(--font-num)',
             fontSize: 13,
             fontWeight: 700,
             color: 'var(--text-secondary)',

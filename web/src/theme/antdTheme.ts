@@ -1,44 +1,88 @@
 import { theme, type ThemeConfig } from 'antd'
 
-// Mirrors the :root tokens in index.css. Ant Design derives hover, active and
+// Mirrors the :root tokens in index.css (antdTheme.test.ts checks this). Ant Design derives hover, active and
 // border shades from these seeds, so they must be literal colors, not var().
-// colorPrimary is neutral on purpose: green is reserved for positive signals,
-// and Ant Design paints buttons, focus rings and selections with the primary.
+// colorPrimary is the near-white text color on purpose: green is reserved for validated picks, and Ant Design
+// paints buttons, focus rings and selections with the primary. A selected control is a white pill with navy text.
+export const THEME_COLORS = {
+  bgApp: '#0a0d13',
+  bgCard: '#131823',
+  bgRaised: '#1b2130',
+  bgSunk: '#0f131c',
+  border: 'rgba(255, 255, 255, 0.08)',
+  divider: 'rgba(255, 255, 255, 0.06)',
+  text: '#eef1f6',
+  textSecondary: '#9aa3b2',
+  textMuted: '#7d8696',
+} as const
+
+export const THEME_FONTS = {
+  body: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+  mono: "'JetBrains Mono', 'Fira Mono', monospace",
+} as const
+
+const c = THEME_COLORS
+
 export const APP_ANTD_THEME: ThemeConfig = {
   algorithm: theme.darkAlgorithm,
   token: {
-    colorBgBase: '#000000',
-    colorBgContainer: '#0d0d0f',
-    colorBgElevated: '#1a1a1e',
-    colorBorder: 'rgba(255,255,255,0.1)',
-    colorPrimary: '#f5f5f7',
-    colorText: '#f5f5f7',
-    colorTextPlaceholder: '#85858f',
-    // Ant's dark default link is an off-palette blue at 3.7:1 on the card.
-    colorLink: '#9a9aa3',
-    colorLinkHover: '#f5f5f7',
-    colorLinkActive: '#f5f5f7',
-    fontFamily: "'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif",
-    fontFamilyCode: "'JetBrains Mono', 'Fira Mono', monospace",
-    borderRadius: 8,
+    colorBgBase: c.bgApp,
+    colorBgLayout: c.bgApp,
+    colorBgContainer: c.bgCard,
+    colorBgElevated: c.bgRaised,
+    colorBorder: c.border,
+    colorBorderSecondary: c.divider,
+    colorSplit: c.divider,
+    colorPrimary: c.text,
+    colorText: c.text,
+    colorTextSecondary: c.textSecondary,
+    colorTextTertiary: c.textMuted,
+    colorTextPlaceholder: c.textMuted,
+    // Ant's dark default link is an off-palette blue; links stay in the gray text ramp.
+    colorLink: c.textSecondary,
+    colorLinkHover: c.text,
+    colorLinkActive: c.text,
+    fontFamily: THEME_FONTS.body,
+    fontFamilyCode: THEME_FONTS.mono,
+    // Ant Design's small text (fontSizeSM) defaults to 12px; nothing in the app goes below 11px.
+    fontSizeSM: 12,
+    borderRadius: 12,
+    borderRadiusLG: 20,
+    borderRadiusSM: 8,
   },
   components: {
     Button: {
-      primaryColor: '#000000',
+      primaryColor: c.bgApp,
+    },
+    Card: {
+      colorBgContainer: c.bgCard,
     },
     Layout: {
-      headerBg: 'rgba(0,0,0,0.85)',
+      headerBg: 'rgba(10, 13, 19, 0.85)',
       headerHeight: 56,
-      bodyBg: '#000000',
+      bodyBg: c.bgApp,
     },
     Menu: {
       darkItemBg: 'transparent',
-      darkPopupBg: '#1a1a1e',
-      darkItemColor: '#9a9aa3',
-      darkItemHoverColor: '#f5f5f7',
+      darkPopupBg: c.bgRaised,
+      darkItemColor: c.textSecondary,
+      darkItemHoverColor: c.text,
       darkItemHoverBg: 'transparent',
       darkItemSelectedBg: 'transparent',
-      darkItemSelectedColor: '#f5f5f7',
+      darkItemSelectedColor: c.text,
+    },
+    Segmented: {
+      trackBg: c.bgSunk,
+      itemColor: c.textSecondary,
+      itemHoverColor: c.text,
+      itemSelectedBg: c.text,
+      itemSelectedColor: c.bgApp,
+    },
+    Radio: {
+      buttonSolidCheckedBg: c.text,
+      buttonSolidCheckedColor: c.bgApp,
+      buttonSolidCheckedHoverBg: c.text,
+      buttonSolidCheckedActiveBg: c.text,
     },
   },
 }

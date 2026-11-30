@@ -10,7 +10,7 @@
   color: var(--text-muted); font: 400 11px var(--font-body); letter-spacing: 0; text-transform: none;
 }
 
-.nfl-model .num { font-family: var(--font-mono); color: var(--text-primary); }
+.nfl-model .num { font-family: var(--font-num); color: var(--text-primary); }
 .nfl-model-card { background: var(--bg-card); border: 1px solid var(--border-card); border-radius: var(--radius); }
 .nfl-model-label { color: var(--text-secondary); font: 600 12px var(--font-body); }
 .nfl-model-note { margin: 10px 0 0; color: var(--text-muted); font-size: 11px; line-height: 1.5; }
@@ -26,7 +26,7 @@
 .nfl-model-kv { display: grid; gap: 8px; margin: 0; }
 .nfl-model-kv div { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
 .nfl-model-kv dt { color: var(--text-secondary); }
-.nfl-model-kv dd { margin: 0; color: var(--text-primary); font: 500 12px var(--font-mono); text-align: right; }
+.nfl-model-kv dd { margin: 0; color: var(--text-primary); font: 500 12px var(--font-num); text-align: right; }
 
 .nfl-model-slices { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .nfl-model-slice { display: grid; gap: 12px; padding: 14px; }
@@ -41,17 +41,17 @@
 }
 .nfl-model-card__body { padding: 14px 16px 16px; }
 .nfl-model-muted { color: var(--text-muted); font-size: 11px; }
-.nfl-model-dim { color: var(--text-secondary); font: 400 12px var(--font-mono); }
+.nfl-model-dim { color: var(--text-secondary); font: 400 12px var(--font-num); }
 .nfl-model-headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
-.nfl-model-big { color: var(--text-primary); font: 500 32px/1.1 var(--font-mono); letter-spacing: -0.02em; }
+.nfl-model-big { color: var(--text-primary); font: 500 32px/1.1 var(--font-num); letter-spacing: -0.02em; }
 .nfl-model-rates { margin-top: 12px; }
 .nfl-model-rate {
   display: grid; grid-template-columns: 130px minmax(0, 1fr) 118px; align-items: center; gap: 12px;
   padding: 8px 0; border-bottom: 1px solid var(--border-subtle); font-size: 12px;
 }
 .nfl-model-rate:last-child { border-bottom: 0; }
-.nfl-model-rate > b { color: var(--text-primary); font: 500 12px var(--font-mono); text-align: right; }
-.nfl-model-rate small { color: var(--text-muted); font: 400 11px var(--font-mono); }
+.nfl-model-rate > b { color: var(--text-primary); font: 500 12px var(--font-num); text-align: right; }
+.nfl-model-rate small { color: var(--text-muted); font: 400 11px var(--font-num); }
 .nfl-model-meter { position: relative; height: 6px; border-radius: 3px; background: var(--chart-low); }
 .nfl-model-meter i {
   position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); border-radius: 3px; background: var(--chart-mid);
@@ -76,7 +76,7 @@
 }
 .nfl-model-table td {
   padding: 8px 0 8px 12px; border-bottom: 1px solid var(--border-subtle); color: var(--text-primary);
-  font-family: var(--font-mono); text-align: right; white-space: nowrap;
+  font-family: var(--font-num); text-align: right; white-space: nowrap;
 }
 .nfl-model-table .text { font-family: var(--font-body); text-align: left; }
 .nfl-model-table :is(th, td):first-child { padding-left: 0; }

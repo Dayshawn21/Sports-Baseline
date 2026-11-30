@@ -7,7 +7,7 @@ export function payoutTierNote(types: string[]): string | null {
 
 export type PlayerTagTone = 'default' | 'caution' | 'out'
 
-/** An injury designation's tag tone: none is plain, Out reads strongest, anything else is a caution. Gray in every case. */
+/** An injury designation's tag tone: none is plain, Out reads strongest, anything else is a caution. Both are amber, the injury color. */
 export function injuryTone(status: string | null): PlayerTagTone {
   if (status === null || status.trim() === '') return 'default'
   return status.trim().toLowerCase() === 'out' ? 'out' : 'caution'

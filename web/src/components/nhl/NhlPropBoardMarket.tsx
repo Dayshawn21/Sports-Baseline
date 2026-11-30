@@ -1,45 +1,59 @@
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { AltLinesChip } from '~/components/shared/AltLinesChip'
-import { ProbabilityRing } from '~/components/shared/ProbabilityRing'
+import { PropRowList, StandardLine, type PropColumn, type PropRowModel } from '~/components/props/PropRows'
+import { attachWatch, startMsOf } from '~/components/watchlist/attachWatch'
+import { nhlRowValues } from '~/utils/nhlBoardRows'
 import { nhlPuckDropLabel } from '~/utils/nhlGame'
 import { nhlMarketLabel } from '~/utils/nhlLineOnly'
-import { nhlBoardGameStatus, type NhlBoardMarket } from '~/utils/nhlPropBoard'
+import { nhlBoardGameStatus, type NhlBoardMarket, type NhlBoardRow } from '~/utils/nhlPropBoard'
 import { nhlPlayerPath } from '~/utils/nhlPlayer'
 import { FROM_BOARD } from '~/utils/playerPage'
-import { REFERENCE, probabilityRing } from '~/utils/propRowVisuals'
-import { nhlAlternateLabels, nhlGapLabel, nhlPercentLabel, nhlProbabilityCaption, nhlProjectionNote, nhlProjectionValue } from '~/utils/nhlProjection'
+import { nhlProbabilityCaption } from '~/utils/nhlProjection'
+
+const BASE_COLUMNS: PropColumn[] = [
+  { key: 'line', label: 'Standard' },
+  { key: 'model', label: 'Model', numeric: true },
+  { key: 'gap', label: 'Gap', numeric: true },
+]
+const P_OVER_COLUMN: PropColumn = { key: 'pOver', label: 'Model P(over)', numeric: true }
+
+function rowModel({ key, game, row }: NhlBoardRow, date: string, market: NhlBoardMarket['market'], now: Date): PropRowModel {
+  const values = nhlRowValues(row)
+  const status = nhlBoardGameStatus(game, now)
+  const to = nhlPlayerPath(row.playerId, { date, market })
+  const base = { sport: 'nhl' as const, market, marketLabel: nhlMarketLabel(market), playerId: String(row.playerId), playerName: row.playerName,
+    eventId: String(game.gameId), matchup: `${game.awayTeam} @ ${game.homeTeam}`, startMs: startMsOf(game.startUtc), path: to }
+  return attachWatch({
+    key,
+    playerName: row.playerName,
+    to,
+    linkState: FROM_BOARD,
+    badge: row.team ?? '--',
+    meta: <>{row.position ? `${row.position} · ` : ''}<Link to={`/nhl/game/${game.gameId}`}>{game.awayTeam} @ {game.homeTeam}</Link>
+      {` · ${nhlPuckDropLabel(game.startUtc)}`}{status ? ` · ${status}` : ''}</>,
+    cells: {
+      line: <StandardLine line={values.standardLine} />,
+      model: <>{values.model}{values.modelNote && <small>{values.modelNote}</small>}</>,
+      gap: values.gap,
+      pOver: <>{values.pOver}{row.standard !== null && row.standardProbabilityNote && <small>{row.standardProbabilityNote}</small>}</>,
+    },
+    alts: values.alts,
+  }, base, values.standardLine)
+}
 
 /** One market's rows, each opening that player's page on this date and market as a board arrival; values stay gray and unranked. */
 export default function NhlPropBoardMarket({ group, date }: { group: NhlBoardMarket, date: string }) {
   const label = nhlMarketLabel(group.market)
-  const now = new Date()
   const caption = nhlProbabilityCaption(group.market, group.rows.map(entry => entry.row))
-  const covers = caption !== null
+  const columns = caption === null ? BASE_COLUMNS : [...BASE_COLUMNS, P_OVER_COLUMN]
+  const template = caption === null ? '112px 96px 72px' : '112px 96px 72px 80px'
+  const rows = useMemo(() => {
+    const now = new Date()
+    return group.rows.map(item => rowModel(item, date, group.market, now))
+  }, [group, date])
   if (group.rows.length === 0) return <p className="nfl-empty">No {label.toLowerCase()} lines on this date.</p>
   return <section className="nhl-prop-board__rows" aria-label={`${label} lines`}>
-    {covers && <p className="nhl-prop-board__caption">{caption}</p>}
-    <table className="nhl-prop-board__table">
-      <thead><tr>
-        <th scope="col">Player</th><th scope="col">Game</th><th scope="col">Puck drop</th>
-        <th scope="col">Standard</th><th scope="col">Proj</th><th scope="col">Gap</th>{covers && <th scope="col">P(over)</th>}<th scope="col">Other lines</th>
-      </tr></thead>
-      <tbody>{group.rows.map(({ key, game, row }) => {
-        const status = nhlBoardGameStatus(game, now)
-        const others = nhlAlternateLabels(row.rungs)
-        return <tr key={key}>
-          <td>
-            <Link className="nhl-prop-board__player" to={nhlPlayerPath(row.playerId, { date, market: group.market })} state={FROM_BOARD}>{row.playerName}</Link>
-            <small>{row.team ?? '--'}{row.position ? ` / ${row.position}` : ''}</small>
-          </td>
-          <td><Link className="nhl-prop-board__game" to={`/nhl/game/${game.gameId}`}>{game.awayTeam} @ {game.homeTeam}</Link></td>
-          <td>{nhlPuckDropLabel(game.startUtc)}{status && <small>{status}</small>}</td>
-          <td className="nhl-prop-board__line">{row.standard ?? '--'}</td>
-          <td className="nhl-prop-board__line">{nhlProjectionValue(row.projection)}{nhlProjectionNote(row.projection) && <small>{nhlProjectionNote(row.projection)}</small>}</td>
-          <td className="nhl-prop-board__line">{nhlGapLabel(row.standardGap)}</td>
-          {covers && <td className="nhl-prop-board__line"><ProbabilityRing ring={probabilityRing(row.standardPOver === null ? null : row.standardPOver * 100, REFERENCE)} />{nhlPercentLabel(row.standardPOver)}{row.standardProbabilityNote && <small>{row.standardProbabilityNote}</small>}</td>}
-          <td>{others.length ? <AltLinesChip labels={others} context={label} /> : '--'}</td>
-        </tr>
-      })}</tbody>
-    </table>
+    {caption !== null && <p className="nhl-prop-board__caption">{caption}</p>}
+    <PropRowList label={`${label} props`} columns={columns} template={template} rows={rows} />
   </section>
 }

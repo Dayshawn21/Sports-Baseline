@@ -11,6 +11,7 @@ import { useTennisToday } from '~/hooks/useTennisToday'
 import { GAPS_PER_SPORT, homeCard, newestUpdate, type HomeCard, type HomeSportData, type HomeStatus } from '~/utils/home'
 import { rankingRecord, tennisRecord, type HomeRecord } from '~/utils/homeRecords'
 import { nbaSource, nflSource, nhlSource, tennisSource, type HomeSource } from '~/utils/homeSources'
+import { upNext, validatedPicks, type HomePick, type UpNextGame } from '~/utils/homeToday'
 import { nbaSlateDigest, openNbaGaps } from '~/utils/nbaSlate'
 import { buildNflPropBoard } from '~/utils/nflPropBoard'
 import { slateDigest } from '~/utils/nflSlate'
@@ -33,7 +34,15 @@ export interface HomeView {
   records: HomeRecord[]
   /** True when every sport failed. */
   failed: boolean
+  /** Adopted tennis lines still to come; `picksStatus` says whether the empty list is final. */
+  picks: HomePick[]
+  picksStatus: HomeStatus
+  /** The next games across sports, soonest first. */
+  upNext: UpNextGame[]
 }
+
+const UP_NEXT_LIMIT = 8
+const UP_NEXT_PER_SPORT = 3
 
 const EMPTY_SOURCE: HomeSource = { gameCount: 0, startsMs: [], propLines: null, gaps: [], moneyline: [], nextGames: [], schedule: [], period: null, days: [] }
 
@@ -126,10 +135,19 @@ export function useHomeData(): HomeView {
     rankingRecord('nhl', nhlRanking.data, nhlRankingStatus),
   ], [tennisModel.data, tennisModelStatus, nflRanking.data, nflRankingStatus, nbaRanking.data, nbaRankingStatus, nhlRanking.data, nhlRankingStatus])
 
+  const picks = useMemo(
+    () => validatedPicks(tennisProps.data?.props ?? [], tennis.data?.matches ?? [], now),
+    [tennisProps.data, tennis.data, now],
+  )
+  const upNextGames = useMemo(() => upNext(sports.map(sport => ({ data: sport.data, source: sport.source })), UP_NEXT_LIMIT, UP_NEXT_PER_SPORT), [sports])
+
   return {
     now,
     sports,
     cards,
+    picks,
+    picksStatus: statusOf(tennisProps),
+    upNext: upNextGames,
     refreshedAt: newestUpdate([nflSlate.dataUpdatedAt, nba.dataUpdatedAt, nhl.dataUpdatedAt, tennis.dataUpdatedAt]),
     records,
     failed: sports.every(sport => sport.data.status === 'error'),

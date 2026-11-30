@@ -46,7 +46,7 @@ describe('nhlSource', () => {
     games.push(nhlGame(20, -2), nhlGame(21, 3, 'completed'))
     const { schedule, nextGames } = nhlSource(games, NOW)
     expect(schedule).toHaveLength(SCHEDULE_LIMIT)
-    expect(schedule[0]).toEqual({ key: '12', title: 'A12 @ H12', when: '12:00 PM', path: '/nhl/game/12' })
+    expect(schedule[0]).toEqual({ key: '12', title: 'A12 @ H12', when: '12:00 PM', startMs: expect.any(Number), path: '/nhl/game/12' })
     expect(schedule.map(game => game.key)).not.toContain('20')
     expect(schedule.map(game => game.key)).not.toContain('21')
     expect(nextGames.map(game => game.key)).toEqual(schedule.slice(0, HERO_NEXT_LIMIT).map(game => game.key))
@@ -66,7 +66,7 @@ describe('nhlSource', () => {
 describe('nbaSource', () => {
   it('links each next game to its game page', () => {
     const game = { gameId: 42, startUtc: at(3), awayTeam: 'NO', homeTeam: 'GS', status: 'scheduled', lines: [], moneyline: null, spread: null, total: null, propLineCount: 0 } as unknown as Parameters<typeof nbaSource>[0][number]
-    expect(nbaSource([game], [], '2026-11-03', NOW).nextGames).toEqual([{ key: '42', title: 'NO @ GS', when: '2:00 PM', path: '/nba/game/42' }])
+    expect(nbaSource([game], [], '2026-11-03', NOW).nextGames).toEqual([{ key: '42', title: 'NO @ GS', when: '2:00 PM', startMs: Date.parse(at(3)), path: '/nba/game/42' }])
   })
 
   it('drops a zero gap before the cut and keeps the rest in digest order', () => {

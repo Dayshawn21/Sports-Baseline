@@ -1,4 +1,5 @@
 import { Switch } from 'antd'
+import { MarketChips } from '~/components/props/MarketChips'
 import PageHead from '~/components/shared/PageHead'
 import PlayerPicker from '~/components/shared/PlayerPicker'
 import type { TennisBoardCategory, TennisContextFilter, TennisPropSource } from '~/utils/tennisPropBoard'
@@ -9,11 +10,11 @@ export function PropBoardHead() {
 }
 
 export function MarketPills({ categories, selected, onSelect }: { categories: TennisBoardCategory[], selected: string, onSelect: (market: string) => void }) {
-  return <nav className="tennis-prop-pills" aria-label="Tennis prop categories">
-    {categories.map(category => <button key={category.market} type="button" className={[category.market === selected && 'is-selected', category.rateable.length === 0 && 'is-empty'].filter(Boolean).join(' ')} aria-pressed={category.market === selected} onClick={() => onSelect(category.market)}>
-      {marketTitle(category.market)}<em>{category.rateable.length} rated / {category.other.length} review</em>
-    </button>)}
-  </nav>
+  return <MarketChips label="Tennis prop categories" selected={selected} onSelect={onSelect}
+    chips={categories.map(category => ({
+      value: category.market, label: marketTitle(category.market), count: category.rateable.length,
+      countText: `${category.rateable.length} rated / ${category.other.length} review`,
+    }))} />
 }
 
 interface SegmentProps<T extends string> {

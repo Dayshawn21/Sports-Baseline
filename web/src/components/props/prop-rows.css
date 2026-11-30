@@ -1,0 +1,396 @@
+/* Shared prop rows (docs/design/lineform.html, Props). Grid rows on desktop, cards when the content is narrow.
+   Cells shrink and wrap rather than scroll: a props board never scrolls sideways. */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.prop-rows {
+  overflow: hidden;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius);
+  background: var(--bg-card);
+}
+
+.prop-rows__head,
+.prop-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) var(--prop-cols);
+  gap: 10px 16px;
+  align-items: center;
+  padding: 14px 20px;
+}
+
+.prop-rows__head {
+  color: var(--text-muted);
+  font: 500 11px var(--font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.prop-rows__head .is-num,
+.prop-row__cell.is-num {
+  text-align: right;
+}
+
+.prop-row {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.prop-row.is-linked {
+  cursor: pointer;
+}
+
+.prop-row.is-linked:hover {
+  background: var(--bg-card-hover);
+}
+
+.prop-row.is-dim .prop-row__name a,
+.prop-row.is-dim .prop-row__cell {
+  color: var(--text-secondary);
+}
+
+.prop-row__who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.prop-row__badge {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+  font: 600 11px var(--font-display);
+}
+
+.prop-row__id {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.prop-row__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--text-primary);
+  font: 600 15px var(--font-body);
+}
+
+.prop-row__name a {
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.prop-row__name a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.prop-row__name a:focus-visible,
+.prop-row a:focus-visible,
+.prop-row button:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.prop-row__meta {
+  color: var(--text-secondary);
+  font: 400 12px/1.4 var(--font-body);
+  overflow-wrap: anywhere;
+}
+
+.prop-row__meta a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.prop-row__cell {
+  min-width: 0;
+  color: var(--text-primary);
+  font: 600 15px var(--font-num);
+  overflow-wrap: anywhere;
+}
+
+.prop-row__cell small {
+  display: block;
+  color: var(--text-secondary);
+  font: 400 12px/1.35 var(--font-body);
+}
+
+.prop-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+
+.prop-line b {
+  font: 700 22px var(--font-display);
+}
+
+.prop-row__cell .prop-line small {
+  display: inline;
+  white-space: nowrap;
+}
+
+.prop-line.is-none b,
+.prop-row__cell .prop-line.is-none small {
+  color: var(--text-muted);
+}
+
+.prop-last5 {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.prop-last5__bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 26px;
+}
+
+.prop-last5__bars span {
+  width: 12px;
+  height: max(3px, var(--h));
+  border-radius: 3px;
+  background: var(--chart-low);
+}
+
+.prop-last5__bars span.is-over {
+  background: var(--text-primary);
+}
+
+.prop-row__cell .prop-last5 small {
+  font-size: 11px;
+}
+
+.prop-row__alts,
+.prop-row__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  grid-column: 1 / -1;
+  padding-left: 50px;
+}
+
+.prop-row__alts-label {
+  margin-right: 4px;
+  color: var(--text-muted);
+  font: 500 11px var(--font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.prop-alt {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  font: 500 12px var(--font-num);
+  white-space: nowrap;
+}
+
+.prop-alt__type {
+  font-family: var(--font-body);
+  font-weight: 600;
+}
+
+.prop-alt__type.is-goblin { color: var(--goblin); }
+.prop-alt__type.is-demon { color: var(--demon); }
+
+.prop-alt__detail {
+  color: var(--text-secondary);
+}
+
+.prop-row__footer {
+  color: var(--text-secondary);
+  font: 400 12px/1.45 var(--font-body);
+}
+
+.prop-tag {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+  font: 600 11px var(--font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.prop-tag.is-validated {
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+
+.prop-rows__divider {
+  padding: 14px 20px;
+  border-top: 1px solid var(--border-card);
+  background: var(--bg-sunk);
+}
+
+.prop-rows__divider strong {
+  display: block;
+  color: var(--text-primary);
+  font: 600 13px var(--font-body);
+}
+
+.prop-rows__divider small {
+  color: var(--text-secondary);
+  font: 400 12px/1.45 var(--font-body);
+}
+
+.prop-rows__more {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  background: none;
+  color: var(--text-secondary);
+  font: 500 13px var(--font-body);
+  cursor: pointer;
+}
+
+.prop-rows__more:hover {
+  color: var(--text-primary);
+}
+
+.prop-rows__more:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: -2px;
+}
+
+/* Market chips */
+
+.market-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: var(--space-5);
+}
+
+.market-chips button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border-card);
+  border-radius: 999px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: 500 13px var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.market-chips button:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.market-chips button.is-empty {
+  color: var(--text-muted);
+}
+
+.market-chips button.is-selected {
+  border-color: var(--text-primary);
+  background: var(--text-primary);
+  color: var(--bg-app);
+  font-weight: 600;
+}
+
+.market-chips button:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.market-chips__count {
+  font-family: var(--font-num);
+  opacity: 0.6;
+}
+
+/* Narrow content: each row becomes a card with labelled cells. */
+@media (max-width: 1100px) {
+  .prop-rows__head {
+    display: none;
+  }
+
+  .prop-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 16px;
+  }
+
+  .prop-row__who {
+    grid-column: 1 / -1;
+  }
+
+  .prop-row__cell.is-num {
+    text-align: left;
+  }
+
+  .prop-row__cell::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--text-muted);
+    font: 500 11px var(--font-body);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .prop-row__alts,
+  .prop-row__footer {
+    padding-left: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .market-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+}
+
+.prop-row__name .player-tag {
+  margin-top: 0;
+}
+
+/* Save column: the last grid column on desktop, the top-right corner of a card. */
+.prop-row__watch {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 1100px) {
+  .prop-rows.is-watchable .prop-row__who {
+    grid-column: 1 / -2;
+  }
+
+  .prop-rows.is-watchable .prop-row__watch {
+    grid-row: 1;
+    grid-column: -2 / -1;
+  }
+}

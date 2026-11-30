@@ -61,7 +61,7 @@ function StatusDot({ ok }: { ok: boolean }) {
       display: 'inline-flex',
       alignItems: 'center',
       gap: 5,
-      fontFamily: 'var(--font-mono)',
+      fontFamily: 'var(--font-num)',
       fontSize: 12,
       color: ok ? 'var(--positive)' : 'var(--negative)',
     }}>

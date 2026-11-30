@@ -41,8 +41,8 @@
 @media (prefers-reduced-motion: reduce) {
   .table-skeleton__bar { animation: none; }
 }
-/* The tables turn each row into stacked lines at 1100px: a matchup line over a market line. */
-@media (max-width: 1100px) {
+/* The tables turn each row into stacked lines at 1352px (about 1100px of content beside the sidebar): a matchup line over a market line. */
+@media (max-width: 1352px) {
   .table-skeleton__head { display: none; }
   .table-skeleton__row {
     display: flex;

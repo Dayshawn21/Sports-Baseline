@@ -28,7 +28,7 @@ export function TourSection({ title, color, singles, parlays, isNarrow }: {
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           {singles.length > 0 && (
             <span style={{
-              fontFamily: 'var(--font-mono)',
+              fontFamily: 'var(--font-num)',
               fontSize: 11,
               color: 'var(--text-secondary)',
               background: 'var(--bg-raised)',
@@ -41,7 +41,7 @@ export function TourSection({ title, color, singles, parlays, isNarrow }: {
           )}
           {parlays.length > 0 && (
             <span style={{
-              fontFamily: 'var(--font-mono)',
+              fontFamily: 'var(--font-num)',
               fontSize: 11,
               color: 'var(--text-primary)',
               background: 'var(--bg-raised)',

@@ -1,4 +1,4 @@
-import { memo, type MouseEvent, type ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AltLinesChip } from '~/components/shared/AltLinesChip'
 import { MiniBars } from '~/components/shared/MiniBars'
@@ -10,7 +10,6 @@ import { nbaInjuryFreshness } from '~/utils/nbaInjuries'
 import { nbaMarketLabel, nbaRecentValueLabel, type NbaLineOnlyRow } from '~/utils/nbaLineOnly'
 import { lineOnlyBars, mainRung, type NflLineOnlyRung } from '~/utils/nflLineOnly'
 import { P_OVER_NOT_FITTED_NOTE, pOverNotFitted, type NbaPropCard } from '~/utils/nbaProps'
-import { nbaBoardGameLabels, type NbaBoardGameContext, type NbaBoardRow } from '~/utils/nbaPropBoard'
 import { REFERENCE, groupAltLines, probabilityRing, statStrip } from '~/utils/propRowVisuals'
 import '~/components/shared/prop-table.css'
 import './nba-prop-table.css'
@@ -72,39 +71,29 @@ interface RowContextProps {
   /** The player page for this row's player; the name links to it and a plain click on the row follows it. */
   pathFor: (playerId: number) => string
   linkState?: unknown
-  game?: NbaBoardGameContext
   now?: Date
   injuryReport?: NbaInjuryReport
   startUtc?: string | null
 }
 
-function GameCells({ game, now }: { game: NbaBoardGameContext, now: Date }) {
-  const { tip, status } = nbaBoardGameLabels(game, now)
-  return <>
-    <td className="nba-board-table__game"><Link to={`/nba/game/${game.gameId}`}>{game.awayTeam} @ {game.homeTeam}</Link></td>
-    <td className="nba-board-table__tip">{tip}{status && <small>{status}</small>}</td>
-  </>
-}
-
-function PropRow({ card, market, pathFor, linkState, game, now, injuryReport, startUtc, showNote }: RowContextProps & { card: NbaPropCard, showNote: boolean }) {
+function PropRow({ card, market, pathFor, linkState, now, injuryReport, startUtc, showNote }: RowContextProps & { card: NbaPropCard, showNote: boolean }) {
   const navigate = useNavigate()
   const to = pathFor(card.playerId)
-  const freshness = nbaInjuryFreshness(game?.injuryReport ?? injuryReport, game?.startUtc ?? startUtc ?? null, now ?? new Date())
+  const freshness = nbaInjuryFreshness(injuryReport, startUtc ?? null, now ?? new Date())
   return <tr className="is-row" onClick={event => followFromRow(event, () => navigate(to, { state: linkState }))}>
     <td className="prop-table__lead"><Player playerName={card.playerName} position={card.position} team={card.team} market={market} to={to} linkState={linkState} injury={card.injury} freshness={freshness} /></td>
     <td className="nba-prop-table__line" data-label="line"><Line card={card} market={market} /></td>
     <td className="is-num" data-label="model">{card.projectionRow?.projection ?? '--'}</td>
     <td className="prop-table__end is-num" data-label="gap">{card.projectionRow?.gap ?? '--'}</td>
-    <td className="is-num" data-label="P(over)"><Probability card={card} /></td>
+    <td className="is-num" data-label="Model P(over)"><Probability card={card} /></td>
     <td><RecentGames row={card} market={market} /></td>
     {showNote && <td className="nba-prop-table__note">{card.flagText}</td>}
-    {game && <GameCells game={game} now={now ?? new Date()} />}
   </tr>
 }
 
 const BASE_COLUMNS: Array<[string, ReactNode]> = [
   ['player', 'Player'], ['line', 'Line'], ['model', 'Model'], ['gap', 'Gap'],
-  ['probability', 'P(over)'], ['bars', 'Last 5'],
+  ['probability', 'Model P(over)'], ['bars', 'Last 5'],
 ]
 const NUMERIC = new Set(['model', 'gap', 'probability'])
 
@@ -140,10 +129,10 @@ function rungText(line: number, oddsType: string | null): string {
   return oddsType && oddsType !== 'standard' ? `${line} ${oddsType}` : `${line}`
 }
 
-function LineOnlyRow({ row, market, pathFor, linkState, game, now, injuryReport, startUtc }: RowContextProps & { row: NbaLineOnlyRow }) {
+function LineOnlyRow({ row, market, pathFor, linkState, now, injuryReport, startUtc }: RowContextProps & { row: NbaLineOnlyRow }) {
   const navigate = useNavigate()
   const to = pathFor(row.playerId)
-  const freshness = nbaInjuryFreshness(game?.injuryReport ?? injuryReport, game?.startUtc ?? startUtc ?? null, now ?? new Date())
+  const freshness = nbaInjuryFreshness(injuryReport, startUtc ?? null, now ?? new Date())
   const main = mainRung(row)
   const alts = groupAltLines(row.rungs)?.alts.map(rung => rungText(rung.line, rung.oddsType)) ?? []
   const count = row.count === null ? '--' : row.count > 0 ? `over ${row.overCount} of ${row.count}` : 'No earlier games'
@@ -153,7 +142,6 @@ function LineOnlyRow({ row, market, pathFor, linkState, game, now, injuryReport,
     <td className="nba-line-only-table__also" data-label="also">{alts.length ? <AltLinesChip labels={alts} context={nbaMarketLabel(market)} /> : '--'}</td>
     <td><RecentGames row={row} market={market} /></td>
     <td className="prop-table__end" data-label="recent">{count}</td>
-    {game && <GameCells game={game} now={now ?? new Date()} />}
   </tr>
 }
 
@@ -176,38 +164,4 @@ export function NbaLineOnlyTable({ market, rows, pathFor, injuryReport, startUtc
     <thead><tr>{LINE_ONLY_COLUMNS.map(([key, label]) => <th key={key} className={key === 'line' ? 'is-num' : undefined}>{label}</th>)}</tr></thead>
     <tbody>{rows.map(row => <LineOnlyRow key={row.playerId} row={row} market={market} pathFor={pathFor} injuryReport={injuryReport} startUtc={startUtc} now={now} />)}</tbody>
   </table>
-}
-
-// The board adds rows in batches; memoized rows keep each batch from re-rendering the ones before it.
-const BoardPropRow = memo(PropRow)
-const BoardLineOnlyRow = memo(LineOnlyRow)
-
-type BoardTableProps = {
-  market: string
-  pathFor: (playerId: number) => string
-  linkState?: unknown
-  now: Date
-  /** Rows rendered so far; the note column and P(over) note still follow every row, so columns never shift as batches land. */
-  shown: number
-} & (
-  { kind: 'modelled', rows: Extract<NbaBoardRow, { kind: 'modelled' }>[] } |
-  { kind: 'line-only', rows: Extract<NbaBoardRow, { kind: 'line-only' }>[] }
-)
-
-export function NbaBoardTable(props: BoardTableProps) {
-  const { market, pathFor, linkState, now, shown } = props
-  const modelled = props.kind === 'modelled'
-  const cards = props.kind === 'modelled' ? props.rows.map(item => item.row) : []
-  const showNote = cards.some(card => card.flagText)
-  const columns: Array<[string, ReactNode]> = [
-    ...(modelled ? modelledColumns(showNote) : LINE_ONLY_COLUMNS), ['game', 'Game'], ['tip', 'Tip / status'],
-  ]
-  return <><POverNote cards={cards} /><table className={`prop-table nba-board-table ${modelled ? 'nba-prop-table' : 'nba-line-only-table'}`} aria-label={`${nbaMarketLabel(market)} ${modelled ? 'props' : 'other lines'}`}>
-    <colgroup>{columns.map(([key]) => <col key={key} className={`is-${key}`} />)}</colgroup>
-    <thead><tr>{columns.map(([key, label]) => <th key={key} className={NUMERIC.has(key) || (!modelled && key === 'line') ? 'is-num' : undefined}>{label}</th>)}</tr></thead>
-    <tbody>{props.kind === 'modelled'
-      ? props.rows.slice(0, shown).map(item => <BoardPropRow key={item.key} card={item.row} market={market} game={item.game} now={now} pathFor={pathFor} linkState={linkState} showNote={showNote} />)
-      : props.rows.slice(0, shown).map(item => <BoardLineOnlyRow key={item.key} row={item.row} market={market} game={item.game} now={now} pathFor={pathFor} linkState={linkState} />)
-    }</tbody>
-  </table></>
 }

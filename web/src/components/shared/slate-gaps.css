@@ -15,7 +15,7 @@
 .slate-gaps__item:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; border-radius: 2px; }
 .slate-gaps__item strong { color: var(--text-primary); font-weight: 600; }
 .slate-gaps__market { color: var(--text-muted); }
-.slate-gaps__gap, .slate-gaps__share { font-family: var(--font-mono); }
+.slate-gaps__gap, .slate-gaps__share { font-family: var(--font-num); }
 .slate-gaps__share, .slate-gaps__extra { color: var(--text-muted); }
 .slate-gaps__share::before, .slate-gaps__extra::before { content: '· '; }
 /* Phones: the gaps scroll sideways on one line, each a full-height tap target. */

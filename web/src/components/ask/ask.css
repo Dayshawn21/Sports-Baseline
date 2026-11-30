@@ -1,24 +1,3 @@
-.ask-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-sm);
-  background: var(--bg-card);
-  color: var(--text-primary);
-  font: 600 13px var(--font-body);
-  line-height: normal;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.ask-trigger:hover {
-  background: var(--bg-card-hover);
-}
-
-.ask-trigger:focus-visible,
 .ask-starter:focus-visible,
 .ask-form__send:focus-visible,
 .ask-form__stop:focus-visible,
@@ -183,7 +162,7 @@
 
 .ask-form__count {
   color: var(--text-muted);
-  font: 400 11px var(--font-mono);
+  font: 400 11px var(--font-num);
 }
 
 .ask-form__send {
@@ -256,8 +235,3 @@
   cursor: pointer;
 }
 
-@media (max-width: 768px) {
-  .ask-trigger {
-    height: 44px;
-  }
-}

@@ -87,7 +87,7 @@
   bottom: calc(max(var(--h), 2px, var(--line), var(--proj, 0%)) + 8px);
   left: 50%;
   color: var(--text-secondary);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 11px;
   transform: translateX(-50%);
 }
@@ -133,7 +133,8 @@
 .projection-history__opp > small {
   display: block;
   margin-top: 2px;
-  font-family: var(--font-mono);
+  font-size: 11px;
+  font-family: var(--font-num);
 }
 
 .projection-history__empty {

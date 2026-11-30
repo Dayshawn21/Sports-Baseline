@@ -9,7 +9,7 @@ interface Props {
   rows?: number
   /** Desktop row height in px, matched to the loaded table. */
   rowHeight?: number
-  /** Row height in px once the table stacks each row (1100px and below). */
+  /** Row height in px once the table stacks each row (a 1352px viewport and below). */
   stackedRowHeight?: number
   /** Boards keep their card box on phones; slates drop it. */
   variant?: 'slate' | 'board'

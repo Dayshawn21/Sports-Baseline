@@ -15,7 +15,7 @@ interface SportDefinition {
   details: readonly string[]
 }
 
-/** The sport registry: one entry per sport drives the top bar, the phone drawer and (with `SPORT_PAGES`) the routes. */
+/** The sport registry: one entry per sport drives the sidebar, the phone tab bar and (with `SPORT_PAGES`) the routes. */
 export const SPORTS = [
   { code: 'tennis', label: 'Tennis', prefix: '/tennis/', views: { slate: '/tennis', props: '/tennis/props', model: '/tennis/model' }, details: ['match', 'player'] },
   { code: 'nfl', label: 'NFL', prefix: '/nfl/', views: { slate: '/nfl', props: '/nfl/props', model: '/nfl/model' }, details: ['game', 'player'] },
@@ -43,6 +43,7 @@ function viewsOf(definition: SportDefinition): { view: SportView, path: string }
 
 export const HOME_PATH = '/'
 const ADMIN_PATH = '/admin'
+export const WATCHLIST_PATH = '/watchlist'
 const APP_NAME = 'Lineform'
 
 const EXTRA_LINKS = [
@@ -85,7 +86,16 @@ export interface ShellSportTab { code: Sport, label: string, path: string, activ
 export interface ShellViewTab { view: SportView, label: string, path: string, active: boolean }
 export interface ShellLink { key: string, label: string, active: boolean }
 export interface ShellHomeTab { label: string, path: string, active: boolean }
-export interface ShellNav { home: ShellHomeTab, sports: ShellSportTab[], views: ShellViewTab[], links: ShellLink[] }
+export type ShellSectionKey = 'today' | SportView | 'watchlist'
+/** A top-level destination in the sidebar and phone tab bar: Today, or one view of the current sport. */
+export interface ShellSection { key: ShellSectionKey, label: string, shortLabel: string, path: string, active: boolean }
+export interface ShellNav {
+  home: ShellHomeTab
+  sections: ShellSection[]
+  sports: ShellSportTab[]
+  views: ShellViewTab[]
+  links: ShellLink[]
+}
 
 /**
  * Where a sport tab goes: the view being read (or the last one, off a view page) carries over, so
@@ -96,13 +106,64 @@ function sportTabPath(sport: SportDefinition, view: SportView | null): string {
   return (view && sport.views[view]) ?? sport.views.slate
 }
 
-/** Everything the top bar shows for a path: sport tabs, the active sport's views, and the other links. */
-export function shellNav(pathname: string, adminVisible: boolean, lastView: SportView | null = null): ShellNav {
+const SECTION_ORDER: SportView[] = ['props', 'slate', 'model']
+
+/** A game or match page sits under Games; a player page is reached from props, so it sits under Props. */
+const DETAIL_SECTION: Record<string, SportView> = { game: 'slate', match: 'slate', player: 'props' }
+
+function sectionLabels(view: SportView, sport: SportDefinition): { label: string, shortLabel: string } {
+  if (view === 'slate') {
+    const label = sport.code === 'tennis' ? 'Matches' : 'Games'
+    return { label, shortLabel: label }
+  }
+  if (view === 'model') return { label: 'Model record', shortLabel: 'Model' }
+  return { label: VIEW_LABELS[view], shortLabel: VIEW_LABELS[view] }
+}
+
+/** The section a sport page belongs to: its view, or the section its detail kind sits under. */
+function currentSection(pathname: string, sport: SportDefinition | null): SportView | null {
+  const view = sportViewForPath(pathname)
+  if (view || !sport) return view
+  const detail = pathname.slice(sport.prefix.length).split('/')[0]
+  return sport.details.includes(detail) ? DETAIL_SECTION[detail] ?? null : null
+}
+
+/** Today plus the views of the page's sport, or of the last sport used (the first sport before any). */
+function shellSections(pathname: string, lastSport: Sport | null): ShellSection[] {
+  const pageSport = activeSport(pathname)
+  const sport = pageSport ?? (lastSport ? sportDefinition(lastSport) : SPORTS[0])
+  const current = pageSport ? currentSection(pathname, pageSport) : null
+  const views: SportViewPaths = sport.views
+  const today: ShellSection = { key: 'today', label: 'Today', shortLabel: 'Today', path: HOME_PATH, active: pathname === HOME_PATH }
+  const watchlist: ShellSection = { key: 'watchlist', label: 'Watchlist', shortLabel: 'Watchlist', path: WATCHLIST_PATH, active: pathname === WATCHLIST_PATH }
+  const sportSections: ShellSection[] = SECTION_ORDER.flatMap(view => {
+    const path = views[view]
+    return path ? [{ key: view, ...sectionLabels(view, sport), path, active: view === current }] : []
+  })
+  // Watchlist sits after Games, as in the design; Model record closes the list.
+  const modelAt = sportSections.findIndex(section => section.key === 'model')
+  const at = modelAt === -1 ? sportSections.length : modelAt
+  return [today, ...sportSections.slice(0, at), watchlist, ...sportSections.slice(at)]
+}
+
+/** The phone tab bar has room for four sections beside Ask, so Model record moves into the More menu. */
+export function phoneTabSections(sections: ShellSection[]): ShellSection[] {
+  return sections.filter(section => section.key !== 'model')
+}
+
+/** Everything the shell shows for a path: sections, sport tabs, the active sport's views, and the other links. */
+export function shellNav(
+  pathname: string,
+  adminVisible: boolean,
+  lastView: SportView | null = null,
+  lastSport: Sport | null = null,
+): ShellNav {
   const sport = activeSport(pathname)
   const view = sportViewForPath(pathname)
   const carriedView = view ?? lastView
   return {
     home: { label: 'Home', path: HOME_PATH, active: pathname === HOME_PATH },
+    sections: shellSections(pathname, lastSport),
     sports: SPORTS.map(entry => {
       const active = entry.code === sport?.code
       return { code: entry.code, label: entry.label, path: sportTabPath(entry, carriedView), active }
@@ -114,16 +175,17 @@ export function shellNav(pathname: string, adminVisible: boolean, lastView: Spor
   }
 }
 
-/** The phone menu holds only what the sport picker and views row do not: Home and the closing links. */
-export function phoneMenuItems(adminVisible: boolean): { key: string, label: string }[] {
-  return [{ key: HOME_PATH, label: 'Home' }, ...visibleNavItems(EXTRA_LINKS, adminVisible)]
+/** The phone More menu holds what the tab bar and sport picker do not: the sport's Model record, then the closing links. */
+export function phoneMenuItems(adminVisible: boolean, modelPath: string | null = null): { key: string, label: string }[] {
+  const links = visibleNavItems(EXTRA_LINKS, adminVisible)
+  return modelPath ? [{ key: modelPath, label: 'Model record' }, ...links] : links
 }
 
 /** The browser tab title: the sport and view or detail kind (`NFL game`), then the app name. */
 export function documentTitle(pathname: string): string {
   const sport = activeSport(pathname)
   const view = sportViewForPath(pathname)
-  const extra = EXTRA_LINKS.find(link => link.key === pathname)
+  const extra = pathname === WATCHLIST_PATH ? { label: 'Watchlist' } : EXTRA_LINKS.find(link => link.key === pathname)
   const detail = sport && !view ? pathname.slice(sport.prefix.length).split('/')[0] : ''
   const page = extra?.label
     ?? (sport && view ? `${sport.label} ${view}` : null)

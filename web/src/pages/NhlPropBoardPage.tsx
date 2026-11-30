@@ -1,7 +1,10 @@
 import { Select } from 'antd'
 import { useMemo } from 'react'
+import { WatchlistPanel } from '~/components/watchlist/WatchlistPanel'
+import { rungBoardLines } from '~/utils/watchlist'
 import { useSearchParams } from 'react-router-dom'
 import NhlPropBoardMarket from '~/components/nhl/NhlPropBoardMarket'
+import { MarketChips } from '~/components/props/MarketChips'
 import BoardFilterBar from '~/components/shared/BoardFilterBar'
 import BoardRecordStrip from '~/components/shared/BoardRecordStrip'
 import ErrorState from '~/components/shared/ErrorState'
@@ -25,6 +28,7 @@ export default function NhlPropBoardPage() {
   const requested = parseSlateDate(params.get('date'))
   const board = useNhlPropBoard(requested)
   const groups = useMemo(() => nhlPropBoard(board.data?.games ?? []), [board.data])
+  const watchBoard = useMemo(() => rungBoardLines('nhl', groups), [groups])
   const market = nhlBoardMarket(params.get('market'), groups)
   const { filter, teams, onPlayers, onTeam, onGames } = useBoardFilters(board.data?.games)
   const slate = useNhlSlate(board.data?.date ?? null, board.data !== undefined)
@@ -61,22 +65,22 @@ export default function NhlPropBoardPage() {
     <PageHead title="NHL props" meta={`${slateDateLabel(date)} · ${countPart(games.length, 'game')}`}
       period={{ label: 'Prop board date', previous: nhlBoardPath(previousDate, market), next: nhlBoardPath(nextDate, market) }} />
     <BoardRecordStrip record={record} />
-    <nav className="nfl-prop-pills" aria-label="Prop categories">
-      {filtered.map(item => <button key={item.market} type="button"
-        className={[item.market === shownMarket && 'is-selected', item.rows.length === 0 && 'is-empty'].filter(Boolean).join(' ')}
-        aria-pressed={item.market === shownMarket} onClick={() => selectMarket(item.market)}>
-        {nhlMarketLabel(item.market)}<em>{item.rows.length}</em>
-      </button>)}
-    </nav>
+    <MarketChips chips={filtered.map(item => ({ value: item.market, label: nhlMarketLabel(item.market), count: item.rows.length }))}
+      selected={shownMarket} onSelect={selectMarket} />
     {rowCount > 0 && <BoardFilterBar games={games} teams={teams} playerNames={players} filter={filter} onPlayers={onPlayers} onTeam={onTeam} onGames={onGames}>
       <Select aria-label="Starting goalie" value={goalieWaiting ? undefined : goalie} onChange={selectGoalie} disabled={goalieWaiting !== null}
         placeholder={goalieWaiting ?? 'Starting goalie'}
         options={NHL_GOALIE_FILTERS.map(option => ({ value: option.value, label: option.value === 'any' ? 'Any starting goalie' : `Starting goalie: ${option.label}` }))} />
     </BoardFilterBar>}
     <p className="nhl-prop-board__legend">Reference only, no picks. Stored PrizePicks full-game lines beside a 20-game average projection and its gap to the standard line (projection minus line). A goalie shows a projection only for a confirmed or expected starter. Rows follow puck drop, then player name, and are not ranked. Dates follow the Eastern game calendar; puck drop is CT.</p>
-    {games.length === 0 ? <div className="nfl-empty">No NHL games on this date.</div>
-      : rowCount === 0 ? <div className="nfl-empty">NHL games are scheduled on this date, but no prop lines are available.</div>
-        : filteredCount === 0 ? <div className="nfl-empty">No lines match these filters. Clear the search or choose another team, game or starting goalie.</div>
-          : <NhlPropBoardMarket key={`${requested}:${date}:${shownMarket}`} group={group} date={date} />}
+    <div className="board-watch">
+      <div>
+        {games.length === 0 ? <div className="nfl-empty">No NHL games on this date.</div>
+          : rowCount === 0 ? <div className="nfl-empty">NHL games are scheduled on this date, but no prop lines are available.</div>
+            : filteredCount === 0 ? <div className="nfl-empty">No lines match these filters. Clear the search or choose another team, game or starting goalie.</div>
+              : <NhlPropBoardMarket key={`${requested}:${date}:${shownMarket}`} group={group} date={date} />}
+      </div>
+      <WatchlistPanel sport="nhl" board={watchBoard} />
+    </div>
   </div></div>
 }

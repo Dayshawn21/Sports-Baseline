@@ -45,8 +45,8 @@ export function GamePageShell({ sport, to, title, hero, meta, notice, tabsKey, m
       <p className="game-head__meta">{meta.join(' · ')}</p>
     </header>
     {notice}
-    <Tabs key={tabsKey} className="nfl-game-tabs" defaultActiveKey="props" destroyOnHidden aria-label="Game sections" animated={false}
-      items={[{ key: 'matchup', label: 'Matchup', children: matchup }, { key: 'props', label: 'Player Props', children: props }]} />
+    <Tabs key={tabsKey} className="nfl-game-tabs lf-pill-tabs" defaultActiveKey="props" destroyOnHidden aria-label="Game sections" animated={false}
+      items={[{ key: 'matchup', label: 'Matchup', children: matchup }, { key: 'props', label: 'Player props', children: props }]} />
   </div></div>
 }
 

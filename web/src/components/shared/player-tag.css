@@ -3,18 +3,20 @@
   max-width: 100%;
   padding: 1px 6px;
   border: 1px solid var(--border-card);
-  border-radius: 3px;
+  border-radius: 6px;
   color: var(--text-secondary);
   font: 600 11px/1.5 var(--font-body);
   overflow-wrap: anywhere;
 }
 
-.player-tag.is-caution {
-  color: var(--text-primary);
+/* Amber is reserved for injury status; Out reads stronger by weight, not by another color. */
+.player-tag.is-caution,
+.player-tag.is-out {
+  border-color: transparent;
+  background: var(--caution-soft);
+  color: var(--caution);
 }
 
 .player-tag.is-out {
-  border-color: var(--text-secondary);
-  color: var(--text-primary);
   font-weight: 700;
 }

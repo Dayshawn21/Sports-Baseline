@@ -1,52 +1,56 @@
 @import "tailwindcss";
 @import "./fonts.css";
 
-/* Ported from prototypes/theme.css (build-plan 31a). Green is a signal color:
-   only a positive, validated signal gets --positive; red is only for negatives. */
+/* Lineform navy theme (docs/design/lineform.html, Option A). Green is a signal color: only a validated
+   pick gets --positive; amber is only for injury status; red is only for negatives. */
 :root {
   color-scheme: dark;
-  --bg-app: #000000;
-  --bg-card: #0d0d0f;
-  --bg-card-hover: #141417;
-  --bg-raised: #1a1a1e;
+  --bg-app: #0a0d13;
+  --bg-card: #131823;
+  --bg-card-hover: #171d2a;
+  --bg-raised: #1b2130;
+  --bg-sunk: #0f131c;
   --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-card: rgba(255, 255, 255, 0.1);
-  --text-primary: #f5f5f7;
-  --text-secondary: #9a9aa3;
-  --text-muted: #85858f;
+  --border-card: rgba(255, 255, 255, 0.08);
+  --text-primary: #eef1f6;
+  --text-secondary: #9aa3b2;
+  --text-muted: #7d8696;
 
-  --positive: #00c805;
-  --positive-soft: rgba(0, 200, 5, 0.12);
+  --positive: #2bd67b;
+  --positive-soft: rgba(43, 214, 123, 0.14);
   --negative: #ff5000;
   --negative-soft: rgba(255, 80, 0, 0.12);
-  --caution: #e8b931;
-  --caution-soft: rgba(232, 185, 49, 0.12);
+  --caution: #ffb547;
+  --caution-soft: rgba(255, 181, 71, 0.12);
 
   --atp-blue: #3b82f6;
   --wta-pink: #f43f7b;
   --challenger-teal: #14b8a6;
-  --goblin: #7c9cff;
-  --demon: #c77dff;
+  --goblin: #8fa8ff;
+  --demon: #c9a2ff;
 
   /* chart grays: secondary series and bars, below the primary text-colored one */
-  --chart-mid: #6b6b75;
-  --chart-low: #3a3a42;
+  --chart-mid: #5a6375;
+  --chart-low: #2a3142;
 
   /* loading skeleton bars on a card, and the shimmer passing over them */
   --skeleton-base: rgba(255, 255, 255, 0.07);
   --skeleton-shine: rgba(255, 255, 255, 0.13);
 
-  /* A hovered card lifting off the black ground. */
+  /* A hovered card lifting off the navy ground. */
   --shadow-lift: 0 8px 32px rgba(0, 0, 0, 0.45);
 
-  --font-display: 'Barlow Condensed', sans-serif;
-  --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Figures: the display face with tabular digits (see the font-variant-numeric rule below). */
+  --font-num: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Code, slugs and table names only. */
   --font-mono: 'JetBrains Mono', 'Fira Mono', monospace;
 
   --nav-height: 56px;
 
-  --radius: 14px;
-  --radius-sm: 8px;
+  --radius: 20px;
+  --radius-sm: 12px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -76,13 +80,15 @@ body {
   min-width: 0;
 }
 
-/* JetBrains Mono is already fixed-width; this keeps DM Sans figures from shifting as values change. */
-table,
-.ant-table,
-.stat-chip__value,
-.page-head-period,
-time {
+/* Neither Space Grotesk nor Inter is fixed-width: tabular digits keep columns aligned and figures from
+   shifting as values change. */
+body {
   font-variant-numeric: tabular-nums;
+}
+
+/* The browser's default `small` is 80% of its parent, which drops under the 11px floor inside 11px text. */
+small {
+  font-size: max(11px, 80%);
 }
 
 h1,
@@ -94,17 +100,17 @@ h3 {
 /*
  * Cards and raised panels only; small chips and 999px pills keep the plain round.
  * A squircle at the same radius reads tighter than a round corner, so radii grow 1.5x here
- * (14px to 21px, 10px to 15px); unsupported browsers keep today's radii.
+ * (20px to 30px, 12px to 18px); unsupported browsers keep the plain radii.
  */
 @supports (corner-shape: squircle) {
   :root {
-    --radius: 21px;
+    --radius: 30px;
   }
 
   /* :root outranks the later page CSS and Ant Design's scoped component rules. */
   :root .nfl-game-card, :root .nfl-player-card,
   :root .ant-card, :root .ant-modal .ant-modal-content, :root .ant-popover .ant-popover-inner {
-    border-radius: 15px;
+    border-radius: 18px;
   }
 
   .home-card, .home-panel, .home-rec,
@@ -323,24 +329,6 @@ h3 {
   }
 }
 
-.sport-view-switch {
-  display: inline-flex;
-  flex: none;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border-card);
-  border-radius: 999px;
-}
-
-/* 13px and about 30px tall, level with the sport tabs it sits beside. */
-.sport-view-switch a {
-  padding: 6px 14px;
-  border-radius: 999px;
-  color: var(--text-secondary);
-  font: 500 13px var(--font-body);
-  white-space: nowrap;
-}
-
 .lf-kbd {
   display: inline-flex;
   align-items: center;
@@ -393,10 +381,6 @@ h3 {
   text-underline-offset: 3px;
 }
 
-.sport-view-switch a:hover {
-  color: var(--text-primary);
-}
-
 .tennis-name-link {
   color: inherit;
 }
@@ -404,11 +388,6 @@ h3 {
 .tennis-name-link:hover {
   color: inherit;
   text-decoration: underline;
-}
-
-.sport-view-switch a.is-selected {
-  background: var(--bg-raised);
-  color: var(--text-primary);
 }
 
 /* A compact segmented choice inside a card (chart series, surface). Gray when selected: green is for signals. */
@@ -451,11 +430,10 @@ h3 {
   margin: 0;
   color: var(--text-primary);
   font-family: var(--font-display);
-  font-size: clamp(32px, 4vw, 46px);
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  line-height: 1;
-  text-transform: uppercase;
+  font-size: clamp(30px, 4vw, 36px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 
 .unified-notices {
@@ -529,7 +507,7 @@ h3 {
   border-radius: 4px;
   background: var(--caution-soft);
   color: var(--caution);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 11px;
 }
 
@@ -581,74 +559,6 @@ h3 {
   margin: 0 0 14px;
 }
 
-/* ── App shell ── */
-
-.app-wordmark {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--text-primary);
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-
-.app-wordmark:hover, .app-wordmark:focus-visible { color: var(--text-primary); }
-.app-wordmark:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 4px; border-radius: 2px; }
-
-.app-wordmark b {
-  color: var(--positive);
-  font-weight: 700;
-}
-
-.shell-tabs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  line-height: normal;
-}
-
-.shell-tabs--end {
-  flex: none;
-  margin-left: auto;
-}
-
-/* The search field is the one header item that gives up width; the rest keep theirs. */
-.app-wordmark,
-.ant-layout-header .ask-trigger {
-  flex: none;
-}
-
-/* Sport and view read as one control: tighter than the bar's 24px gap between groups. */
-.shell-nav-cluster {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 12px;
-}
-
-.shell-tabs a {
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-  font: 500 14px var(--font-body);
-  white-space: nowrap;
-}
-
-.shell-tabs a:hover {
-  color: var(--text-primary);
-}
-
-/* Weight alone is a weak cue at low vision; the underline marks the active tab without using color. */
-.shell-tabs a.is-active {
-  color: var(--text-primary);
-  font-weight: 700;
-  text-decoration: underline 2px;
-  text-underline-offset: 7px;
-}
-
 .lf-page-head {
   padding-bottom: 18px;
   margin-bottom: 18px;
@@ -673,7 +583,7 @@ h3 {
 
 /* The chosen sketch's 34px title keeps the status line readable beside it. */
 .lf-page-head .unified-page-title {
-  font-size: 34px;
+  font-size: 36px;
 }
 
 .lf-page-head__meta {
@@ -748,7 +658,7 @@ h3 {
   }
 
   .lf-page-head .unified-page-title {
-    font-size: 28px;
+    font-size: 30px;
   }
 
   .lf-page-head__row {
@@ -843,26 +753,8 @@ h3 {
   font: 500 13px var(--font-body);
 }
 
-.shell-views-row {
-  margin: 10px 0 0 max(16px, env(safe-area-inset-left, 0px));
-}
-
-/* The phone header runs to 900px (PHONE_HEADER_MAX_WIDTH in App.tsx): its controls reach 44px and the views row spans the width. */
+/* The phone top bar runs to 900px (PHONE_SHELL_MAX_WIDTH in App.tsx); its controls reach 44px. */
 @media (max-width: 900px) {
-  .shell-views-row {
-    display: flex;
-    margin-right: max(16px, env(safe-area-inset-right, 0px));
-  }
-
-  .shell-views-row a {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    font-size: 13px;
-  }
-
   .shell-menu-button.ant-btn {
     width: 44px;
     height: 44px;
@@ -902,12 +794,6 @@ h3 {
   }
 }
 
-.shell-tabs a:focus-visible,
-.sport-view-switch a:focus-visible {
-  outline: 2px solid var(--text-primary);
-  outline-offset: 2px;
-}
-
 /* iOS Safari zooms into any focused field under 16px. Setting 16px on touch screens stops the jump without blocking pinch zoom. */
 @media (pointer: coarse) {
   :root input,
@@ -923,4 +809,25 @@ h3 {
   .ant-select .ant-select-selection-search-input {
     font-size: 16px !important;
   }
+}
+
+/* Section tabs on the game and match pages, drawn as the design's segmented pill: white when selected. Ant Tabs keeps the keyboard and panel wiring. */
+.lf-pill-tabs > .ant-tabs-nav { align-self: flex-start; margin: 16px 0 18px; }
+.lf-pill-tabs > .ant-tabs-nav::before,
+.lf-pill-tabs > .ant-tabs-nav .ant-tabs-ink-bar { display: none; }
+.lf-pill-tabs > .ant-tabs-nav .ant-tabs-nav-list {
+  gap: 2px; padding: 4px; border: 1px solid var(--border-card); border-radius: 999px; background: var(--bg-sunk);
+}
+.lf-pill-tabs > .ant-tabs-nav .ant-tabs-tab {
+  min-height: 36px; margin: 0; padding: 0 18px; border-radius: 999px; font-size: 14px; transition: background 0.15s;
+}
+.lf-pill-tabs > .ant-tabs-nav .ant-tabs-tab + .ant-tabs-tab { margin: 0; }
+.lf-pill-tabs > .ant-tabs-nav .ant-tabs-tab .ant-tabs-tab-btn { color: var(--text-secondary); font-weight: 500; }
+.lf-pill-tabs > .ant-tabs-nav .ant-tabs-tab:hover .ant-tabs-tab-btn { color: var(--text-primary); }
+.lf-pill-tabs > .ant-tabs-nav .ant-tabs-tab.ant-tabs-tab-active { background: var(--text-primary); }
+.lf-pill-tabs > .ant-tabs-nav .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn { color: var(--bg-app); font-weight: 600; }
+.lf-pill-tabs > .ant-tabs-nav .ant-tabs-tab-btn:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 6px; border-radius: 999px; }
+@media (max-width: 900px) {
+  .lf-pill-tabs > .ant-tabs-nav, .lf-pill-tabs > .ant-tabs-nav .ant-tabs-nav-wrap, .lf-pill-tabs > .ant-tabs-nav .ant-tabs-nav-list { width: 100%; }
+  .lf-pill-tabs > .ant-tabs-nav .ant-tabs-tab { flex: 1; justify-content: center; min-height: 44px; padding: 0 10px; }
 }

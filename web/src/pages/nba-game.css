@@ -4,5 +4,5 @@
 
 .nba-game-cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .nba-game-cells > div { display: grid; gap: 4px; padding: 12px 16px; }
-.nba-game-cells small { color: var(--text-muted); font: 400 11px var(--font-mono); }
+.nba-game-cells small { color: var(--text-muted); font: 400 11px var(--font-num); }
 

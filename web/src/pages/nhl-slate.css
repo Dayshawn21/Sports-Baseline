@@ -13,7 +13,7 @@
   position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%);
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1352px) {
   .nhl-slate-table__win { order: 4; }
   /* The NFL rule hides a final's moneyline for its graded result; NHL finals keep their closing moneyline. */
   .nfl-slate-table.nhl-slate-table tr.is-final .nfl-slate-table__moneyline { display: block; }

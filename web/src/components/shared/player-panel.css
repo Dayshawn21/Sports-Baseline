@@ -28,25 +28,29 @@
   flex: 0 0 auto;
   color: var(--text-secondary);
   white-space: nowrap;
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 12px;
 }
 
+/* The design's sunk segmented pill: white when selected. */
 .nfl-prop-detail__switch {
   display: inline-flex;
+  gap: 2px;
   max-width: 100%;
   margin-top: var(--space-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  padding: 3px;
+  border: 1px solid var(--border-card);
+  border-radius: 999px;
+  background: var(--bg-sunk);
   overflow-x: auto;
   scrollbar-width: none;
 }
 
 .nfl-prop-detail__switch button {
-  min-height: 28px;
-  padding: 0 12px;
+  min-height: 30px;
+  padding: 0 14px;
   border: 0;
-  border-right: 1px solid var(--border-subtle);
+  border-radius: 999px;
   background: transparent;
   color: var(--text-secondary);
   font: 500 12px var(--font-body);
@@ -54,10 +58,9 @@
   cursor: pointer;
 }
 
-.nfl-prop-detail__switch button:last-child { border-right: 0; }
 .nfl-prop-detail__switch button:hover:not(:disabled) { color: var(--text-primary); }
 .nfl-prop-detail__switch button:focus-visible { outline: 2px solid var(--text-primary); outline-offset: -2px; }
-.nfl-prop-detail__switch button[aria-pressed='true'] { background: var(--chart-low); color: var(--text-primary); }
+.nfl-prop-detail__switch button[aria-pressed='true'] { background: var(--text-primary); color: var(--bg-app); font-weight: 600; }
 .nfl-prop-detail__switch button:disabled { color: var(--text-muted); cursor: not-allowed; }
 
 @media (max-width: 640px) {
@@ -117,7 +120,7 @@
   padding: 0 2px;
   background: var(--nfl-surface);
   color: var(--text-secondary);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 11px;
   transform: translateX(-50%);
 }
@@ -141,7 +144,7 @@
   display: block;
   margin-top: 2px;
   color: var(--text-muted);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 11px;
   letter-spacing: 0;
   line-height: 1.25;
@@ -183,7 +186,7 @@
   align-items: center;
   gap: 6px;
   color: var(--text-secondary);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -215,7 +218,7 @@
 .nfl-prop-detail__table td {
   padding: 7px 0;
   border-top: 1px solid var(--border-subtle);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   text-align: right;
   white-space: nowrap;
 }
@@ -291,7 +294,7 @@
 
 /* Wide screens: the projection and recent form on the left, the lines they are read against beside them,
    evidence across the bottom. The fourth row is flexible so a short left column does not stretch its sections. */
-@media (min-width: 1180px) {
+@media (min-width: 1432px) {
   .player-market {
     display: grid;
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);

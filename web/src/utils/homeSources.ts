@@ -53,6 +53,7 @@ export interface HomeNextGame {
   key: string
   title: string
   when: string
+  startMs: number
   /** The game or match page. */
   path: string
 }
@@ -121,7 +122,7 @@ function sourceOf(
 ): HomeSource {
   const left = upcoming(games)
   const soonest = left.filter(game => game.start > now).sort((a, b) => a.start - b.start)
-  const listed = (limit: number) => soonest.slice(0, limit).map(game => ({ key: game.key, title: game.title, when: startLabel(game.start, now), path: game.path }))
+  const listed = (limit: number) => soonest.slice(0, limit).map(game => ({ key: game.key, title: game.title, when: startLabel(game.start, now), startMs: game.start, path: game.path }))
   return {
     ...rest,
     moneyline: rest.moneyline ?? [],

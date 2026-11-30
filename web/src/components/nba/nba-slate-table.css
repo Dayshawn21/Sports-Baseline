@@ -5,7 +5,7 @@
 /* Notes already say "Tipped off" here; a phone, which hides the notes, shows it in the tip's place. */
 .nba-slate-table .nba-slate-table__state { display: none; }
 
-@media (max-width: 1100px) {
+@media (max-width: 1352px) {
   .nba-slate-table__win { order: 4; }
   /* Before opening night each record reads "No games yet", too wide for line 1 beside the tip, so it truncates. */
   .nba-slate-table .nfl-slate-table__game { flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; }

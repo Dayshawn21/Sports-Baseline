@@ -1,0 +1,223 @@
+/* App shell (docs/design/lineform.html): a sidebar from 901px, a top bar and bottom tab bar at 900px and below.
+   The breakpoint matches PHONE_SHELL_MAX_WIDTH in App.tsx. Desktop layout breakpoints elsewhere include the
+   sidebar's 252px, so a table that stacked at 1100px now stacks at 1352px: the same content width. */
+
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.app-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.app-skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--text-primary);
+  color: var(--bg-app);
+  font: 600 14px var(--font-body);
+  transform: translateY(-200%);
+}
+
+.app-skip-link:focus-visible {
+  transform: none;
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--text-primary);
+  font: 700 20px var(--font-display);
+  white-space: nowrap;
+}
+
+.app-brand:hover {
+  color: var(--text-primary);
+}
+
+.app-brand__mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--text-primary);
+  color: var(--bg-app);
+}
+
+/* Desktop sidebar */
+
+@media (min-width: 901px) {
+  /* No top bar on desktop, so sticky toolbars and scroll offsets start at the top. */
+  :root {
+    --nav-height: 0px;
+  }
+}
+
+.app-sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  width: 252px;
+  height: 100vh;
+  flex: none;
+  padding: 24px 16px;
+  border-right: 1px solid var(--border-card);
+  background: var(--bg-app);
+}
+
+.app-sidebar .app-brand {
+  padding: 0 10px 16px;
+}
+
+/* The links scroll on a short window; the foot stays put so the search results can overflow the sidebar. */
+.app-sidebar__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.app-sidebar__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.app-sidebar__label {
+  margin: 18px 12px 6px;
+  color: var(--text-muted);
+  font: 500 11px var(--font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.app-sidebar__item {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: var(--text-secondary);
+  font: 400 14px var(--font-body);
+}
+
+.app-sidebar__item:hover {
+  color: var(--text-primary);
+}
+
+.app-sidebar__item.is-active {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.app-sidebar__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 16px;
+}
+
+.app-sidebar .slate-command {
+  flex: none;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+
+.app-sidebar .slate-command__results {
+  top: auto;
+  bottom: calc(100% + 8px);
+  right: auto;
+  width: 440px;
+}
+
+.app-sidebar__ask {
+  height: 48px;
+  border: 1px solid var(--border-card);
+  border-radius: 14px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+}
+
+.app-sidebar__ask:hover {
+  background: var(--bg-raised);
+}
+
+.app-sidebar__item:focus-visible,
+.app-sidebar__ask:focus-visible,
+.app-brand:focus-visible,
+.app-tabbar__item:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+/* Phone: top bar plus bottom tab bar */
+
+.app-tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  padding: 8px 6px max(10px, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border-card);
+  background: var(--bg-app);
+}
+
+.app-tabbar__item {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--text-muted);
+  font: 500 11px var(--font-body);
+  cursor: pointer;
+}
+
+.app-tabbar__item:hover,
+.app-tabbar__item.is-active {
+  color: var(--text-primary);
+}
+
+.app-tabbar__item.is-active {
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .app-shell {
+    display: block;
+  }
+
+  /* Room for the fixed tab bar under the last row of every page. */
+  .app-main {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+}

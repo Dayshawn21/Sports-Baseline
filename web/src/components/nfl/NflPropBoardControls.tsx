@@ -1,4 +1,5 @@
 import { Select, Switch } from 'antd'
+import { MarketChips } from '~/components/props/MarketChips'
 import PageHead from '~/components/shared/PageHead'
 import GamePicker from '~/components/shared/GamePicker'
 import PlayerPicker from '~/components/shared/PlayerPicker'
@@ -28,11 +29,8 @@ export function NflPropBoardHead({ season, week, games, onSeason, onWeek }: Head
 }
 
 export function NflMarketPills({ categories, selected, onSelect }: { categories: Array<{ market: string, count: number }>, selected: string | null, onSelect: (market: string) => void }) {
-  return <nav className="nfl-prop-pills" aria-label="Prop categories">
-    {categories.map(category => <button key={category.market} type="button" className={[category.market === selected && 'is-selected', category.count === 0 && 'is-empty'].filter(Boolean).join(' ')} aria-pressed={category.market === selected} onClick={() => onSelect(category.market)}>
-      {marketLabel(category.market)}<em>{category.count}</em>
-    </button>)}
-  </nav>
+  return <MarketChips chips={categories.map(category => ({ value: category.market, label: marketLabel(category.market), count: category.count }))}
+    selected={selected} onSelect={onSelect} />
 }
 
 interface FilterProps {

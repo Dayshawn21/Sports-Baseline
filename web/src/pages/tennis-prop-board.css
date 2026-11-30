@@ -53,7 +53,7 @@
 }
 
 .tennis-prop-evidence__summary b {
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 20px;
   font-weight: 500;
 }
@@ -72,7 +72,7 @@
 
 .tennis-prop-evidence__ev {
   color: var(--text-secondary);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 14px;
   font-weight: 600;
 }
@@ -113,7 +113,7 @@
 
 .tennis-prop-evidence__grid strong {
   color: var(--text-primary);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.45;
@@ -140,7 +140,7 @@
   border-radius: 999px;
   background: var(--bg-raised);
   color: var(--text-secondary);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 12px;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -170,7 +170,7 @@
 
 .tennis-prop-bars__values em {
   color: var(--text-primary);
-  font-family: var(--font-mono);
+  font-family: var(--font-num);
   font-size: 12px;
   font-style: normal;
   text-align: center;
@@ -236,3 +236,5 @@
     grid-template-columns: 1fr;
   }
 }
+
+.tennis-prop-board__rows { margin-top: var(--space-4); }

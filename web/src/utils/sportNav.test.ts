@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SPORTS, documentTitle, phoneMenuItems, shellNav, sportViewForPath, sportViews, visibleNavItems } from '~/utils/sportNav'
+import { SPORTS, documentTitle, phoneMenuItems, phoneTabSections, shellNav, sportViewForPath, sportViews, visibleNavItems } from '~/utils/sportNav'
 
 describe('sportViewForPath', () => {
   it('maps each sport route to its view', () => {
@@ -86,6 +86,7 @@ describe('NHL', () => {
     expect(game.views.map(entry => entry.view)).toEqual(['slate', 'props', 'model'])
     expect(shellNav('/nhl/model', false).views.find(entry => entry.active)?.view).toBe('model')
     expect(documentTitle('/nhl/model')).toBe('NHL model · Lineform')
+    expect(documentTitle('/watchlist')).toBe('Watchlist · Lineform')
     expect(shellNav('/nhl/props', false).views.find(entry => entry.active)?.view).toBe('props')
     expect(documentTitle('/nhl')).toBe('NHL slate · Lineform')
     expect(documentTitle('/nhl/game/57029')).toBe('NHL game · Lineform')
@@ -175,6 +176,58 @@ describe('shellNav', () => {
   })
 })
 
+describe('shellNav sections', () => {
+  const sections = (pathname: string, lastView: Parameters<typeof shellNav>[2] = null, lastSport: Parameters<typeof shellNav>[3] = null) =>
+    shellNav(pathname, false, lastView, lastSport).sections
+
+  it('lists Today, Props, Games, Watchlist and Model record for the active sport, in the design order', () => {
+    expect(sections('/nba/props')).toEqual([
+      { key: 'today', label: 'Today', shortLabel: 'Today', path: '/', active: false },
+      { key: 'props', label: 'Props', shortLabel: 'Props', path: '/nba/props', active: true },
+      { key: 'slate', label: 'Games', shortLabel: 'Games', path: '/nba', active: false },
+      { key: 'watchlist', label: 'Watchlist', shortLabel: 'Watchlist', path: '/watchlist', active: false },
+      { key: 'model', label: 'Model record', shortLabel: 'Model', path: '/nba/model', active: false },
+    ])
+  })
+
+  it('marks Watchlist alone on its page', () => {
+    expect(sections('/watchlist').filter(section => section.active).map(section => section.key)).toEqual(['watchlist'])
+  })
+
+  it('gives the phone tab bar every section but Model record, which moves to More', () => {
+    expect(phoneTabSections(sections('/nba/props')).map(section => section.key)).toEqual(['today', 'props', 'slate', 'watchlist'])
+  })
+
+  it('calls the tennis slate Matches', () => {
+    expect(sections('/tennis').find(section => section.key === 'slate')).toMatchObject({ label: 'Matches', shortLabel: 'Matches', path: '/tennis', active: true })
+  })
+
+  it('marks Today alone on Home and points the views at the last sport used, else the first sport', () => {
+    const home = sections('/', 'props', 'nhl')
+    expect(home.filter(section => section.active).map(section => section.key)).toEqual(['today'])
+    expect(home.map(section => section.path)).toEqual(['/', '/nhl/props', '/nhl', '/watchlist', '/nhl/model'])
+    expect(sections('/').map(section => section.path)).toEqual(['/', '/tennis/props', '/tennis', '/watchlist', '/tennis/model'])
+  })
+
+  it('follows the page sport over the last sport', () => {
+    expect(sections('/nfl/model', null, 'nba').map(section => section.path)).toEqual(['/', '/nfl/props', '/nfl', '/watchlist', '/nfl/model'])
+  })
+
+  it('marks Games on a game or match page and Props on a player page', () => {
+    const activeKey = (pathname: string) => sections(pathname).filter(section => section.active).map(section => section.key)
+    expect(activeKey('/nfl/game/52')).toEqual(['slate'])
+    expect(activeKey('/tennis/match/82864')).toEqual(['slate'])
+    expect(activeKey('/nba/player/12')).toEqual(['props'])
+    expect(activeKey('/nfl/unknown/1')).toEqual([])
+  })
+
+  it('marks no section off the sport pages and Home', () => {
+    for (const path of ['/tools', '/how-it-works', '/admin', '/parlays']) {
+      expect(sections(path).filter(section => section.active)).toEqual([])
+    }
+  })
+})
+
 describe('documentTitle', () => {
   it('names each sport view', () => {
     expect(documentTitle('/')).toBe('Lineform')
@@ -208,15 +261,18 @@ describe('documentTitle', () => {
 })
 
 describe('phoneMenuItems', () => {
-  it('holds Home and the closing links, leaving sports and views to the picker and views row', () => {
+  it('holds only the closing links, leaving Today and the views to the tab bar and sports to the picker', () => {
     expect(phoneMenuItems(false)).toEqual([
-      { key: '/', label: 'Home' },
       { key: '/tools', label: 'Tools' },
       { key: '/how-it-works', label: 'How it works' },
     ])
   })
 
   it('adds Admin for the owner', () => {
-    expect(phoneMenuItems(true).map(item => item.label)).toEqual(['Home', 'Tools', 'How it works', 'Admin'])
+    expect(phoneMenuItems(true).map(item => item.label)).toEqual(['Tools', 'How it works', 'Admin'])
+  })
+
+  it("leads with the sport's Model record, which the tab bar gives to Watchlist", () => {
+    expect(phoneMenuItems(false, '/nba/model')[0]).toEqual({ key: '/nba/model', label: 'Model record' })
   })
 })
