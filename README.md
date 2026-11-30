@@ -38,12 +38,20 @@ answers questions about that data in plain English.
 | NBA | Slate, prop board, game (injuries, team stats), model track record | None. A reference projection with P(over) for assists only, shown in gray. |
 | NHL | Slate, game (market, line movement, injuries, starting goalies) | None. Odds and prop lines only; no model yet. |
 
+Every page shares one layout: a sidebar on desktop and a bottom tab bar on
+phones. Green marks only a validated pick and amber only an injury status;
+everything else is gray reference. A Watchlist saves prop lines in the
+visitor's own browser, with no account, and each prop board shows whether a
+saved line has moved or been pulled.
+
 ![Tennis slate](docs/screenshots/tennis-slate.png)
 
 ![NBA prop board: gray reference rows, P(over) for assists only](docs/screenshots/nba-board.png)
 
-The tennis slate ranks its remaining picks by modelled EV. A large EV figure
-there is the model's own estimate, not a validated edge. Tennis prop lines
+The tennis slate shows a pick only when a book price is stored for it, with
+its modelled EV; otherwise it says there are no picks and lists the next
+matches' model leans in gray, unranked. A large EV figure is the model's own
+estimate, not a validated edge. Tennis prop lines
 no longer carry confidence tiers: the old tier record lost at every tier, so
 it is kept as history, and each line is now graded forward by P(over) slice
 under a rule written down before the data is read.
@@ -52,7 +60,8 @@ under a rule written down before the data is read.
 
 ![Ask Lineform answering "What are today's top tennis picks?"](docs/screenshots/ask-lineform.png)
 
-A chat panel in the top bar answers questions such as "what are tonight's
+A chat panel, opened from the sidebar (or the Ask tab on phones), answers
+questions such as "what are tonight's
 NBA props?" or "how has the NFL model done?". It is built on the Claude API
 with six tools that call the same services the pages use, so the assistant
 and a page cannot describe one line differently. A seventh, `search_docs`,
