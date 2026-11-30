@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.types import Receive, Scope, Send
 
 from app.config import Settings
-from app.core.ask_cost import estimate_cost_usd
+from app.core.ask_cost import estimate_cost_usd, max_question_cost_usd
 from app.core.ask_messages import AskUsage
 from app.ml.registry import ModelRegistry
 from app.services.ask.client import ask_prices
@@ -50,13 +50,16 @@ def record_question(
     """Settle the question's reservation to its cost and log it. Never the
     question, the answer or the client IP: Ask stores no user data.
 
-    A cancel that cuts a round off settles the whole hold: that round was billed,
-    and the hold is the question's worst case, so the cap can never undercount it."""
+    A cancel that cuts a round off adds that round at one request's worst case, the
+    hold's own per-request bound: it was billed, but its tokens are never known."""
     partial = stop == "cancelled" and usage.round_in_flight
     if usage.requests == 0 and not partial:
         reservation.release()
         return
-    cost = reservation.amount_usd if partial else estimate_cost_usd(usage, ask_prices(settings))
+    prices = ask_prices(settings)
+    cost = estimate_cost_usd(usage, prices)
+    if partial:
+        cost = min(cost + max_question_cost_usd(prices, 1, settings.ask_max_tokens), reservation.amount_usd)
     total = reservation.settle(cost)
     logger.info(
         "ask question stop=%s requests=%d input=%d output=%d cache_read=%d cache_write=%d "

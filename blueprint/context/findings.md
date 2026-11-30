@@ -1,28 +1,20 @@
 # Findings
 
-### F-79 [P2] fixed - Sport slate clock states stop advancing while the page stays open
+### F-82 [P3] fixed - A cut-off Ask round settles the whole question's hold, not one round's worst case
 
-**File:** web/src/pages/NbaSlatePage.tsx:37; web/src/pages/NhlSlatePage.tsx:35; web/src/pages/NflIntelligencePage.tsx:70
-**Found:** 2026-11-29 by /audit (scope: full, partial coverage; lenses: quality, security, performance, tests)
-**Why it matters:** These pages capture `new Date()` inside memoized derivations whose dependencies are server data, with no clock tick. The slate queries have no refetch interval and window-focus refresh is disabled in `main.tsx:16`. Leaving a page open across tipoff or kickoff keeps upcoming states, remaining counts, gap links and odds-age checks at their earlier values until data changes or the page remounts. A five-minute `staleTime` does not itself schedule a refetch. NFL's digest is also memoized only by `games`, so an unrelated render cannot expire its started-game rows.
-**Suggested fix:** Use a shared minute clock as a dependency of time-sensitive slate derivations, including digest eligibility, remaining counts and stale-odds checks. Verify a page left open across a fixed game start; keep server refresh policy separate from the local clock.
-**Resolution:** Fixed on `fix/slate-clock` (2026-11-29): a shared `hooks/useNow` minute clock feeds the NBA, NHL and NFL slate memos (row states, remaining line, stale-odds checks); the NFL digest is keyed on `startedCount` so it rebuilds only at kickoff. Seen live across the 7:30 PM CT NBA tip: LAC @ GS turned Tipped off and the remaining line moved to next 8:00 PM with no new slate request. Awaiting /audit re-review.
+**File:** api/app/services/ask/answer_stream.py:55
+**Found:** 2026-11-29 by /audit (scope: commits 9089f261 + de801eac; lenses: quality, security, performance, tests)
+**Why it matters:** The F-81 repair settles a cancel with a round in flight to `reservation.amount_usd`, the worst case for all `ask_max_tool_iterations + 1` requests (about $0.021 with the current settings). A user closing the drawer mid-answer is ordinary, and each such cancel now charges about 6x a single round's worst case (about $0.0035) and roughly 10x a typical question's real cost. That is safe (never undercounts), but benign cancels burn the $1 daily cap faster than needed: about 47 cancels a day exhaust it.
+**Suggested fix:** Settle to the counted rounds' estimated cost plus one request's worst case (`max_question_cost_usd(prices, 1, max_tokens)`), capped at the hold. That bound is still never below the truth under the hold's own input-size assumption. Add a test asserting the round-2 cancel settles to round 1 plus one request's worst case.
+**Resolution:** Fixed on `fix/ask-partial-round-cost` (2026-11-29): a cut-off round now settles the finished rounds' estimated cost plus one request's worst case (`max_question_cost_usd(prices, 1, ask_max_tokens)`, about $0.0035), capped at the hold. Tests cover a cancel in round 1, round 2, and the cap. Awaiting /audit re-review.
 
-### F-80 [P2] fixed - Home NBA gaps survive tipoff despite the home clock advancing
+### F-83 [P3] unverified - A provider error mid-stream still counts only finished rounds
 
-**File:** web/src/hooks/useHomeData.ts:83; web/src/utils/homeSources.ts:236
-**Found:** 2026-11-29 by /audit (scope: full, partial coverage; lenses: quality, security, performance, tests)
-**Why it matters:** Home recomputes its NBA source every minute, but passes the cached gap items through `nbaSlateDigest` without checking their `startUtc`. `nbaSource` uses `now` for the schedule but filters gaps only for zero values. Thus a row loaded before tip remains in Largest gaps after tip, even while the same card removes the game from its upcoming schedule. The gaps query has no periodic refetch. A local Vite SSR reproduction confirmed the same nonzero digest row remains at both an earlier and much later `now`.
-**Suggested fix:** Filter the raw NBA gap items by `startUtc > now` before converting them to display strings. Add a fixed-time regression case that advances the home clock across tipoff without changing the response.
-**Resolution:** Fixed on `fix/slate-clock` (2026-11-29): `openNbaGaps(items, now)` drops tipped games' gaps before `nbaSlateDigest` on home and the NBA slate strip, with a fixed-`NOW` test. Seen live: the home panel's 7:30 PM NBA rows left after tip while the 8:00 PM rows stayed, with no refetch. Awaiting /audit re-review.
-
-### F-81 [P2] fixed - Cancelling a partial Ask round releases its spend reservation without counting the round
-
-**File:** api/app/services/ask/loop.py:126; api/app/services/ask/answer_stream.py:52
-**Found:** 2026-11-29 by /audit (scope: full, partial coverage; lenses: quality, security, performance, tests)
-**Why it matters:** `run_ask` adds usage only after the entire provider stream finishes and `get_final_message()` returns. A disconnect while text is being generated cancels that round before `usage.add`. `ask_frames` then settles only previous completed rounds; if the first round was interrupted, `record_question` releases the entire hold and logs no request even though text has already been generated. Repeated partial cancellations therefore undercount activity against the in-memory spend cap. Existing cancellation tests cover silence and previously completed rounds, not partial usage in the interrupted round. Actual provider billing was not measured.
-**Suggested fix:** Track usage from provider stream events or snapshots during the round and settle it on cancellation. If final usage is unavailable after a request starts, conservatively retain the appropriate reservation rather than treating it as a request that never reached the provider. Add a partial-stream cancellation regression case with a fake provider.
-**Resolution:** Fixed on `fix/ask-cancel-hold` (2026-11-29): `AskUsage.round_in_flight` is set when a round's stream opens and cleared when its usage is added; a cancel with a round in flight settles the full worst-case hold (`partial=1` in the log). Regression tests for a cancel in round 1 and round 2 in `tests/test_ask_route.py`. Awaiting /audit re-review.
+**File:** api/app/services/ask/answer_stream.py:55
+**Found:** 2026-11-29 by /audit (scope: commits 9089f261 + de801eac; lenses: quality, security, performance, tests)
+**Why it matters:** The cut-off-round rule applies only to `stop == "cancelled"`. If the stream fails after generating tokens (for example a connection drop or an overloaded error mid-response), the task ends with `stop == "error"` while `round_in_flight` is still set, and that round's possibly billed tokens are not counted. A client cannot easily trigger this, so it is a lead, not a confirmed bypass. Whether Anthropic bills a stream that errors mid-response is not verified.
+**Suggested fix:** Confirm billing for a mid-stream provider error. If it is billed, apply the same partial-round settle when the error arrives after the stream opened (any `round_in_flight` stop other than an error raised on open, such as a 429 before the first event).
+**Resolution:**
 
 > **Generated file.** The findings ledger: review findings raised by `/audit`
 > against the work in progress, each with a durable ID, severity (P0-P3), and

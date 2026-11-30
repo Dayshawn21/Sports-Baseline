@@ -70,3 +70,21 @@ Must not break:
   state, the remaining-games line, and the gap strip should update with no
   network request for the slate.
 - Not covered: a live open-page run across a real tipoff.
+
+## Findings
+
+### slate-clock/F-79 [P2] closed - Sport slate clock states stop advancing while the page stays open
+
+**File:** web/src/pages/NbaSlatePage.tsx:37; web/src/pages/NhlSlatePage.tsx:35; web/src/pages/NflIntelligencePage.tsx:70
+**Found:** 2026-11-29 by /audit (scope: full, partial coverage; lenses: quality, security, performance, tests)
+**Why it matters:** These pages capture `new Date()` inside memoized derivations whose dependencies are server data, with no clock tick. The slate queries have no refetch interval and window-focus refresh is disabled in `main.tsx:16`. Leaving a page open across tipoff or kickoff keeps upcoming states, remaining counts, gap links and odds-age checks at their earlier values until data changes or the page remounts. A five-minute `staleTime` does not itself schedule a refetch. NFL's digest is also memoized only by `games`, so an unrelated render cannot expire its started-game rows.
+**Suggested fix:** Use a shared minute clock as a dependency of time-sensitive slate derivations, including digest eligibility, remaining counts and stale-odds checks. Verify a page left open across a fixed game start; keep server refresh policy separate from the local clock.
+**Resolution:** Fixed on `fix/slate-clock` (2026-11-29): a shared `hooks/useNow` minute clock feeds the NBA, NHL and NFL slate memos (row states, remaining line, stale-odds checks); the NFL digest is keyed on `startedCount` so it rebuilds only at kickoff. Seen live across the 7:30 PM CT NBA tip: LAC @ GS turned Tipped off and the remaining line moved to next 8:00 PM with no new slate request. Closed by /audit re-review (2026-11-29, scope: commits 9089f261 + de801eac, all lenses): every time-sensitive slate memo now keys on `now`; hooks run before the early returns; the NFL digest key `startedCount` (start <= now) matches `isUpcomingGame` (kickoff > now), and an unknown kickoff is excluded from both; re-registering the command scope each minute keeps the query (same period). No new defect.
+
+### slate-clock/F-80 [P2] closed - Home NBA gaps survive tipoff despite the home clock advancing
+
+**File:** web/src/hooks/useHomeData.ts:83; web/src/utils/homeSources.ts:236
+**Found:** 2026-11-29 by /audit (scope: full, partial coverage; lenses: quality, security, performance, tests)
+**Why it matters:** Home recomputes its NBA source every minute, but passes the cached gap items through `nbaSlateDigest` without checking their `startUtc`. `nbaSource` uses `now` for the schedule but filters gaps only for zero values. Thus a row loaded before tip remains in Largest gaps after tip, even while the same card removes the game from its upcoming schedule. The gaps query has no periodic refetch. A local Vite SSR reproduction confirmed the same nonzero digest row remains at both an earlier and much later `now`.
+**Suggested fix:** Filter the raw NBA gap items by `startUtc > now` before converting them to display strings. Add a fixed-time regression case that advances the home clock across tipoff without changing the response.
+**Resolution:** Fixed on `fix/slate-clock` (2026-11-29): `openNbaGaps(items, now)` drops tipped games' gaps before `nbaSlateDigest` on home and the NBA slate strip, with a fixed-`NOW` test. Seen live: the home panel's 7:30 PM NBA rows left after tip while the 8:00 PM rows stayed, with no refetch. Closed by /audit re-review (2026-11-29): `openNbaGaps` drops a gap at or after tip on home and the NBA strip, consistent with the schedule's own `start > now` rule; tested at the boundary. No new defect.

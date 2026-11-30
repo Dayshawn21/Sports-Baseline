@@ -9,12 +9,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import settings
+from app.core.ask_cost import max_question_cost_usd
 from app.main import app
 from app.routers.ask import ask_client_factory, ask_clock, ask_session_factory
 from app.schemas.ask import ToolResult
 from app.services.ask import guardrails, tools
 from app.services.ask.answer_stream import ReservedStreamingResponse, ask_frames, error_kind
-from app.services.ask.client import question_reserve_usd
+from app.services.ask.client import ask_prices, question_reserve_usd
 from app.services.ask.stream import ERROR_MESSAGES, SSE_PING
 from tests.helpers.ask_loop import (
     SETTINGS, FakeClient, FakeStream, _failing_client, _message, _slate_round, _text, _tool_use, ran,  # noqa: F401
@@ -244,6 +245,7 @@ class HangingClient(FakeClient):
 
 
 RESERVE = 0.05
+ONE_REQUEST = max_question_cost_usd(ask_prices(SETTINGS), 1, SETTINGS.ask_max_tokens)
 
 
 def _reserve():
@@ -334,30 +336,42 @@ def test_a_disconnect_after_a_round_records_it_as_cancelled(caplog, ran):
     seen = asyncio.run(run())
 
     assert [event for event, _ in _frames("".join(seen))] == ["tool_start", "tool_end"]
-    # Round 2 was cut off mid-stream, so the whole hold stands, not round 1's 0.00012 (F-81).
-    assert guardrails.spend.spent(NOW.date()) == pytest.approx(RESERVE)
+    # Round 2 was cut off mid-stream: round 1's 0.00012 plus one request's worst case (F-81, F-82).
+    assert guardrails.spend.spent(NOW.date()) == pytest.approx(0.00012 + ONE_REQUEST)
     assert guardrails.spend.held(NOW.date()) == 0.0
     [line] = _question_lines(caplog)
     assert "stop=cancelled requests=1" in line
     assert line.endswith("partial=1")
 
 
-def test_a_disconnect_during_the_first_round_keeps_the_hold(caplog):
-    caplog.set_level(logging.INFO, logger=QUESTION_LOG)
-    fake = HangingClient()
-
+def _cancel_first_round(reservation=None):
     async def run():
-        frames = _frames_for(fake, FakeSessions())
+        frames = _frames_for(HangingClient(), FakeSessions(), reservation=reservation)
         await anext(frames)  # a ping: the stream is open, no usage yet
         await frames.aclose()
 
     asyncio.run(run())
 
-    assert guardrails.spend.spent(NOW.date()) == pytest.approx(RESERVE)
+
+def test_a_disconnect_during_the_first_round_counts_one_request(caplog):
+    caplog.set_level(logging.INFO, logger=QUESTION_LOG)
+
+    _cancel_first_round()
+
+    assert guardrails.spend.spent(NOW.date()) == pytest.approx(ONE_REQUEST)
     assert guardrails.spend.held(NOW.date()) == 0.0
     [line] = _question_lines(caplog)
     assert "stop=cancelled requests=0" in line
     assert line.endswith("partial=1")
+
+
+def test_a_cut_off_round_never_settles_above_the_hold():
+    small = guardrails.spend.reserve(NOW.date(), ONE_REQUEST / 2, 1.0)
+
+    _cancel_first_round(reservation=small)
+
+    assert guardrails.spend.spent(NOW.date()) == pytest.approx(ONE_REQUEST / 2)
+    assert guardrails.spend.held(NOW.date()) == 0.0
 
 
 def test_a_question_that_never_reached_claude_records_nothing(caplog):

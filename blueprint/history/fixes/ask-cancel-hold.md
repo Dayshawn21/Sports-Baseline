@@ -74,3 +74,13 @@ Must not break:
   if it stalls again, run the API half on its own and report where it stopped.
 - Not verified here: real Anthropic billing on a cancelled stream (that needs a
   paid request and separate approval).
+
+## Findings
+
+### ask-cancel-hold/F-81 [P2] closed - Cancelling a partial Ask round releases its spend reservation without counting the round
+
+**File:** api/app/services/ask/loop.py:126; api/app/services/ask/answer_stream.py:52
+**Found:** 2026-11-29 by /audit (scope: full, partial coverage; lenses: quality, security, performance, tests)
+**Why it matters:** `run_ask` adds usage only after the entire provider stream finishes and `get_final_message()` returns. A disconnect while text is being generated cancels that round before `usage.add`. `ask_frames` then settles only previous completed rounds; if the first round was interrupted, `record_question` releases the entire hold and logs no request even though text has already been generated. Repeated partial cancellations therefore undercount activity against the in-memory spend cap. Existing cancellation tests cover silence and previously completed rounds, not partial usage in the interrupted round. Actual provider billing was not measured.
+**Suggested fix:** Track usage from provider stream events or snapshots during the round and settle it on cancellation. If final usage is unavailable after a request starts, conservatively retain the appropriate reservation rather than treating it as a request that never reached the provider. Add a partial-stream cancellation regression case with a fake provider.
+**Resolution:** Fixed on `fix/ask-cancel-hold` (2026-11-29): `AskUsage.round_in_flight` is set when a round's stream opens and cleared when its usage is added; a cancel with a round in flight settles the full worst-case hold (`partial=1` in the log). Regression tests for a cancel in round 1 and round 2 in `tests/test_ask_route.py`. Closed by /audit re-review (2026-11-29): a round is flagged from `start_round()` until `add()`, with no await between `get_final_message` and `add`; cancels between rounds count only finished rounds; a 429 on open still releases (rule applies only to `cancelled`); the hold covers counted plus partial rounds, so it cannot undercount. Two refinements tracked as F-82 and F-83.
