@@ -104,7 +104,7 @@ Notes for the owner to decide.
 
 - [x] **Step 3 - Verify.** `npm --prefix web run verify && cd api && python -m pytest`.
 
-- [ ] **Step 4 - Apply migration 0058 (owner, shared Neon, separate yes).**
+- [x] **Step 4 - Apply migration 0058 (owner, shared Neon, separate yes).**
   *Done when:* the constraint admits v4 and v1 to v3 row counts are unchanged.
 
 - [ ] **Step 5 - Activate v4 (owner, separate yes).** Record a reviewed
@@ -130,6 +130,20 @@ Notes for the owner to decide.
 - Merging and pushing with `activated_at: null` unblocks the daily refresh on
   its own; the scheduled freeze skips while v4 is inactive, so migration 0058
   is needed only before activation.
+
+### Step 4 - migration applied (2026-11-30, owner-approved)
+
+- The v4 migration was first numbered `0057`, but `0057_doc_chunks` from
+  `feature/ask-retrieval` was already applied to Neon, so alembic reported
+  `0057 (head)` while the constraint still admitted only v1 to v3. Renumbered
+  to `0058` (`down_revision` `0057`), owner's choice.
+- Applied from a combined folder (the Ask branch's migrations plus `0058`):
+  single head `0058`; offline SQL was only the constraint swap and the version
+  update. Neon moved `0057 -> 0058`.
+- `ck_elo_cycle_experiment` now admits v1 to v4. Freeze cycles unchanged: v1 6,
+  v3 32. Comparisons 245.
+- Until `feature/ask-retrieval` merges, master's chain lacks `0057`, so alembic
+  run from master alone cannot resolve Neon's revision.
 
 ## Notes
 
