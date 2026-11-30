@@ -47,7 +47,7 @@ export default function NflModelPage() {
   return <div className="page-shell nfl-model"><div className="page-container is-wide">
     <PageHead
       title="Track record"
-      meta={season !== null && <>{season} season{gradedAt && <> · last graded{fmtDateCT(gradedAt)} {fmtTimeCT(gradedAt)}</>}</>}
+      meta={season !== null && <>{season} season{gradedAt && <> · last graded {fmtDateCT(gradedAt)} {fmtTimeCT(gradedAt)}</>}</>}
       stats={season !== null && <Summary ranking={ranking.data} clv={clv.data} />}
     />
     {season === null
