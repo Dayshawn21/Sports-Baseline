@@ -56,3 +56,13 @@ Must not break:
 - `cd api && .venv\Scripts\python.exe -m pytest tests/test_ask_route.py tests/test_ask_loop.py tests/test_ask_messages.py`
 - Then the full Verify command.
 - Not verified: real Anthropic billing on a cancelled stream (a paid request).
+
+## Findings
+
+### ask-partial-round-cost/F-82 [P3] closed - A cut-off Ask round settles the whole question's hold, not one round's worst case
+
+**File:** api/app/services/ask/answer_stream.py:55
+**Found:** 2026-11-29 by /audit (scope: commits 9089f261 + de801eac; lenses: quality, security, performance, tests)
+**Why it matters:** The F-81 repair settles a cancel with a round in flight to `reservation.amount_usd`, the worst case for all `ask_max_tool_iterations + 1` requests (about $0.021 with the current settings). A user closing the drawer mid-answer is ordinary, and each such cancel now charges about 6x a single round's worst case (about $0.0035) and roughly 10x a typical question's real cost. That is safe (never undercounts), but benign cancels burn the $1 daily cap faster than needed: about 47 cancels a day exhaust it.
+**Suggested fix:** Settle to the counted rounds' estimated cost plus one request's worst case (`max_question_cost_usd(prices, 1, max_tokens)`), capped at the hold. That bound is still never below the truth under the hold's own input-size assumption. Add a test asserting the round-2 cancel settles to round 1 plus one request's worst case.
+**Resolution:** Fixed on `fix/ask-partial-round-cost` (2026-11-29): a cut-off round now settles the finished rounds' estimated cost plus one request's worst case (`max_question_cost_usd(prices, 1, ask_max_tokens)`, about $0.0035), capped at the hold. Tests cover a cancel in round 1, round 2, and the cap. Closed by /audit re-review (2026-11-29, scope: commit 43d1c7b6, all lenses): the partial charge is the counted rounds' exact estimate plus `max_question_cost_usd(prices, 1, ask_max_tokens)`, the hold's own per-request bound (20,000 input tokens at the dearer rate against a typical 3,600), so it is never weaker than the hold; `min` keeps it within the reservation; the logged cost is the settled one; the round-1, round-2 and cap tests derive their expectations from settings. Doc drift left since F-81 is tracked as F-84.

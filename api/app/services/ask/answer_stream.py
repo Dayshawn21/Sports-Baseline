@@ -127,7 +127,8 @@ async def ask_frames(
             stop = "cancelled"
             task.cancel()
         # Before any await: a disconnect can cancel the awaits below, and usage is
-        # final once the task is cancelled (a round it cuts off is never added).
+        # final once the task is cancelled: nothing more is added, and `round_in_flight`
+        # still marks a round the cancel cut off, so record_question can charge it.
         record_question(usage, stop, tools, round((time.perf_counter() - started) * 1000), settings, reservation)
         if stop == "cancelled":
             with contextlib.suppress(asyncio.CancelledError):

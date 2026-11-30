@@ -325,6 +325,10 @@ per command; read this file before running, scheduling or changing one.
     `app/core/ask_cost.py`, about $0.021 at the defaults, against a typical
     $0.001). When the question ends, the hold becomes its estimated cost; a
     429, a missing key or a disconnect before the stream starts releases it.
+    A disconnect that cuts a round off mid-stream settles the finished rounds'
+    estimate plus one request's worst case for the cut-off round (about
+    $0.0035 at the defaults), capped at the hold (F-81, F-82): that round was
+    billed, but its tokens are never known.
     So questions in flight cannot overshoot the cap together; only a question
     whose real input passes the assumption can overshoot, by that excess. The
     last hold's worth of the cap goes unused. **The Anthropic Console monthly
@@ -333,10 +337,11 @@ per command; read this file before running, scheduling or changing one.
     settings (Haiku 5.5's up-to-100K rates; update them with `ask_model`).
     Every question that reached Claude logs one INFO line from
     `app.services.ask.answer_stream`: `ask question stop= requests= input=
-    output= cache_read= cache_write= cost_usd= spent_today_usd= tools= ms=`
-    (`stop` also `cancelled` on a disconnect). It never carries the question,
-    the answer or the IP. A round cut off mid-stream by a disconnect is not
-    counted.
+    output= cache_read= cache_write= cost_usd= spent_today_usd= tools= ms=
+    partial=` (`stop` also `cancelled` on a disconnect; `partial=1` when that
+    disconnect cut a round off and `cost_usd` includes its worst case). It
+    never carries the question, the answer or the IP. A provider error
+    mid-stream still counts only the finished rounds (F-83, unverified).
 - Stream: `POST /ask` with `{"question": "..."}` (1-500 characters) returns
   server-sent events: `tool_start` (`name`, `sport`), `tool_end` (`name`,
   `ok`), `text` (`delta`), `: ping` comments through slow tools, then one
