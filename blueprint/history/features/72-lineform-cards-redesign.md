@@ -2,7 +2,7 @@
 
 **From build-plan:** feature 72 (added 2026-11-29, owner-approved; built chat-driven in five reviewed phases plus the Watchlist)
 **Branch:** `claude/lineform-web-redesign-bacea3` (worktree `.claude/worktrees/fix-f52-f53-f55-7c074c`)
-**Status:** complete; squash-merged to `master` on 2026-11-29 as one commit (the phase hashes below are the branch commits it replaced). Not pushed or deployed
+**Status:** complete; squash-merged to `master` on 2026-11-29 as `524436b9` and pushed the same day (the phase hashes below are the branch commits it replaced). The Render deploy has not been checked
 
 This spec lives here rather than in `blueprint/context/current-feature.md`, which
 holds the tennis ELO v4 fix (Step 5 waits for the owner). Each phase was
@@ -115,4 +115,4 @@ desktop and a bottom tab bar on phones.
   (Ask retrieval 71 and fixes F-85 to F-92) first, then Verify passed.
 - Item 72 ticked in `blueprint/build-plan.md`; the interview guide's home page
   passage now describes the redesign, the Watchlist and the gray saved lines.
-- Pushing, and checking the Render deploy, need a separate yes.
+- Pushed to `origin/master` on 2026-11-29 with the owner's yes; the Render deploy is not yet checked.
