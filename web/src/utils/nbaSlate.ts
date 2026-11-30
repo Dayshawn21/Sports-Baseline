@@ -242,6 +242,11 @@ export function nbaGameGaps(game: NbaGapGame, lines: NbaPropLine[], now: Date, l
   return items
 }
 
+/** Gaps whose game has not tipped: the list is fetched once, and a tipped game's line no longer plays. */
+export function openNbaGaps(items: NbaSlateGap[], nowMs: number): NbaSlateGap[] {
+  return items.filter(item => Date.parse(item.startUtc) > nowMs)
+}
+
 /** The API's ranked digest, in its order; the ranking rule lives server-side (`nba_slate_gaps`). */
 const NBA_UNITS: Record<string, string> = { points: 'pts', rebounds: 'reb', assists: 'ast', threes_made: '3PM', blocks: 'blk' }
 

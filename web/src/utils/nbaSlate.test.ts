@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NbaLineMove, NbaPropLine, NbaSlateGame, NbaSlateGap } from '~/types/nba'
-import { nbaGameGaps, nbaSlateCard, nbaSlateDigest, nbaSlateRow, nbaSlateSummary, parseSlateDate, slateDateLabel } from '~/utils/nbaSlate'
+import { nbaGameGaps, nbaSlateCard, nbaSlateDigest, nbaSlateRow, nbaSlateSummary, openNbaGaps, parseSlateDate, slateDateLabel } from '~/utils/nbaSlate'
 
 const NOW = new Date('2026-10-06T15:00:00Z')
 const FETCHED = '2026-10-06T14:34:47Z'
@@ -156,6 +156,14 @@ describe('nbaSlateDigest', () => {
   const gap = (overrides: Partial<NbaSlateGap> = {}): NbaSlateGap => ({
     gameId: 21319, awayTeam: 'PHI', homeTeam: 'NY', startUtc: '2026-10-21T00:00:00Z', playerId: 7, playerName: 'Jaylen Brown', market: 'points',
     line: 20.5, projection: 28.75, gap: 8.25, gapShare: 8.25 / 20.5, ...overrides,
+  })
+
+  it('drops gaps once their game tips, keeping the rest in order', () => {
+    const tipped = gap({ gameId: 1, startUtc: '2026-10-06T14:00:00Z' })
+    const atTip = gap({ gameId: 2, startUtc: NOW.toISOString() })
+    const later = gap({ gameId: 3, startUtc: '2026-10-06T23:00:00Z' })
+    const latest = gap({ gameId: 4, startUtc: '2026-10-07T00:00:00Z' })
+    expect(openNbaGaps([latest, tipped, atTip, later], NOW.getTime()).map(item => item.gameId)).toEqual([4, 3])
   })
 
   it('formats line and model to one decimal with a signed gap in units and its share of the line', () => {

@@ -11,8 +11,9 @@ import SlateDatePicker from '~/components/shared/SlateDatePicker'
 import { SlateNoPicks } from '~/components/shared/SlateNoPicks'
 import { useRegisterSlateCommand, useSlateCommand } from '~/components/shared/SlateCommandProvider'
 import { useNbaSlate, useNbaSlateGaps } from '~/hooks/useNba'
+import { useNow } from '~/hooks/useNow'
 import { usePhoneLayout } from '~/hooks/usePhoneLayout'
-import { type NbaSlateRowModel, nbaSlateDigest, nbaSlateRow, nbaSlateSummary, parseSlateDate, slateDateLabel } from '~/utils/nbaSlate'
+import { type NbaSlateRowModel, nbaSlateDigest, nbaSlateRow, nbaSlateSummary, openNbaGaps, parseSlateDate, slateDateLabel } from '~/utils/nbaSlate'
 import { matchingSlateCommandRows, normalizeSlateCommand } from '~/utils/slateCommand'
 import { commandGameContext, nbaSlateCommandRows } from '~/utils/slateCommandRows'
 import { slateRemainingLine } from '~/utils/slateHeadline'
@@ -34,20 +35,20 @@ export default function NbaSlatePage() {
   // A malformed link falls back to the API's choice rather than an error page.
   const requested = parseSlateDate(searchParams.get('date'))
   const slate = useNbaSlate(requested)
+  const now = useNow()
   const { rows, staleSince, nowMs } = useMemo(() => {
-    const now = new Date()
     const all = slate.data?.games ?? []
     // The period line's own check: while the odds are stale, a row shows its age only when it differs from the head's.
-    const stale = staleOddsSince(nbaSlateSummary(all).oddsUpdatedMs, startTimes(all.map(game => game.startUtc)), now.getTime())
-    return { rows: all.map(game => nbaSlateRow(game, now, stale)), staleSince: stale, nowMs: now.getTime() }
-  }, [slate.data])
+    const stale = staleOddsSince(nbaSlateSummary(all).oddsUpdatedMs, startTimes(all.map(game => game.startUtc)), now)
+    return { rows: all.map(game => nbaSlateRow(game, new Date(now), stale)), staleSince: stale, nowMs: now }
+  }, [slate.data, now])
   const staleOdds = staleSince !== null
   const gaps = useNbaSlateGaps(slate.data?.date ?? null)
   // A failed digest only hides the strip; the games still render.
-  const digest = useMemo(() => nbaSlateDigest(gaps.data?.items ?? []), [gaps.data])
+  const digest = useMemo(() => nbaSlateDigest(openNbaGaps(gaps.data?.items ?? [], now)), [gaps.data, now])
   const remaining = useMemo(() => slateRemainingLine(
-    (slate.data?.games ?? []).map((game, index) => ({ state: rows[index]?.state ?? 'upcoming', startUtc: game.startUtc })), Date.now(),
-  ), [rows, slate.data])
+    (slate.data?.games ?? []).map((game, index) => ({ state: rows[index]?.state ?? 'upcoming', startUtc: game.startUtc })), now,
+  ), [rows, slate.data, now])
   const { query } = useSlateCommand()
   const phone = usePhoneLayout()
   const games = useMemo(() => slate.data?.games ?? [], [slate.data])
@@ -77,7 +78,7 @@ export default function NbaSlatePage() {
   </div></div>
   const { date, previousDate, nextDate } = slate.data
   const datePath = (target: string | null) => target && `/nba?date=${target}`
-  const line = gameSlateLine(slateDateLabel(date), nbaSlateSummary(games), startTimes(games.map(game => game.startUtc)), Date.now())
+  const line = gameSlateLine(slateDateLabel(date), nbaSlateSummary(games), startTimes(games.map(game => game.startUtc)), now)
   return <div className="page-shell nfl-slate nba-slate is-game-slate"><div className="page-container is-wide">
     <PageHead
       title="NBA slate"

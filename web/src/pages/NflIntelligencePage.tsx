@@ -11,6 +11,7 @@ import SlateLegend from '~/components/shared/SlateLegend'
 import { SlateNoPicks } from '~/components/shared/SlateNoPicks'
 import { useRegisterSlateCommand, useSlateCommand } from '~/components/shared/SlateCommandProvider'
 import { useNflCurrentWeek, useNflGameNotes, useNflSlate } from '~/hooks/useNfl'
+import { useNow } from '~/hooks/useNow'
 import { usePhoneLayout } from '~/hooks/usePhoneLayout'
 import type { NflGameNotes, NflSlateGame } from '~/types/nfl'
 import { parseGameId } from '~/utils/nflGame'
@@ -22,7 +23,7 @@ import { commandGameContext, nflSlateCommandRows } from '~/utils/slateCommandRow
 import { slateRemainingLine } from '~/utils/slateHeadline'
 import { SLATE_LEGENDS } from '~/utils/slateLegend'
 import { finalsStartOpen, orderWindowsByPhase, slatePhase, splitFinals } from '~/utils/slateOrder'
-import { gameSlateLine, slatePeriodLine, staleOddsSince, startTimes, tableCountPart, windowOddsNote } from '~/utils/slatePeriod'
+import { gameSlateLine, slatePeriodLine, staleOddsSince, startedCount, startTimes, tableCountPart, windowOddsNote } from '~/utils/slatePeriod'
 import './nfl-slate.css'
 
 const WEEK_OPTIONS = nflWeekPickerOptions()
@@ -67,17 +68,19 @@ export default function NflIntelligencePage() {
   const gameNotes = useNflGameNotes(activeSeason, activeWeek)
   const games = useMemo(() => slate.data?.games ?? [], [slate.data])
   const notes = gameNotes.data?.games
+  const now = useNow()
   const { rows, staleSince, nowMs } = useMemo(() => {
-    const now = new Date()
     const notesById = new Map((notes ?? []).map(item => [item.gameId, item]))
     // The period line's own check: while the odds are stale, a row shows its age only when it differs from the head's.
-    const stale = staleOddsSince(nflSlateSummary(games, notes).oddsUpdatedMs, startTimes(games.map(game => game.startUtc)), now.getTime())
-    return { rows: new Map(games.map(game => [game.gameId, nflSlateRow(game, notesById.get(game.gameId), now, stale)])), staleSince: stale, nowMs: now.getTime() }
-  }, [games, notes])
+    const stale = staleOddsSince(nflSlateSummary(games, notes).oddsUpdatedMs, startTimes(games.map(game => game.startUtc)), now)
+    return { rows: new Map(games.map(game => [game.gameId, nflSlateRow(game, notesById.get(game.gameId), new Date(now), stale)])), staleSince: stale, nowMs: now }
+  }, [games, notes, now])
   const staleOdds = staleSince !== null
-  // As of now, so only games not yet kicked off can reach the digest.
-  const digest = useMemo(() => slateDigest(buildNflPropBoard(games, 'all', new Date())), [games])
-  const remaining = useMemo(() => slateRemainingLine(games.map(game => ({ state: rows.get(game.gameId)?.state ?? 'upcoming', startUtc: game.startUtc })), Date.now()), [games, rows])
+  // As of now, so only games not yet kicked off can reach the digest. The board walks the whole week's
+  // props, so it rebuilds when a game kicks off rather than on every clock tick.
+  const started = startedCount(startTimes(games.map(game => game.startUtc)), now)
+  const digest = useMemo(() => slateDigest(buildNflPropBoard(games, 'all', new Date(now))), [games, started])
+  const remaining = useMemo(() => slateRemainingLine(games.map(game => ({ state: rows.get(game.gameId)?.state ?? 'upcoming', startUtc: game.startUtc })), now), [games, rows, now])
   const phaseOf = useCallback((game: NflSlateGame) => slatePhase(rows.get(game.gameId)?.state ?? 'upcoming'), [rows])
   // Display order only: windows with a live game lead, and every final goes to one closed window at the end.
   const { windows, finals } = useMemo(() => {

@@ -9,6 +9,7 @@ import SlateFinalsWindow from '~/components/shared/SlateFinalsWindow'
 import SlateLegend from '~/components/shared/SlateLegend'
 import { useRegisterSlateCommand, useSlateCommand } from '~/components/shared/SlateCommandProvider'
 import { useNhlSlate } from '~/hooks/useNhl'
+import { useNow } from '~/hooks/useNow'
 import { usePhoneLayout } from '~/hooks/usePhoneLayout'
 import { type NhlSlateRowModel, nhlSlateRow, nhlSlateSummary, parseSlateDate, slateDateLabel } from '~/utils/nhlSlate'
 import { matchingSlateCommandRows, normalizeSlateCommand } from '~/utils/slateCommand'
@@ -32,12 +33,12 @@ export default function NhlSlatePage() {
   const { query } = useSlateCommand()
   const phone = usePhoneLayout()
   const games = useMemo(() => slate.data?.games ?? [], [slate.data])
+  const now = useNow()
   const { rows, staleSince, nowMs } = useMemo(() => {
-    const now = new Date()
     // The period line's own check: while the odds are stale, a row shows its age only when it differs from the head's.
-    const stale = staleOddsSince(nhlSlateSummary(games).oddsUpdatedMs, startTimes(games.map(game => game.startUtc)), now.getTime())
-    return { rows: games.map(game => nhlSlateRow(game, now, stale)), staleSince: stale, nowMs: now.getTime() }
-  }, [games])
+    const stale = staleOddsSince(nhlSlateSummary(games).oddsUpdatedMs, startTimes(games.map(game => game.startUtc)), now)
+    return { rows: games.map(game => nhlSlateRow(game, new Date(now), stale)), staleSince: stale, nowMs: now }
+  }, [games, now])
   const staleOdds = staleSince !== null
   const commandRows = useMemo(
     () => nhlSlateCommandRows(games.map((game, index) => ({ ...game, commandContext: commandContext(rows[index]) }))),
@@ -62,7 +63,7 @@ export default function NhlSlatePage() {
     {slate.isLoading ? <TableSkeleton label="Loading NHL slate..." columns={8} /> : <ErrorState error={slate.error} onRetry={() => void slate.refetch()} />}
   </div></div>
   const { date, previousDate, nextDate } = slate.data
-  const line = gameSlateLine(slateDateLabel(date), nhlSlateSummary(games), startTimes(games.map(game => game.startUtc)), Date.now())
+  const line = gameSlateLine(slateDateLabel(date), nhlSlateSummary(games), startTimes(games.map(game => game.startUtc)), now)
   const datePath = (target: string | null) => target === null ? null : `/nhl?date=${target}`
   return <div className="page-shell nfl-slate nhl-slate is-game-slate"><div className="page-container is-wide">
     <PageHead title="NHL slate" meta={line}

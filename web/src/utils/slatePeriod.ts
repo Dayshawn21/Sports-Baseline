@@ -39,6 +39,11 @@ export function splitTags<T>(tags: readonly T[], limit: number): { shown: T[], h
 }
 
 /** Parseable start times, for the stale-odds check. */
+/** How many starts are at or before now; it changes only when a game starts, so it keys costly rebuilds. */
+export function startedCount(startsMs: readonly number[], nowMs: number): number {
+  return startsMs.filter(start => start <= nowMs).length
+}
+
 export function startTimes(starts: readonly (string | null | undefined)[]): number[] {
   return starts.flatMap(start => {
     const time = start ? Date.parse(start) : Number.NaN

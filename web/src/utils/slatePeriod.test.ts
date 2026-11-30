@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { STALE_ODDS_MS, countPart, gameSlateLine, isOddsStale, latestTime, oddsAgeLabel, oddsAsOf, oddsPart, rowOddsAge, staleOddsSince, slatePeriodLine, splitTags, startTimes, tableCountPart, windowOddsNote } from '~/utils/slatePeriod'
+import { STALE_ODDS_MS, countPart, gameSlateLine, isOddsStale, latestTime, oddsAgeLabel, oddsAsOf, oddsPart, rowOddsAge, staleOddsSince, slatePeriodLine, splitTags, startedCount, startTimes, tableCountPart, windowOddsNote } from '~/utils/slatePeriod'
 
 const NOW = Date.parse('2026-11-08T22:00:00Z')
 const HOUR = 60 * 60 * 1000
@@ -46,6 +46,16 @@ describe('countPart', () => {
     expect(countPart(1, 'game')).toBe('1 game')
     expect(countPart(0, 'final', 'final')).toBe('0 final')
     expect(countPart(33, 'match', 'matches')).toBe('33 matches')
+  })
+})
+
+describe('startedCount', () => {
+  it('counts starts at or before now and ignores later ones', () => {
+    const now = Date.parse('2026-11-29T18:00:00Z')
+    const starts = [now - 60_000, now, now + 1, now + 3_600_000]
+    expect(startedCount(starts, now)).toBe(2)
+    expect(startedCount(starts, now - 120_000)).toBe(0)
+    expect(startedCount([], now)).toBe(0)
   })
 })
 

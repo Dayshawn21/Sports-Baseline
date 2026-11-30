@@ -1,21 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useModelPredictions } from '~/hooks/useModelTrackRecord'
 import { useNbaModelRanking, useNbaSlate, useNbaSlateGaps } from '~/hooks/useNba'
 import { useNflCurrentWeek, useNflHomeSlate } from '~/hooks/useNfl'
 import { useNflModelRanking } from '~/hooks/useNflModelTrackRecord'
 import { useNhlModelRanking, useNhlSlate } from '~/hooks/useNhl'
+import { useNow } from '~/hooks/useNow'
 import { usePrizePicksProps } from '~/hooks/useProps'
 import { useTennisToday } from '~/hooks/useTennisToday'
 import { GAPS_PER_SPORT, homeCard, newestUpdate, type HomeCard, type HomeSportData, type HomeStatus } from '~/utils/home'
 import { rankingRecord, tennisRecord, type HomeRecord } from '~/utils/homeRecords'
 import { nbaSource, nflSource, nhlSource, tennisSource, type HomeSource } from '~/utils/homeSources'
-import { nbaSlateDigest } from '~/utils/nbaSlate'
+import { nbaSlateDigest, openNbaGaps } from '~/utils/nbaSlate'
 import { buildNflPropBoard } from '~/utils/nflPropBoard'
 import { slateDigest } from '~/utils/nflSlate'
 import type { Sport } from '~/utils/sportNav'
-
-const CLOCK_TICK_MS = 60 * 1000
 
 export interface HomeSport {
   data: HomeSportData
@@ -47,15 +46,6 @@ function homeSport(sport: Sport, status: HomeStatus, source: HomeSource, retry: 
   return { data: { sport, status, gameCount: source.gameCount, startsMs: source.startsMs }, source, retry }
 }
 
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), CLOCK_TICK_MS)
-    return () => window.clearInterval(timer)
-  }, [])
-  return now
-}
-
 /** Today across sports, from the queries the sport pages already make (same keys, so a slate opens from cache). */
 export function useHomeData(): HomeView {
   const now = useNow()
@@ -80,7 +70,7 @@ export function useHomeData(): HomeView {
   }, [nflSlate.data, now])
   // A failed gap list only hides the table; the games still count.
   const nbaSourceValue = useMemo<HomeSource>(() => nba.data
-    ? { ...nbaSource(nba.data.games, nbaSlateDigest(nbaGaps.data?.items ?? []), nba.data.date, now), gapsFailed: nbaGaps.isError }
+    ? { ...nbaSource(nba.data.games, nbaSlateDigest(openNbaGaps(nbaGaps.data?.items ?? [], now)), nba.data.date, now), gapsFailed: nbaGaps.isError }
     : EMPTY_SOURCE, [nba.data, nbaGaps.data, nbaGaps.isError, now])
   const nhlSourceValue = useMemo<HomeSource>(() => nhl.data ? nhlSource(nhl.data.games, now) : EMPTY_SOURCE, [nhl.data, now])
   const tennisSourceValue = useMemo<HomeSource>(
