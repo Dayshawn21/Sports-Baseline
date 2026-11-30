@@ -1,9 +1,11 @@
 import asyncio
+import contextlib
 import datetime as dt
 import json
 import logging
 
 import anthropic
+import httpx
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
@@ -544,11 +546,12 @@ def test_a_body_left_suspended_is_closed_and_settled():
 def test_a_search_adds_its_embedding_tokens_to_the_settled_cost(caplog, monkeypatch):
     caplog.set_level(logging.INFO, logger=QUESTION_LOG)
 
-    def fake_embedder(settings, http, usage):
+    @contextlib.asynccontextmanager
+    async def fake_embedder(settings, usage):
         async def embed(query):
             usage.add_embedding(1_000)
             return (0.1,) * 1024
-        return embed
+        yield embed
 
     async def nearest(db, vector, limit=4):
         return []
@@ -570,6 +573,16 @@ def test_a_search_adds_its_embedding_tokens_to_the_settled_cost(caplog, monkeypa
 
 
 def test_without_a_voyage_key_the_question_gets_no_search_tool():
+    fake = FakeClient(_message(_text("No games tonight.")))
+    _drain(_frames_for(fake, FakeSessions()))
+    assert fake.messages.calls[0]["tools"] is tools.TOOLS
+
+
+def test_without_a_voyage_key_the_question_opens_no_http_client(monkeypatch):
+    def no_client(*args, **kwargs):
+        raise AssertionError("an HTTP client was opened with no Voyage key")
+
+    monkeypatch.setattr(httpx, "AsyncClient", no_client)
     fake = FakeClient(_message(_text("No games tonight.")))
     _drain(_frames_for(fake, FakeSessions()))
     assert fake.messages.calls[0]["tools"] is tools.TOOLS

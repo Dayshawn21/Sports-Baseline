@@ -16,7 +16,6 @@ import json
 import sys
 from pathlib import Path
 
-import httpx
 from pydantic import JsonValue
 
 from app.config import settings
@@ -56,10 +55,10 @@ async def _main(name: str, args: list[str]) -> int:
     registry = ModelRegistry(MODELS_DIR) if raw.get("sport") == "tennis" else None
     usage = AskUsage()
     try:
-        async with SessionLocal() as db, httpx.AsyncClient() as http:
+        async with SessionLocal() as db, docs_embedder(settings, usage) as docs:
             ctx = ToolContext(
                 db, registry, dt.datetime.now(dt.UTC), is_production(settings.api_env),
-                docs=docs_embedder(settings, http, usage),
+                docs=docs,
             )
             result = await run_tool(name, raw, ctx)
     except (UnknownToolError, ToolInputError) as error:

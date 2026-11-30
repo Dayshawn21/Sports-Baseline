@@ -13,6 +13,7 @@ from app.services.ask.embeddings import (
     Embeddings,
     QueryEmbedder,
     SearchLimitReached,
+    docs_embedder,
     embed,
 )
 
@@ -224,3 +225,41 @@ def test_a_failed_search_is_retried_once_and_still_counts():
     results = search(handler, ["a", "b", "c", "d"], usage)
     assert [type(r) for r in results] == [EmbeddingError, EmbeddingError, EmbeddingError, SearchLimitReached]
     assert len(calls) == 6 and usage.embedding_tokens == 0
+
+
+class CountingClient(httpx.AsyncClient):
+    opened = 0
+    closed = 0
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        CountingClient.opened += 1
+        super().__init__(*args, **kwargs)
+
+    async def __aexit__(self, *exc: object) -> None:
+        CountingClient.closed += 1
+        await super().__aexit__(*exc)
+
+
+def test_without_a_key_no_http_client_is_opened(monkeypatch):
+    CountingClient.opened = CountingClient.closed = 0
+    monkeypatch.setattr(httpx, "AsyncClient", CountingClient)
+
+    async def run():
+        async with docs_embedder(settings(voyage_api_key=""), AskUsage()) as embedder:
+            return embedder
+
+    assert asyncio.run(run()) is None
+    assert CountingClient.opened == 0
+
+
+def test_with_a_key_the_embedder_owns_one_client_closed_on_exit(monkeypatch):
+    CountingClient.opened = CountingClient.closed = 0
+    monkeypatch.setattr(httpx, "AsyncClient", CountingClient)
+
+    async def run():
+        async with docs_embedder(settings(), AskUsage()) as embedder:
+            assert isinstance(embedder, QueryEmbedder)
+            assert CountingClient.closed == 0
+
+    asyncio.run(run())
+    assert (CountingClient.opened, CountingClient.closed) == (1, 1)

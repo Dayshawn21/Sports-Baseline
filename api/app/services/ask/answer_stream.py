@@ -14,7 +14,6 @@ from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractAsyncContextManager
 
 import anthropic
-import httpx
 from anthropic import AsyncAnthropic
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -97,8 +96,8 @@ async def ask_frames(
 
     async def answer() -> AskOutcome:
         # Its own session: FastAPI closes `yield` dependencies before a streamed body runs.
-        async with sessions() as db, httpx.AsyncClient() as http:
-            ctx = ToolContext(db, registry, now, production, docs=docs_embedder(settings, http, usage))
+        async with sessions() as db, docs_embedder(settings, usage) as docs:
+            ctx = ToolContext(db, registry, now, production, docs=docs)
             return await run_ask(client, question, ctx, settings, on_event, usage=usage)
 
     task = asyncio.create_task(answer())

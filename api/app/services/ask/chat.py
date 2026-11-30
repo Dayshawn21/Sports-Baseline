@@ -15,7 +15,6 @@ import sys
 from pathlib import Path
 
 import anthropic
-import httpx
 
 from app.config import settings
 from app.core.production_settings import is_production
@@ -74,10 +73,10 @@ async def _main(question: str) -> int:
         return 2
     try:
         usage = AskUsage()
-        async with SessionLocal() as db, httpx.AsyncClient() as http:
+        async with SessionLocal() as db, docs_embedder(settings, usage) as docs:
             ctx = ToolContext(
                 db, ModelRegistry(MODELS_DIR), dt.datetime.now(dt.UTC), is_production(settings.api_env),
-                docs=docs_embedder(settings, http, usage),
+                docs=docs,
             )
             outcome = await run_ask(client, question, ctx, settings, on_event=print_event, usage=usage)
     except anthropic.APIError as error:

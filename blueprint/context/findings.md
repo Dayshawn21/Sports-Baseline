@@ -8,13 +8,13 @@
 **Suggested fix:** Confirm billing for a mid-stream provider error. If it is billed, apply the same partial-round settle when the error arrives after the stream opened (any `round_in_flight` stop other than an error raised on open, such as a 429 before the first event).
 **Resolution:**
 
-### F-85 [P3] open - Every Ask question builds an httpx client even when search is off
+### F-85 [P3] fixed - Every Ask question builds an httpx client even when search is off
 
 **File:** api/app/services/ask/answer_stream.py:100
 **Found:** 2026-11-30 by /audit independent (scope: current; lenses: quality, security, performance, tests)
 **Why it matters:** `ask_frames` opens `httpx.AsyncClient()` for every question, then `docs_embedder` returns None when `VOYAGE_API_KEY` is unset, which is the live demo's state. Building a client creates a fresh SSL context (certificate bundle load) per question for nothing. The cost is small (milliseconds and short-lived memory on the 512 MB plan), not measured here.
 **Suggested fix:** Open the client only when a Voyage key is configured (for example an `AsyncExitStack` or a `nullcontext` branch), or share one module-level client across questions. No current requirement is lost.
-**Resolution:**
+**Resolution:** `docs_embedder` (`api/app/services/ask/embeddings.py`) is now an async context manager that opens the `httpx.AsyncClient` only when `VOYAGE_API_KEY` is set and closes it on exit; with no key it yields None and builds nothing. `answer_stream.ask_frames`, `chat.py` and `preview.py` use it instead of opening their own client, and no longer import httpx. Tests written first and seen failing: `test_without_a_voyage_key_the_question_opens_no_http_client` (`tests/test_ask_route.py`, a client constructor that raises), plus `test_without_a_key_no_http_client_is_opened` and `test_with_a_key_the_embedder_owns_one_client_closed_on_exit` (`tests/test_ask_embeddings.py`). pytest 6,800 passed. The eval runner (`app/evals/ask.py`) still opens its own client, which is outside the question path. Awaiting re-review.
 
 ### F-87 [P2] open - The search prompt's citation example is the exact expected pair of an eval case
 

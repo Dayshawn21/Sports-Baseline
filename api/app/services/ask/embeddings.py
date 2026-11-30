@@ -7,7 +7,8 @@ echo the input, and the key must never reach a log.
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Literal
 
@@ -148,7 +149,13 @@ class QueryEmbedder:
         return result.vectors[0]
 
 
-def docs_embedder(settings: Settings, client: httpx.AsyncClient, usage: AskUsage) -> QueryEmbedder | None:
+@asynccontextmanager
+async def docs_embedder(settings: Settings, usage: AskUsage) -> AsyncIterator[QueryEmbedder | None]:
     """The question's embedder, or None without a key, which keeps search_docs
-    out of the request (71c)."""
-    return QueryEmbedder(settings, client, usage) if settings.voyage_api_key else None
+    out of the request (71c). The HTTP client opens only with a key, so a
+    question with search off pays no client setup (F-85)."""
+    if not settings.voyage_api_key:
+        yield None
+        return
+    async with httpx.AsyncClient() as client:
+        yield QueryEmbedder(settings, client, usage)
