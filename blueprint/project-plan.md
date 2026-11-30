@@ -49,8 +49,9 @@ design decisions rather than debt to be repaid soon:
 - no stored data carries a user id
 - the only login is the owner's, for the admin surface (item 37a); visitors are
   anonymous and read-only
-- the app runs locally against a hosted Neon Postgres today; a public read-only
-  demo is planned (item 37), and it adds no accounts
+- the app runs against a hosted Neon Postgres, locally and as a public
+  read-only demo on Render (item 37, live since 2026-10-16); the demo adds no
+  accounts
 
 Do not add accounts, auth, or per-user scoping to any feature spec unless this
 section changes first. Sport coverage is the priority; user management is not.
@@ -74,16 +75,21 @@ These already exist and are working. This section describes the shipped app.
 - TennisMyLife box scores fill match and player display gaps behind
   TennisAbstract precedence (41a, implemented and verified locally 2026-10-20;
   22,789 rows backfilled into the shared database). Grading stays
-  TennisAbstract-only and model inputs are unchanged. The daily GitHub workflow is configured locally;
-  runner verification and deployment of this code remain pending.
+  TennisAbstract-only and model inputs are unchanged. The box-score job runs
+  daily on GitHub Actions in `tennis-box-scores.yml` and succeeds; that
+  workflow's 41b candidate-ELO job has failed on every scheduled run since
+  2026-11-22, so 41b's runner acceptance is not met.
 
 **Betting surfaces**
 
 - Best picks: ranked +EV plays derived from the ensemble
-- Props: PrizePicks and DraftKings ingest with projection and EV scoring
+- Props: PrizePicks and DraftKings ingest with projections. Since item 48 the
+  tennis lines carry no confidence tiers: each shows its `props-v3` projection,
+  gap and P(over) against each payout's break-even, gray and unranked until a
+  48e forward check adopts a slice
 - Props audit view for verifying projection quality against posted lines
-- Bankroll builder with Kelly-based stake sizing
-- Parlay suggestions
+- Bankroll builder with Kelly-based stake sizing and parlay suggestions, at
+  `/parlays` (reachable by URL, not linked from the nav)
 
 **Operations**
 
@@ -138,7 +144,7 @@ load-bearing in `core/odds.py` de-vigging, in `ensemble.py`, and in the `p1_*` /
 
 ## 4. Data - What are we storing?
 
-Postgres, managed by Alembic (currently at revision `0019`).
+Postgres, managed by Alembic (currently at revision `0056`).
 
 | Table | Holds |
 |---|---|
@@ -147,21 +153,32 @@ Postgres, managed by Alembic (currently at revision `0019`).
 | `matches` | Scheduled and completed matches, tournament, surface, round |
 | `match_odds` | Book odds per match, timestamped for staleness checks |
 | `player_elo` | ELO ratings, overall and by surface |
+| `tennis_elo_snapshots` and `tennis_elo_comparisons` | 41b's in-house ELO shadow and its frozen comparisons, never read by the ensemble |
 | `player_rolling_stats` | Serve/return form over rolling windows, with surface and contextual splits |
+| `player_match_stats` | Per-match box scores from TennisAbstract and TennisMyLife |
 | `h2h` | Head-to-head records between player pairs |
 | `predictions` | Stored model output per match |
+| `prediction_shadows` | 66a's `shrink-v1` shadow probability beside each prediction |
 | `props` | Player prop lines from PrizePicks and DraftKings |
+| `prop_projection_snapshots` | Pre-start tennis prop projections per projection version (26f) |
 | `bets` | Retired 2026-10-15 (bets tracked in Pikkit); kept until a later migration drops it |
-| `nfl_teams` | NFL team identity and codes |
-| `nfl_players` and `nfl_player_aliases` | NFLverse players and provider-name overrides |
-| `nfl_games` | NFLverse schedule, teams, scores, and status |
-| `nfl_player_weekly_stats` | Per-player, per-game passing, rushing, receiving, and fantasy stats |
-| `nfl_prop_lines` | PrizePicks snapshots, segment, line type, and resolved player or game links |
-| `nfl_prop_predictions` and `nfl_prop_results` | Reserved NFL prop model outputs and settlement records |
-| `nfl_team_elo` (planned, 24a) | Pre-game team ELO per team per week, derived from NFLverse scores |
+| `sports` | Sport registry (`nfl`, `nba`, `nhl`) |
+| `sport_teams`, `sport_players`, `sport_player_aliases`, `sport_games` | Team-sport identity and schedules, every row keyed by `sport` (item 17; formerly the `nfl_*` tables) |
+| `sport_prop_lines` | PrizePicks snapshots, segment, line type, and resolved player or game links |
+| `sport_game_odds` | Append-only game odds per provider and book, de-vigged |
+| `sport_prop_predictions` | Frozen pre-start prop predictions per model and P(over) version |
+| `nfl_player_weekly_stats` | Per-player, per-game passing, rushing, receiving, kicking, and fantasy stats |
+| `nfl_player_weekly_rosters`, `nfl_player_injuries`, `nfl_player_depth_charts`, `nfl_player_snap_counts` | NFL weekly roster, injury, depth and snap data |
+| `nfl_player_prop_odds` | Sportsbook anytime-TD prices (19i) |
+| `nfl_team_elo` and `nfl_team_game_efficiency` | Pre-game team ELO (24a) and per-game EPA and success rate (24c) |
+| `nba_player_game_stats`, `nba_injury_snapshots` | NBA box scores and ESPN injury snapshots |
+| `nhl_skater_game_stats`, `nhl_goalie_game_stats` | NHL box scores |
+| `nhl_context_snapshots`, `nhl_player_injuries`, `nhl_goalie_observations` | NHL ESPN injury and probable-goalie snapshots (45f) |
+| `report_snapshots` | Precomputed heavy responses the hosted demo serves (37d) |
 
-Model artifacts live on disk in `api/models/` and are deliberately gitignored
-because of their size. `ModelRegistry` loads them once at API startup.
+Model artifacts live in `api/models/` and the ones the API serves are tracked in
+git, so a deploy needs no separate artifacts; training CSVs and other large
+intermediates stay gitignored. `ModelRegistry` loads them once at API startup.
 
 **Cross-source identity is the hard part of this schema.** Players arrive from
 livetennisapi, TennisAbstract, Odds-API.io, and PrizePicks under different name
@@ -262,7 +279,7 @@ because it is a pure client for an API that already exists.
 | NFL | NFLverse | NFLverse weekly player stats | The Odds API (free plan: us books, Pinnacle via eu); Odds-API.io (Bet365, DraftKings; free plan's 2-book cap, shared with tennis) | PrizePicks, The Odds API (anytime TD) |
 | NBA | hoopR ESPN releases (`espn_nba_schedules`) | hoopR ESPN player box scores (`espn_nba_player_boxscores`); ESPN injuries (display) | The Odds API (free plan, game lines only) | PrizePicks |
 | NHL | NHL web API (`api-web.nhle.com`) | NHL stats REST per-game skater and goalie reports (`api.nhle.com/stats/rest`); sportsdataverse `nhl_player_boxscores` fallback; ESPN injuries and probable goalies (display, 45f) | Odds-API.io (DraftKings, Bet365; no The Odds API credits) | PrizePicks |
-| WNBA / Soccer | > TODO | > TODO | The Odds API | > TODO |
+| WNBA / Soccer | Not chosen yet (sourcing is the first step of items 21 and 23) | Not chosen yet | The Odds API | Not chosen yet |
 
 **Cost constraint: prefer free sources.** The stated preference is to source as
 much NFL data as possible for free, and the same applies to the sports after it.
