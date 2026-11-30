@@ -16,7 +16,7 @@ from app.core.tennis_grading import (
     paired_loss_difference, score_component,
 )
 
-EXPERIMENT = "tennis-elo-source-v3"
+EXPERIMENT = "tennis-elo-source-v4"
 SOURCE = "tennismylife-elo-v1"
 GROUPS = ("ATP", "WTA", "ATP_CHALLENGER")
 MIN_CASES = 300
@@ -37,6 +37,7 @@ RULE = {
     "capture": "before_frozen_and_current_kickoffs_same_participants_and_pinned_versions",
     "settlement": "three_full_days_after_both_kickoff_cohort_days_close",
     "results": "completed_score_valid_winner_explicit_voids_excluded_other_unknowns_block_cohort",
+    "identity": "frozen_base_plus_append_only_verified_amendments_next_utc_day",
 }
 RULE_SHA256 = hashlib.sha256(json.dumps(RULE, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 

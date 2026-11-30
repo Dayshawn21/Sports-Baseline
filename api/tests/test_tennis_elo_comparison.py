@@ -163,9 +163,9 @@ def test_inactive_and_not_yet_started_experiments_preview_without_storable_pairs
 
 
 def test_activation_start_is_utc_based_even_when_local_date_differs():
-    cfg = replace(config(), activated_at=datetime(2026, 11, 7, 20, 30,
+    cfg = replace(config(), activated_at=datetime(2026, 11, 30, 20, 30,
                                                 tzinfo=timezone(timedelta(hours=-5))))
-    assert cfg.eligible_from == date(2026, 11, 9)
+    assert cfg.eligible_from == date(2026, 12, 2)
 
 
 def test_pinned_version_coefficient_gate_or_identity_changes_stop_runtime(monkeypatch):
@@ -237,7 +237,7 @@ def test_identity_contract_pin_enters_the_config_hash_and_must_match_the_runtime
 
 
 def test_identity_check_stops_accrual_on_unpinned_or_invalid_amendments():
-    rows = amendments(("WTA", "alias", "330000", "201000", "2026-11-08"))
+    rows = amendments(("WTA", "alias", "330000", "201000", "2026-12-01"))
     with pytest.raises(ValueError, match="changed") as stopped:
         config().check_identity(CONTRACT_BASE, rows, DAY)
     assert "pinned identity contract" in str(stopped.value.__cause__)
@@ -245,7 +245,7 @@ def test_identity_check_stops_accrual_on_unpinned_or_invalid_amendments():
     assert effective.registry.canonical[("WTA", "330000")] == "201000" and effective.amendment_count == 1
     with pytest.raises(ValueError, match="changed"):
         contract_config().check_identity(CONTRACT_BASE, amendments(("WTA", "alias", "310000", "209999",
-                                                                    "2026-11-08")), DAY)
+                                                                    "2026-12-01")), DAY)
 
 
 def test_pairs_and_attempts_carry_amendment_provenance_only_when_the_contract_is_pinned():
@@ -292,11 +292,11 @@ class StoredRows:
 
 
 def test_continuity_accepts_appended_amendments_and_stops_on_edited_history():
-    first = amendments(("WTA", "alias", "330000", "201000", "2026-11-08"))
-    appended = (*first, *amendments(("WTA", "alias", "340000", "202000", "2026-11-09")))
+    first = amendments(("WTA", "alias", "330000", "201000", "2026-12-01"))
+    appended = (*first, *amendments(("WTA", "alias", "340000", "202000", "2026-12-02")))
     db = StoredRows([(0, amendments_sha256(())), (1, amendments_sha256(first))])
     asyncio.run(comparison_repo.check_amendment_continuity(db, appended))
-    edited = amendments(("WTA", "alias", "330000", "202000", "2026-11-08"))
+    edited = amendments(("WTA", "alias", "330000", "202000", "2026-12-01"))
     with pytest.raises(ValueError, match="edited, reordered or removed"):
         asyncio.run(comparison_repo.check_amendment_continuity(db, edited))
     with pytest.raises(ValueError, match="edited, reordered or removed"):

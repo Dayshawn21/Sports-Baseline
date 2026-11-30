@@ -185,7 +185,7 @@ def test_active_scheduled_cache_miss_retains_eligible_denominator(tmp_path, monk
 def test_shared_cache_validates_on_fresh_runner_without_recomputation(tmp_path, monkeypatch, capsys):
     import shutil
     producer, consumer = tmp_path / "producer", tmp_path / "consumer"
-    values = reviewed_snapshot(producer, monkeypatch)
+    values = reviewed_snapshot(producer, monkeypatch, {"amendment_count": 0, "amendments_sha256": amendments_sha256(())})
     _, state = setup_run(tmp_path, monkeypatch)
     for directory in ("files", "manifests"):
         shutil.copytree(producer / directory, consumer / directory)
@@ -219,14 +219,13 @@ def test_committed_experiment_pins_match_the_runtime_the_scheduled_freeze_checks
     pinned.check_runtime(ModelRegistry(MODELS_DIR), ratings.load_identity_registry().sha256)
 
 
-V3_CONFIG_SHA256 = "475d99ecb7eeca4b3df4ae0c808d644308750073176aaa136829df4be5970696"
-V3_RULE_SHA256 = "35af27828caf237ad5a3e326b029f66b4437bee9b054e179b72c7566a282d5c4"
+V4_RULE_SHA256 = "9902969845dc20dd5cb61e15a890a1675f894b30f59b61183597be4f634322d9"
 
 
-def test_committed_v3_hashes_are_unchanged_while_the_identity_contract_is_dormant():
+def test_committed_v4_pins_the_identity_contract_and_starts_with_no_amendments():
     pinned = ExperimentConfig.from_record(json.loads(ingest.EXPERIMENT_PATH.read_text(encoding="utf-8")))
-    assert pinned.identity_contract is None
-    assert (pinned.sha256, RULE_SHA256) == (V3_CONFIG_SHA256, V3_RULE_SHA256)
+    assert pinned.identity_contract == IDENTITY_CONTRACT
+    assert RULE_SHA256 == V4_RULE_SHA256
     assert ratings.load_identity_registry().amendments == ()
 
 

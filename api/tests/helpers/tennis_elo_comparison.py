@@ -12,7 +12,7 @@ from app.services.tennis import predictor
 from app.services.tennis.elo_comparison import ExperimentConfig, runtime_pins
 
 
-NOW = datetime(2026, 11, 8, 13, 30, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 1, 13, 30, tzinfo=timezone.utc)
 DAY = NOW.date()
 
 

@@ -153,7 +153,7 @@ def test_reviewed_manifest_is_pinned_to_the_identity_registry(rows, tmp_path, mo
     write_registry(registry_dir, [alias("Z999", "A001", "ATP")], [])
     writes, _, _ = setup_run(monkeypatch, tmp_path, rows[:1])
     preview = asyncio.run(ingest.run(cache_dir=tmp_path, registry_dir=registry_dir))
-    assert "Identity registry tennis-elo-identities-v3" in capsys.readouterr().out
+    assert "Identity registry tennis-elo-identities-v4" in capsys.readouterr().out
     write_registry(registry_dir, [alias("Z999", "A001", "ATP"), alias("Y888", "B002", "ATP")], [])
     with pytest.raises(ValueError, match="identity registry changed"):
         asyncio.run(ingest.run(cache_dir=tmp_path, registry_dir=registry_dir, dry_run=False,
@@ -175,6 +175,12 @@ def test_tracked_registry_parses_and_only_verified_rows_apply(tmp_path):
     shutil.copytree(source, tmp_path / "copy")
     assert ingest.load_identity_registry(tmp_path / "copy").sha256 == loaded.sha256
     assert isinstance(loaded.registry, IdentityRegistry)
+
+
+def test_tracked_registry_folds_the_renumbered_2026_bjk_cup_ids_onto_their_older_ids():
+    canonical = ingest.load_identity_registry().registry.canonical
+    assert canonical[("WTA", "323018")] == "221369"
+    assert canonical[("WTA", "267382")] == "266644"
 
 
 @pytest.mark.parametrize("name", ["tennis_elo_identities.csv", "tennis_elo_local_overrides.csv",
@@ -278,7 +284,7 @@ def test_stored_prefix_proves_amendments_were_only_appended():
         assert not extends_prefix(changed, count, digest)
 
 
-def test_tracked_amendments_file_is_empty_while_the_contract_is_dormant():
+def test_tracked_amendments_file_starts_empty_for_v4():
     with (ingest.REGISTRY_DIR / "tennis_elo_identity_amendments.csv").open(encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
         assert tuple(reader.fieldnames or ()) == AMENDMENT_COLUMNS
@@ -336,15 +342,23 @@ def pinned_experiment(tmp_path):
     return path
 
 
+def dormant_experiment(tmp_path):
+    path = tmp_path / "dormant_experiment.json"
+    record = json.loads(ingest.EXPERIMENT_PATH.read_text(encoding="utf-8"))
+    record.pop("identity_contract", None)
+    path.write_text(json.dumps(record), encoding="utf-8")
+    return path
+
+
 def test_dormant_refresh_writes_todays_manifest_keys_and_stops_on_any_amendment(rows, tmp_path, monkeypatch):
-    registry_dir = tmp_path / "registry"
+    registry_dir, experiment = tmp_path / "registry", dormant_experiment(tmp_path)
     write_registry(registry_dir, [], [])
     writes, _, _ = setup_run(monkeypatch, tmp_path, rows[:1])
-    preview = asyncio.run(ingest.run(cache_dir=tmp_path, registry_dir=registry_dir))
+    preview = asyncio.run(ingest.run(cache_dir=tmp_path, registry_dir=registry_dir, experiment_path=experiment))
     assert set(json.loads(preview.manifest_path.read_bytes())) == DORMANT_MANIFEST_KEYS
     write_amendments(registry_dir, [amendment("Z999", "A001", "2026-10-20", namespace="ATP")])
     with pytest.raises(TennisEloContractError, match="pinned identity contract"):
-        asyncio.run(ingest.run(cache_dir=tmp_path, registry_dir=registry_dir))
+        asyncio.run(ingest.run(cache_dir=tmp_path, registry_dir=registry_dir, experiment_path=experiment))
     assert writes == []
 
 
