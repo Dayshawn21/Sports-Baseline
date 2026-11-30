@@ -31,13 +31,13 @@
 > finding is `open` or `fixed`, then archives resolved findings with the work
 > and resets this file.
 
-### F-92 [P3] open - docs/commands.md gives the whole corpus two token sizes without naming the tokenizer
+### F-92 [P3] fixed - docs/commands.md gives the whole corpus two token sizes without naming the tokenizer
 
 **File:** docs/commands.md:303; docs/commands.md:325; README.md:135
 **Found:** 2026-11-30 by /audit independent (scope: current; lenses: quality, security, performance, tests)
 **Why it matters:** docs/commands.md:303 and README.md:135 size the inlined corpus at "about 39,000 tokens" (Claude tokens, measured from the full-mode run), while docs/commands.md:325 says "the whole corpus measured 26,314 tokens" (Voyage tokens from the first ingest, recorded in the spec, not in a results file). Both are real measurements, but neither names its tokenizer, so a reader cross-checking the public docs sees one corpus at two sizes 50% apart, the same kind of ambiguity F-90 repaired.
 **Suggested fix:** Name the unit on each: "about 39,000 Claude input tokens" and "26,314 Voyage tokens". Docs only; no number changes.
-**Resolution:**
+**Resolution:** Each figure now names its unit: README.md:135 and docs/commands.md:303 say "about 39,000 Claude input tokens" (the full-context runs), and docs/commands.md:325-326 says the first full ingest measured "26,314 Voyage tokens", counted by Voyage's tokenizer, so it differs from the Claude figure. No number changed. Awaiting re-review.
 
 ### F-91 [P3] open - Two retrieval cases and the corpus depend on audit-evidence sections of the findings ledger, which /complete resets
 

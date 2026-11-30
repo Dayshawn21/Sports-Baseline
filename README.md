@@ -132,7 +132,7 @@ asked for the user's full question, a rerun passed and cited all 10 (14 of
 16 overall; two "not covered" answers, on pricing and a mobile app, failed
 their narrow wording rule). With
 that change, search matched every-doc-in-the-prompt on these questions at
-about 60% of its cost per question. At about 39,000 tokens (measured: the
+about 60% of its cost per question. At about 39,000 Claude input tokens (measured: the
 docs added that much to each full-context request) the whole corpus still
 fits in the prompt, so cost, not accuracy, is the reason to search
 here, and the gap grows with the docs. Ten answerable questions, one run per

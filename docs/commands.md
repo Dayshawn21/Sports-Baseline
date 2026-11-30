@@ -300,7 +300,7 @@ per command; read this file before running, scheduling or changing one.
   that must not search) instead of the 30. `--mode` picks what Claude gets:
   `tools` (default, today's six tools), `search` (adds `search_docs`; needs
   `VOYAGE_API_KEY`) or `full` (six tools with every doc section inlined in the
-  system prompt, about 39,000 tokens as measured in the 2026-11-29 run, cached). Answerable cases also report
+  system prompt, about 39,000 Claude input tokens as measured in the 2026-11-29 run, cached). Answerable cases also report
   in-loop recall@4 (an expected section in the first successful search, in
   `search` mode only) and citation (the answer names an expected source and
   heading); both sit beside the pass rule, never in it. The summary adds
@@ -322,8 +322,8 @@ per command; read this file before running, scheduling or changing one.
   only through `Settings`; an Atlas model API key instead needs
   `VOYAGE_BASE_URL=https://ai.mongodb.com/v1`;
   a real run without it fails before any read). Cost is $0.06 per million
-  tokens after 200 million free; the whole corpus measured 26,314 tokens
-  (2026-11-29). Without a payment method on the Voyage account the limits
+  tokens after 200 million free; the first full ingest of the corpus measured 26,314 Voyage tokens
+  (2026-11-29; counted by Voyage's tokenizer, not Claude's, so it differs from the Claude figure above). Without a payment method on the Voyage account the limits
   drop to 3 requests and 10K tokens a minute, which a first ingest cannot fit.
   Manual only: the database holds whatever was last ingested, so rerun after
   editing a corpus file (including the findings ledger). Never part of
