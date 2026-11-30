@@ -53,3 +53,11 @@ def test_every_expected_source_is_a_stored_chunk_pair():
     for case in load():
         for expected in case.expect_sources:
             assert (expected.source, expected.heading) in stored, f"{case.id}: no chunk {expected}"
+
+
+def test_no_case_expects_a_section_of_the_generated_findings_ledger():
+    """F-91: /complete resets blueprint/context/findings.md to a stub, which
+    would delete any section a case expects."""
+    for case in load():
+        for expected in case.expect_sources:
+            assert expected.source != "blueprint/context/findings.md", case.id

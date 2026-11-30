@@ -311,7 +311,8 @@ per command; read this file before running, scheduling or changing one.
   read-only, with hit@1, hit@4 and distances; no Claude call.
 - Retrieval corpus (71b): `python -m app.ingest.doc_chunks [--dry-run]`.
   Splits `CORPUS` (`app/core/doc_chunks.py`: `blueprint/context/findings.md`,
-  `docs/ask-lineform-study-guide.md`, `docs/glossary.md`) at `##`/`###`
+  `docs/audit-evidence.md`, `docs/ask-lineform-study-guide.md`,
+  `docs/glossary.md`) at `##`/`###`
   headings into chunks of at most 3,000 characters, then embeds only new or
   changed chunks with Voyage `voyage-4` (1,024 dimensions,
   `input_type=document`) into `doc_chunks` and deletes chunks the corpus no
@@ -326,7 +327,11 @@ per command; read this file before running, scheduling or changing one.
   (2026-11-29; counted by Voyage's tokenizer, not Claude's, so it differs from the Claude figure above). Without a payment method on the Voyage account the limits
   drop to 3 requests and 10K tokens a minute, which a first ingest cannot fit.
   Manual only: the database holds whatever was last ingested, so rerun after
-  editing a corpus file (including the findings ledger). Never part of
+  editing a corpus file (including the findings ledger). Dated audit
+  evidence goes in `docs/audit-evidence.md`, not the ledger, because
+  `/complete` resets the ledger and two retrieval cases expect evidence
+  sections (moved 2026-11-30, F-91; the 71d runs read the same text under
+  the ledger's path). Never part of
   Verify or CI.
 - `ANTHROPIC_API_KEY` is read only through `Settings` (`anthropic_api_key`) and
   passed to the client explicitly; it is never needed by tests or CI. The model,

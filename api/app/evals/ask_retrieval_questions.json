@@ -70,7 +70,7 @@
       "id": "docs-tennis-beat-market",
       "question": "When the tennis predictions were audited in October, did the model beat the betting market?",
       "expect_tools": [{"name": "search_docs"}],
-      "expect_sources": [{"source": "blueprint/context/findings.md", "heading": "Tennis audit evidence, 2026-10-18"}],
+      "expect_sources": [{"source": "docs/audit-evidence.md", "heading": "Tennis audit evidence, 2026-10-18"}],
       "must_match": ["(not|n't|no) .{0,40}(beat|edge|demonstrat|better)|market"],
       "notes": "Ensemble log loss .623424 against market .623642, inside one SE: no demonstrated edge."
     },
@@ -78,7 +78,7 @@
       "id": "docs-nfl-after-kickoff",
       "question": "Did the October NFL review find any prop lines that were captured after the game had started?",
       "expect_tools": [{"name": "search_docs"}],
-      "expect_sources": [{"source": "blueprint/context/findings.md", "heading": "NFL audit evidence, 2026-10-18"}],
+      "expect_sources": [{"source": "docs/audit-evidence.md", "heading": "NFL audit evidence, 2026-10-18"}],
       "must_match": ["\\b0\\b|\\bnone\\b|\\bno\\b"],
       "notes": "0 of about 96,000 modelled snapshots fetched at or after kickoff; 24 Pinnacle game odds are F-11."
     },

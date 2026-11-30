@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 CORPUS = (
     "blueprint/context/findings.md",
+    "docs/audit-evidence.md",
     "docs/ask-lineform-study-guide.md",
     "docs/glossary.md",
 )

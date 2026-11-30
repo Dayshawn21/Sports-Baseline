@@ -82,10 +82,11 @@ Retrieval below).
 ### Retrieval (`search_docs`)
 
 The data tools cannot answer "what does de-vig mean?" or "why does the
-chat stream over POST?". `search_docs` answers those from three public
+chat stream over POST?". `search_docs` answers those from four public
 docs: a [glossary](docs/glossary.md), the
-[Ask Lineform study guide](docs/ask-lineform-study-guide.md) and the
-audit [findings ledger](blueprint/context/findings.md).
+[Ask Lineform study guide](docs/ask-lineform-study-guide.md), the
+audit [findings ledger](blueprint/context/findings.md) and the dated
+[audit evidence](docs/audit-evidence.md) moved out of it.
 
 - **Storage:** the docs are split at `##` and `###` headings into 70
   chunks of at most 3,000 characters, embedded with Voyage `voyage-4`
