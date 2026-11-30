@@ -294,6 +294,40 @@ per command; read this file before running, scheduling or changing one.
   of a good answer, never today's values, because data is live; regex
   backslashes are doubled in the JSON. Ungrounded numbers are reported, never
   a failure (percentages of 0-1 rates land there).
+- Retrieval evals (71d): `--file retrieval` runs
+  `app/evals/ask_retrieval_questions.json` (16 cases: 10 answerable with an
+  expected source and heading, 3 the docs do not cover, 3 live-data questions
+  that must not search) instead of the 30. `--mode` picks what Claude gets:
+  `tools` (default, today's six tools), `search` (adds `search_docs`; needs
+  `VOYAGE_API_KEY`) or `full` (six tools with every doc section inlined in the
+  system prompt, about 39,000 tokens as measured in the 2026-11-29 run, cached). Answerable cases also report
+  in-loop recall@4 (an expected section in the first successful search, in
+  `search` mode only) and citation (the answer names an expected source and
+  heading); both sit beside the pass rule, never in it. The summary adds
+  search calls, Voyage tokens and cost per question; `--out` files are named
+  by file and mode.
+  `--file retrieval --recall --confirm-spend [--out]` scores retrieval alone:
+  the 10 answerable questions embedded in one Voyage request and searched
+  read-only, with hit@1, hit@4 and distances; no Claude call.
+- Retrieval corpus (71b): `python -m app.ingest.doc_chunks [--dry-run]`.
+  Splits `CORPUS` (`app/core/doc_chunks.py`: `blueprint/context/findings.md`,
+  `docs/ask-lineform-study-guide.md`, `docs/glossary.md`) at `##`/`###`
+  headings into chunks of at most 3,000 characters, then embeds only new or
+  changed chunks with Voyage `voyage-4` (1,024 dimensions,
+  `input_type=document`) into `doc_chunks` and deletes chunks the corpus no
+  longer produces; a rerun with no edits embeds nothing. `--dry-run` reads the
+  table and prints the plan with no Voyage call. A missing corpus file stops
+  the run before anything is deleted. Needs migration `0057` and
+  `VOYAGE_API_KEY` (a Voyage AI dashboard key for `api.voyageai.com`, read
+  only through `Settings`; an Atlas model API key instead needs
+  `VOYAGE_BASE_URL=https://ai.mongodb.com/v1`;
+  a real run without it fails before any read). Cost is $0.06 per million
+  tokens after 200 million free; the whole corpus measured 26,314 tokens
+  (2026-11-29). Without a payment method on the Voyage account the limits
+  drop to 3 requests and 10K tokens a minute, which a first ingest cannot fit.
+  Manual only: the database holds whatever was last ingested, so rerun after
+  editing a corpus file (including the findings ledger). Never part of
+  Verify or CI.
 - `ANTHROPIC_API_KEY` is read only through `Settings` (`anthropic_api_key`) and
   passed to the client explicitly; it is never needed by tests or CI. The model,
   max tokens, tool-iteration cap and effort are `ask_model`, `ask_max_tokens`,

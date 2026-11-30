@@ -190,7 +190,12 @@ Full notes, the guardrails, the SSE contract and a `curl` example: `docs/command
   part of Verify or CI.
 - Evals (47e): `python -m app.evals.ask --dry-run` (no API call), then
   `--confirm-spend [--only ids] [--out]` for a paid run (30 cases, about
-  $0.02). Never part of Verify or CI.
+  $0.02). 71d adds `--file retrieval` (16 cases), `--mode tools|search|full`
+  and `--recall` (Voyage only). Never part of Verify or CI.
+- Retrieval corpus (71b): `python -m app.ingest.doc_chunks [--dry-run]`
+  embeds changed corpus chunks into `doc_chunks` with Voyage (needs
+  `VOYAGE_API_KEY` and migration `0057`); run by hand after a corpus edit.
+  The dry run makes no Voyage call. Never part of Verify or CI.
 - **Off unless `ASK_ENABLED=true`.** In production `ASK_ENABLED` and
   `ANTHROPIC_API_KEY` are Render dashboard values (`sync: false`); never
   commit `ASK_ENABLED=true`. Production refuses to start with it on and no

@@ -16,9 +16,10 @@ def _run(name, raw):
 
 
 def test_every_defined_tool_has_an_executor_and_an_input_model():
-    names = [definition["name"] for definition in tools.TOOLS]
+    names = [definition["name"] for definition in tools.TOOLS_WITH_SEARCH]
     assert names == list(tools.EXECUTORS) == list(TOOL_INPUTS)
     assert tools.TOOLS == tool_definitions()
+    assert [definition["name"] for definition in tools.TOOLS] == [name for name in names if name != "search_docs"]
 
 
 def test_run_tool_validates_then_dispatches(monkeypatch):

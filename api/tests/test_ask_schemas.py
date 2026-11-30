@@ -19,7 +19,7 @@ from app.schemas.ask import (
 
 
 def test_every_tool_has_a_definition_in_the_messages_api_shape():
-    definitions = tool_definitions()
+    definitions = tool_definitions(search=True)
     assert [d["name"] for d in definitions] == list(TOOL_INPUTS)
     for definition in definitions:
         assert set(definition) == {"name", "description", "input_schema"}
@@ -28,7 +28,7 @@ def test_every_tool_has_a_definition_in_the_messages_api_shape():
 
 
 def test_definitions_are_deterministic_and_carry_no_titles():
-    first, second = json.dumps(tool_definitions()), json.dumps(tool_definitions())
+    first, second = json.dumps(tool_definitions(search=True)), json.dumps(tool_definitions(search=True))
     assert first == second
     assert '"title"' not in first
 

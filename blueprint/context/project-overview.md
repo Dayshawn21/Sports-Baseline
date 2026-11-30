@@ -1,6 +1,6 @@
 # Lineform - Project Overview
 
-<!-- blueprint:source-hash 415c90b20a2c970ced1c1c833e5c77c09265e07a2fb24f60fa7314920fb53fa9 -->
+<!-- blueprint:source-hash e8d29ebe6390728d20b068ad540772d2e68ca73f075ec9f6a0d9819358323557 -->
 
 > A single-owner sports betting intelligence app (formerly SportApp V2): it ingests
 > tennis, NFL, NBA and NHL schedules, odds, stats and PrizePicks props, models
@@ -97,6 +97,10 @@ admin surface.
 - [x] 70 - injury-aware NFL: 70a role-change guard and 70b backtest shipped;
   the 2025 holdout rejected every market, so 70c/70d were dropped unbuilt and
   70a stays permanent.
+- [ ] 71 - Ask Lineform retrieval (71a-71d): `search_docs` over pgvector
+  `doc_chunks` with Voyage `voyage-4`; measured 2026-11-29 (recall@4 10/10;
+  search 9/10 answer checks at $0.00066 a question; full context 10/10 at
+  $0.00132); not enabled in production.
 
 **Content analysis:** [x] 46 - `analysis/` notebooks for the Numbers Behind the
 Game account, read-only, own venv, never part of the app.
@@ -120,7 +124,7 @@ Game account, read-only, own venv, never part of the app.
 
 ## Data model
 
-PostgreSQL 15+ via Alembic, sequential migrations, latest `0056`. Primary keys are
+PostgreSQL 15+ via Alembic, sequential migrations, latest `0058`. Primary keys are
 `BigInteger`; timestamps are `TIMESTAMPTZ`. NULL in stat columns means not loaded
 or did not play, never zero.
 
@@ -195,6 +199,10 @@ Shared prop pipeline: a sport supplies a `SportPropConfig` and a `SportPropSourc
 - **`report_snapshots`** - `report` + `season` key, `payload` JSONB: precomputed
   heavy responses production serves (NFL slate and home slice, NFL grading and
   ranking, NBA and NHL ranking, tennis prop adoption).
+- **`doc_chunks`** (`0057`, 71b) - Ask Lineform's retrieval corpus: key
+  `source`, `heading`, `chunk_index`, plus `text`, `content_hash` and
+  `embedding vector(1024)` with an HNSW cosine index; filled by the manual
+  `doc_chunks` ingest, never per request.
 
 ## Tech stack
 
@@ -205,6 +213,8 @@ Shared prop pipeline: a sport supplies a `SportPropConfig` and a `SportPropSourc
 - **LightGBM, XGBoost, scikit-learn, joblib** - models and calibration.
 - **httpx, requests, Playwright, tenacity** - ingest.
 - **Anthropic Python SDK** - Ask Lineform's hand-written tool loop.
+- **Voyage AI (`voyage-4`) + pgvector** - Ask Lineform retrieval embeddings over
+  HTTP at `api.voyageai.com`, vectors in Postgres (no MongoDB database).
 - **React 19, Vite 7, TypeScript strict** - SPA with HashRouter and `~/*` alias.
 - **Ant Design 5, Tailwind v4** - components and utility styling.
 - **TanStack Query 5, axios** - server state and transport.
@@ -255,7 +265,8 @@ Render, deployed from `render.yaml` from public `Dayshawn21/Sports-Baseline`
 - **Jobs** - all scheduled ingest runs in GitHub Actions; Render runs no cron.
 - **Env vars** - `DATABASE_URL`, `ODDS_API_KEY`, `THE_ODDS_API_KEY`,
   `LIVETENNIS_API_KEY`, `LIVETENNIS_TIER`, `ADMIN_API_KEY`, `API_ENV`,
-  `CORS_ORIGINS`, `RATE_LIMIT_DEFAULT`, `RATE_LIMIT_HEAVY`, `ANTHROPIC_API_KEY`.
+  `CORS_ORIGINS`, `RATE_LIMIT_DEFAULT`, `RATE_LIMIT_HEAVY`, `ANTHROPIC_API_KEY`,
+  `VOYAGE_API_KEY` (retrieval only; not set in production).
 - **Production guards** - `API_ENV=production` refuses a weak admin key or a
   localhost or `*` CORS origin, and rate-limits per client.
 - **Memory** - 512 MB; heavy reports are served from `report_snapshots` (503 when

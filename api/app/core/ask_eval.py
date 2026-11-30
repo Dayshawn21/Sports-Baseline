@@ -8,11 +8,13 @@ imported from the service layer.
 """
 from __future__ import annotations
 
+import json
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import get_args
 
+from app.core.ask_docs import DocHit
 from app.core.ask_messages import AskStop
 
 FILE_VERSION = 1
@@ -20,6 +22,7 @@ ID_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 CASE_KEYS = frozenset({
     "id", "question", "expect_tools", "forbid_tools", "expect_no_tools",
     "tools_optional", "expect_stop", "must_match", "must_not_match", "notes",
+    "expect_sources",
 })
 STOPS: frozenset[str] = frozenset(get_args(AskStop))
 
@@ -35,6 +38,15 @@ class ToolExpectation:
 
 
 @dataclass(frozen=True)
+class SourceExpectation:
+    """A corpus section a retrieval answer should draw on: a repo-relative path
+    and the heading text without `#` marks, the same pair `doc_chunks` stores."""
+
+    source: str
+    heading: str
+
+
+@dataclass(frozen=True)
 class EvalCase:
     id: str
     question: str
@@ -46,6 +58,7 @@ class EvalCase:
     must_match: tuple[str, ...] = ()
     must_not_match: tuple[str, ...] = ()
     notes: str = ""
+    expect_sources: tuple[SourceExpectation, ...] = ()
 
 
 def _strings(case_id: str, field: str, value: object) -> tuple[str, ...]:
@@ -82,6 +95,20 @@ def _expectations(case_id: str, value: object, tool_names: Collection[str]) -> t
             raise EvalFileError(f"{case_id}: expect_tools input must be an object")
         expectations.append(ToolExpectation(_tool_name(case_id, "expect_tools", item.get("name"), tool_names), tool_input))
     return tuple(expectations)
+
+
+def _sources(case_id: str, value: object) -> tuple[SourceExpectation, ...]:
+    if not isinstance(value, list):
+        raise EvalFileError(f"{case_id}: expect_sources must be a list")
+    sources = []
+    for item in value:
+        if not isinstance(item, dict) or set(item) != {"source", "heading"}:
+            raise EvalFileError(f"{case_id}: expect_sources entries take exactly source and heading")
+        source, heading = item["source"], item["heading"]
+        if not isinstance(source, str) or not source.strip() or not isinstance(heading, str) or not heading.strip():
+            raise EvalFileError(f"{case_id}: expect_sources source and heading must be non-empty strings")
+        sources.append(SourceExpectation(source.strip(), heading.strip()))
+    return tuple(sources)
 
 
 def _identity(raw: Mapping[str, object], index: int) -> tuple[str, str]:
@@ -133,6 +160,7 @@ def parse_case(raw: object, index: int, tool_names: Collection[str]) -> EvalCase
         must_match=_patterns(case_id, "must_match", raw.get("must_match", [])),
         must_not_match=_patterns(case_id, "must_not_match", raw.get("must_not_match", [])),
         notes=notes,
+        expect_sources=_sources(case_id, raw.get("expect_sources", [])),
     )
 
 
@@ -266,4 +294,75 @@ def check_case(case: EvalCase, outcome: OutcomeView) -> CaseResult:
         case_id=case.id,
         failures=tuple(failures),
         ungrounded_numbers=ungrounded_numbers(outcome.text, (*contents, case.question)),
+    )
+
+
+SEARCH_TOOL = "search_docs"
+
+
+def first_search_pairs(calls: tuple[ToolCallView, ...]) -> tuple[tuple[str, str], ...] | None:
+    """`(source, heading)` of each row the first successful search_docs call
+    returned, or None when no search succeeded. An input error the model then
+    corrects is not its search, so it is skipped."""
+    for call in calls:
+        if call.name != SEARCH_TOOL or call.is_error:
+            continue
+        try:
+            rows = json.loads(call.content).get("data") or []
+        except (ValueError, AttributeError):
+            return ()
+        return tuple(
+            (row["source"], row["heading"]) for row in rows
+            if isinstance(row, dict) and isinstance(row.get("source"), str) and isinstance(row.get("heading"), str)
+        )
+    return None
+
+
+def recall_hit(case: EvalCase, calls: tuple[ToolCallView, ...]) -> bool | None:
+    """In-loop recall@4: an expected section is among the first search's rows.
+    None for a case with no expected sources; no search is a miss."""
+    if not case.expect_sources:
+        return None
+    pairs = first_search_pairs(calls) or ()
+    return any((expected.source, expected.heading) in pairs for expected in case.expect_sources)
+
+
+def _plain(text: str) -> str:
+    return text.replace("`", "").casefold()
+
+
+def cites(case: EvalCase, text: str) -> bool | None:
+    """The answer names the source path and the heading of an expected section.
+    Backticks and case are ignored: the model may drop a heading's code marks."""
+    if not case.expect_sources:
+        return None
+    answer = _plain(text)
+    return any(
+        _plain(expected.source) in answer and _plain(expected.heading) in answer
+        for expected in case.expect_sources
+    )
+
+
+@dataclass(frozen=True)
+class RecallScore:
+    """Retrieval alone for one answerable case: the case's own question
+    searched directly, with no model choosing the query."""
+
+    case_id: str
+    hit_at_1: bool
+    hit_at_4: bool
+    best_distance: float | None
+    nearest: tuple[str, str] | None
+
+
+def score_recall(case: EvalCase, hits: Sequence[DocHit]) -> RecallScore:
+    expected = {(source.source, source.heading) for source in case.expect_sources}
+    ranked = sorted(hits, key=lambda hit: hit.distance)[:4]
+    pairs = [(hit.source, hit.heading) for hit in ranked]
+    return RecallScore(
+        case_id=case.id,
+        hit_at_1=bool(pairs) and pairs[0] in expected,
+        hit_at_4=any(pair in expected for pair in pairs),
+        best_distance=ranked[0].distance if ranked else None,
+        nearest=pairs[0] if pairs else None,
     )

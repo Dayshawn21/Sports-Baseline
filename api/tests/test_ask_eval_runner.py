@@ -7,7 +7,7 @@ import anthropic
 import pytest
 
 from app.core.ask_cost import AskPrices
-from app.core.ask_eval import EvalCase, ToolExpectation
+from app.core.ask_eval import EvalCase, SourceExpectation, ToolExpectation
 from app.core.ask_messages import AskUsage
 from app.evals import ask as runner
 from app.services.ask import tools
@@ -190,3 +190,162 @@ def test_a_missing_key_exits_two(capsys, monkeypatch):
     monkeypatch.setattr(runner, "settings", SETTINGS.model_copy(update={"anthropic_api_key": ""}))
     assert runner.main(["--confirm-spend", "--only", "nba-slate-tonight"]) == 2
     assert "ANTHROPIC_API_KEY is not set" in capsys.readouterr().err
+
+
+DEVIG = EvalCase(
+    id="docs-devig", question="What is de-vig?",
+    expect_tools=(ToolExpectation("search_docs", {}),),
+    expect_sources=(SourceExpectation("docs/glossary.md", "De-vig"),),
+)
+
+
+def docs_outcome(text, *pairs):
+    rows = [{"source": source, "heading": heading} for source, heading in pairs]
+    call = ToolCallRecord(name="search_docs", input={"query": "de-vig"}, is_error=False, ms=5,
+                          content=json.dumps({"data": rows}))
+    return AskOutcome(text=text, stop="answered", tool_calls=[call])
+
+
+def test_a_retrieval_case_scores_recall_citation_and_searches():
+    [run] = run_all([DEVIG], scripted({"docs-devig": docs_outcome(
+        "Divide by the total (docs/glossary.md, De-vig).", ("docs/glossary.md", "Edge"), ("docs/glossary.md", "De-vig"),
+    )}))
+    assert (run.passed, run.recall, run.cited, run.searches) == (True, True, True, 1)
+    assert runner.format_case(run).splitlines()[1] == "    recall@4: hit  cited: yes"
+
+
+def test_an_unsearched_or_errored_retrieval_case_is_a_miss():
+    [quiet] = run_all([DEVIG], scripted({"docs-devig": AskOutcome(text="It splits the price.", stop="answered")}))
+    [errored] = run_all([DEVIG], scripted({"docs-devig": Overloaded()}))
+    assert (quiet.recall, quiet.cited) == (False, False)
+    assert runner.format_case(quiet).splitlines()[1] == "    recall@4: no search  cited: no"
+    assert (errored.recall, errored.cited) == (False, False)
+
+
+def test_a_data_case_has_no_retrieval_score():
+    [run] = run_all([SLATE], scripted({"nba-slate": slate_outcome("[game](/nba/game/7)")}))
+    assert (run.recall, run.cited, run.searches) == (None, None, 0)
+    assert len(runner.format_case(run).splitlines()) == 1
+
+
+def test_the_summary_adds_retrieval_lines_only_with_a_mode():
+    runs = run_all([DEVIG, SLATE], scripted({
+        "docs-devig": docs_outcome("No citation here.", ("docs/glossary.md", "De-vig")),
+        "nba-slate": slate_outcome("[game](/nba/game/7)"),
+    }))
+    search = runner.format_summary(runs, "claude-haiku-5-5", NOW, "search").splitlines()
+    assert search[3] == "Mode search: 1 search_docs calls, 0 Voyage tokens, $0.00200 per question"
+    assert search[4] == "Answerable: recall@4 1 of 1, cited 0 of 1, $0.00200 per question"
+    full = runner.format_summary(runs, "claude-haiku-5-5", NOW, "full").splitlines()
+    assert full[4] == "Answerable: cited 0 of 1, $0.00200 per question"
+    assert len(runner.format_summary(runs, "claude-haiku-5-5", NOW).splitlines()) == 4
+
+
+def test_results_json_records_the_mode_and_the_scores():
+    runs = run_all([DEVIG], scripted({"docs-devig": docs_outcome(
+        "(docs/glossary.md, De-vig)", ("docs/glossary.md", "De-vig"),
+    )}))
+    data = runner.results_json(runs, "claude-haiku-5-5", NOW, "retrieval", "search")
+    assert (data["file"], data["mode"], data["answerable"], data["recall_hits"], data["cited"]) == (
+        "retrieval", "search", 1, 1, 1,
+    )
+    assert data["search_calls"] == 1 and data["cost_per_question_usd"] == 0.002
+    assert (data["cases"][0]["recall_hit"], data["cases"][0]["cited"], data["cases"][0]["searches"]) == (True, True, 1)
+    assert runner.results_json(runs, "m", NOW, "retrieval", "tools")["recall_hits"] is None
+
+
+def answer_once(mode, system=None):
+    sessions = []
+
+    @asynccontextmanager
+    async def session_factory():
+        sessions.append("opened")
+        yield None
+
+    client = FakeClient(_message(_text("ok")))
+    config = SETTINGS.model_copy(update={"voyage_api_key": "test-key"})
+    answer = runner.make_answer(client, config, session_factory, None, NOW, mode, system)
+    run_all([OFF_TOPIC], answer)
+    return client.messages.calls[0]
+
+
+def test_each_mode_sends_its_own_tools_and_prompt():
+    from app.services.ask.loop import SYSTEM, SYSTEM_WITH_SEARCH
+
+    tools_request, search_request = answer_once("tools"), answer_once("search")
+    assert (tools_request["tools"], tools_request["system"]) == (tools.TOOLS, SYSTEM)
+    assert search_request["tools"] is tools.TOOLS_WITH_SEARCH and search_request["system"] is SYSTEM_WITH_SEARCH
+    override = [{"type": "text", "text": "FULL", "cache_control": {"type": "ephemeral"}}]
+    full_request = answer_once("full", override)
+    assert full_request["tools"] is tools.TOOLS and full_request["system"] is override
+
+
+def test_the_full_context_prompt_holds_every_corpus_section():
+    from app.ingest.doc_chunks import load_corpus
+    from app.services.ask.prompt import SYSTEM_PROMPT
+
+    [block] = runner.full_context_system()
+    text = block["text"]
+    assert text.startswith(SYSTEM_PROMPT) and block["cache_control"] == {"type": "ephemeral"}
+    assert "[(docs/glossary.md, De-vig)]" in text
+    assert all(f"[({chunk.source}, {chunk.heading})]" in text for chunk in load_corpus())
+
+
+def test_the_retrieval_file_dry_runs_and_search_mode_needs_a_voyage_key(capsys, monkeypatch):
+    assert runner.main(["--dry-run", "--file", "retrieval"]) == 0
+    assert "16 cases valid" in capsys.readouterr().out
+    monkeypatch.setattr(runner.settings, "voyage_api_key", "")
+    assert runner.main(["--confirm-spend", "--file", "retrieval", "--mode", "search"]) == 2
+    assert "needs VOYAGE_API_KEY" in capsys.readouterr().err
+
+
+def test_recall_scores_hit_at_1_hit_at_4_and_misses():
+    from app.core.ask_docs import DocHit
+    from app.core.ask_eval import score_recall
+
+    def hits(*headings):
+        return [DocHit("docs/glossary.md", heading, 0, "t", 0.2 + n / 10) for n, heading in enumerate(headings)]
+
+    first = score_recall(DEVIG, hits("De-vig", "Edge"))
+    fourth = score_recall(DEVIG, hits("Edge", "CLV", "ELO", "De-vig", "Other"))
+    fifth = score_recall(DEVIG, hits("Edge", "CLV", "ELO", "Other", "De-vig"))
+    empty = score_recall(DEVIG, [])
+    assert (first.hit_at_1, first.hit_at_4, first.best_distance, first.nearest) == (
+        True, True, 0.2, ("docs/glossary.md", "De-vig"),
+    )
+    assert (fourth.hit_at_1, fourth.hit_at_4) == (False, True)
+    assert (fifth.hit_at_1, fifth.hit_at_4) == (False, False)
+    assert (empty.hit_at_4, empty.best_distance, empty.nearest) == (False, None, None)
+
+
+def test_run_recall_embeds_answerable_questions_once_and_searches_each():
+    from app.core.ask_docs import DocHit
+    from app.services.ask.embeddings import Embeddings
+
+    batches, searched = [], []
+
+    async def embed_texts(texts):
+        batches.append(list(texts))
+        return Embeddings(tuple((float(n),) for n in range(len(texts))), 9)
+
+    async def search(vector):
+        searched.append(vector)
+        return [DocHit("docs/glossary.md", "De-vig", 0, "t", 0.3)]
+
+    scores, tokens = asyncio.run(runner.run_recall([SLATE, DEVIG], embed_texts, search))
+    assert batches == [["What is de-vig?"]] and searched == [(0.0,)]
+    assert tokens == 9 and [score.case_id for score in scores] == ["docs-devig"]
+    text = runner.format_recall(scores, tokens, 0.06, NOW)
+    assert text.splitlines()[0] == "HIT@1 docs-devig  0.3000  docs/glossary.md > De-vig"
+    assert "Recall@4 1 of 1, hit@1 1 of 1" in text and "no Claude call" in text
+    assert runner.recall_json(scores, tokens, NOW)["hit_at_4"] == 1
+
+
+def test_recall_refuses_without_answerable_cases_spend_or_a_key(capsys, monkeypatch):
+    assert runner.main(["--recall"]) == 2
+    assert "use --file retrieval" in capsys.readouterr().err
+    assert runner.main(["--file", "retrieval", "--recall"]) == 2
+    assert "--recall embeds 10 questions with Voyage" in capsys.readouterr().err
+    monkeypatch.setattr(runner.settings, "voyage_api_key", "")
+    assert runner.main(["--file", "retrieval", "--recall", "--confirm-spend"]) == 2
+    assert "needs VOYAGE_API_KEY" in capsys.readouterr().err

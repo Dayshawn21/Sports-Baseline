@@ -12,6 +12,21 @@ answers questions about that data in plain English.
 (read-only; anyone can browse every page)
 **How it works:** https://sportapp-web-7v3r.onrender.com/#/how-it-works
 
+**At a glance**
+
+- Four sports (tennis, NFL, NBA, NHL) on one FastAPI and React codebase,
+  with 58 Alembic migrations on Neon Postgres.
+- About 6,800 pytest and 1,900 Vitest tests, run in CI on every push.
+- Ask Lineform: a hand-written Claude tool loop over six live-data tools,
+  plus `search_docs`, which retrieves Lineform's own docs from pgvector. The
+  search tool is built and evaluated locally; it is not enabled in the live
+  demo.
+- Retrieval, measured 2026-11-29: the right doc section was in the top 4
+  for 10 of 10 questions. With search, 9 of 10 answers passed their checks
+  at first; after the tool asked for full-sentence queries, a rerun passed
+  10 of 10 at $0.00079 a question. With every doc in the prompt, 10 of 10, at
+  $0.00132.
+
 ![NFL game page: market beside a muted model, best line and injuries](docs/screenshots/nfl-game.png)
 
 ## What it shows
@@ -40,7 +55,9 @@ under a rule written down before the data is read.
 A chat panel in the top bar answers questions such as "what are tonight's
 NBA props?" or "how has the NFL model done?". It is built on the Claude API
 with six tools that call the same services the pages use, so the assistant
-and a page cannot describe one line differently.
+and a page cannot describe one line differently. A seventh, `search_docs`,
+answers questions about how Lineform works from its written docs (see
+Retrieval below).
 
 - **Numbers come only from tool results.** Every answer links to the
   Lineform page behind it, and reference-only or rejected signals are never
@@ -56,7 +73,70 @@ and a page cannot describe one line differently.
 - **An eval script** (kept out of CI because it spends money) runs 30
   questions, each checking the tools called, the facts required and that
   every number in the answer appears in a tool result. A full run costs
-  about two cents.
+  about two cents. On 2026-11-29 it passed 26 of 30 without `search_docs`
+  and 27 of 30 with it, and the model called the search tool on none of
+  those 30 data questions. The two runs failed mostly different cases, and
+  the same file passed 29 of 30 five days earlier, so a point or two is
+  run-to-run noise on live data, not a measured effect.
+
+### Retrieval (`search_docs`)
+
+The data tools cannot answer "what does de-vig mean?" or "why does the
+chat stream over POST?". `search_docs` answers those from three public
+docs: a [glossary](docs/glossary.md), the
+[Ask Lineform study guide](docs/ask-lineform-study-guide.md) and the
+audit [findings ledger](blueprint/context/findings.md).
+
+- **Storage:** the docs are split at `##` and `###` headings into 70
+  chunks of at most 3,000 characters, embedded with Voyage `voyage-4`
+  (1,024 dimensions) and stored in a pgvector table in the same Postgres
+  database, with an HNSW cosine index. A manual ingest command re-embeds
+  only changed chunks; a rerun with no edits embeds nothing.
+- **Search:** the question is embedded and the 4 nearest chunks come back
+  with their source file and heading, which the answer cites as plain text.
+  If even the nearest is farther than a cosine distance of 0.57 (set from
+  20 probe questions that are not eval cases), the tool says nothing is
+  close and the answer says the docs do not cover it. Terse queries sit
+  farther from their section, and on 60 later probes no cut-off separated
+  short on-topic from short off-topic ones, so the tool asks the model to
+  search with the user's full question instead.
+- **Guardrails:** query embeddings count toward the daily spend cap, a
+  question gets at most 3 searches, and a Voyage failure comes back as a
+  note, never an error. The tool and its prompt are sent only when a Voyage
+  key is set, so without one the request is byte for byte the six-tool one.
+
+Measured 2026-11-29 on 16 questions written before any retrieval code (10
+answerable, 3 the docs do not cover, 3 live-data questions that must not
+search), plus the 10 answerable questions searched directly:
+
+| | Passed the answer checks (of 10) | Cited a source | Cost per question |
+|---|---|---|---|
+| No docs | 5 | 0 | $0.00038 |
+| `search_docs`, first version | 9 | 7 | $0.00066 |
+| `search_docs`, asking for full-sentence queries | 10 | 10 | $0.00079 |
+| Every doc in the prompt | 10 | 10 | $0.00132 |
+
+The answer checks are each case's required facts, links and stop reason. Its
+"must call `search_docs`" rule is left out so the rows are scored alike,
+since only the search rows can call it. One caveat on the "cited" column:
+the prompt's citation example, `(docs/glossary.md, De-vig)`, is also the
+expected answer of one eval case. The two runs that cited it (search with
+full-sentence queries, and every doc in the prompt) may owe that one
+citation to the example; the first search version did not cite it.
+
+Searching each question directly put the right section in the top 4 for
+10 of 10 (first for 8). The first version's one miss was the distance
+cut-off: the model searched "what does de-vig mean", the De-vig section
+ranked first at 0.688, and the tool reported nothing close. After the tool
+asked for the user's full question, a rerun passed and cited all 10 (14 of
+16 overall; two "not covered" answers, on pricing and a mobile app, failed
+their narrow wording rule). With
+that change, search matched every-doc-in-the-prompt on these questions at
+about 60% of its cost per question. At about 39,000 tokens (measured: the
+docs added that much to each full-context request) the whole corpus still
+fits in the prompt, so cost, not accuracy, is the reason to search
+here, and the gap grows with the docs. Ten answerable questions, one run per
+row, is a small sample: each is 10 points.
 
 ## What I found
 
@@ -112,7 +192,8 @@ The live track records:
 - **Ask Lineform:** `POST /ask` in the API, streaming over SSE. The tools
   live in `app/services/ask/` and the cost math in `app/core/ask_cost.py`.
   It is off unless `ASK_ENABLED` is set.
-- **Database:** PostgreSQL on Neon, with 50 Alembic migrations.
+- **Database:** PostgreSQL on Neon, with 58 Alembic migrations, and
+  pgvector for the retrieval chunks.
 - **Ingest:** standalone `python -m app.ingest.<name>` jobs, scheduled in
   GitHub Actions. The hosted API runs no cron jobs.
 - **Hosting:** Render, a Python web service and a static site, defined in
@@ -128,10 +209,11 @@ The live track records:
 
 - **Backend:** FastAPI, SQLAlchemy 2 (async, psycopg 3), Alembic,
   Pydantic 2, LightGBM, scikit-learn.
-- **AI:** the Anthropic Messages API (Claude Haiku) for Ask Lineform.
+- **AI:** the Anthropic Messages API (Claude Haiku) for Ask Lineform;
+  Voyage `voyage-4` embeddings and pgvector for its doc retrieval.
 - **Frontend:** React 19, Vite, TypeScript (strict), Ant Design 5,
   Tailwind CSS v4, TanStack Query.
-- **Tests:** pytest (about 4,800 tests) and Vitest (about 800).
+- **Tests:** pytest (about 6,800 tests) and Vitest (about 1,900).
 - **Data:**
   - **Tennis:** livetennisapi, TennisAbstract, TennisMyLife, Odds-API.io,
     PrizePicks.

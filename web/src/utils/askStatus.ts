@@ -18,6 +18,8 @@ export function toolLabel(name: string, sport: AskSport | null): string {
       return `Reading the ${label}model's track record`
     case 'find':
       return 'Searching Lineform'
+    case 'search_docs':
+      return "Searching Lineform's docs"
     default:
       return 'Checking Lineform data'
   }

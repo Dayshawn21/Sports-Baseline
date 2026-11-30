@@ -14,6 +14,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints, model_validator
 
+from app.core.ask_cost import MAX_QUERY_CHARS
 from app.core.ask_links import AskSport, BoardSport, PlayerSport
 from app.nba.markets import NbaPropMarket
 
@@ -107,6 +108,13 @@ class FindInput(_DatedInput):
     query: str = Field(min_length=2, max_length=60, description="A player, team or tournament name, or part of one.")
 
 
+class SearchDocsInput(_ToolInput):
+    query: str = Field(
+        min_length=3, max_length=MAX_QUERY_CHARS,
+        description="The user's question as a full sentence, e.g. 'Why does pressing Stop also end the answer on the server?'",
+    )
+
+
 class ToolResult(BaseModel):
     """What every tool returns to the model. Every row in `data` carries a
     `url` (the page it came from) and a `signal` (pick, reference_only or none)."""
@@ -127,7 +135,10 @@ TOOL_INPUTS: dict[str, type[_ToolInput]] = {
     "get_player": GetPlayerInput,
     "get_model_track_record": GetModelTrackRecordInput,
     "find": FindInput,
+    "search_docs": SearchDocsInput,
 }
+
+SEARCH_TOOL = "search_docs"
 
 TOOL_DESCRIPTIONS: dict[str, str] = {
     "get_slate": (
@@ -165,6 +176,14 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "Look up a player, team or tennis tournament by name on one day's or week's slate and return its ids. "
         "Call this first when the user names someone and you need a game_id or player_id for another tool."
     ),
+    "search_docs": (
+        "Search Lineform's written docs: what betting terms mean and how Lineform uses them (edge, CLV, ELO, "
+        "de-vig), how Ask Lineform itself works (its tools, streaming, costs and limits, evals), and Lineform's "
+        "audit findings. Returns up to 4 sections, each with its source file and heading, or a note when nothing "
+        "is close. Call this when the user asks how Lineform or its model works or what a term means. Search with the "
+        "user's question as a full sentence, not a keyword; a terse query sits farther from its section. It holds no "
+        "live data: use the other tools for slates, lines, players and track records."
+    ),
 }
 
 
@@ -177,8 +196,9 @@ def _without_titles(schema: JsonValue) -> JsonValue:
     return schema
 
 
-def tool_definitions() -> list[dict[str, JsonValue]]:
-    """The Messages API `tools` list. Deterministic, so the prefix stays cacheable."""
+def tool_definitions(search: bool = False) -> list[dict[str, JsonValue]]:
+    """The Messages API `tools` list. Deterministic, so the prefix stays cacheable.
+    `search_docs` is sent only when Voyage is configured (71c)."""
     return [
         {
             "name": name,
@@ -186,6 +206,7 @@ def tool_definitions() -> list[dict[str, JsonValue]]:
             "input_schema": _without_titles(model.model_json_schema()),
         }
         for name, model in TOOL_INPUTS.items()
+        if search or name != SEARCH_TOOL
     ]
 
 

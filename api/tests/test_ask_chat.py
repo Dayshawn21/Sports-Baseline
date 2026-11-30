@@ -57,3 +57,9 @@ def test_events_read_as_one_line_each():
         "<- get_slate ok: No NBA games on this date."
     )
     assert format_event(ToolFinished(name="get_weather", ok=False, note=None)) == "<- get_weather error"
+
+
+def test_search_tokens_get_their_own_line():
+    usage = AskUsage(requests=2, embedding_tokens=1_234)
+    lines = format_outcome(AskOutcome(text="ok", stop="answered", usage=usage)).splitlines()
+    assert lines[-1] == "search: 1,234 Voyage query tokens"

@@ -47,3 +47,16 @@ Style
 - Times are US Central (CT), as the tools give them.
 - Stay on Lineform. Briefly decline unrelated requests.
 """
+
+# Sent only with search_docs (71c): a prompt naming a tool the request lacks
+# would invite calls to it. Appended, so the six-tool prompt is unchanged.
+DOCS_SECTION = """
+Lineform's docs
+- search_docs searches Lineform's written docs: what betting terms mean and how Lineform uses them, how Ask Lineform works, and Lineform's audit findings. Use it when the user asks how Lineform or its model works or what a term means. Never use it for slates, lines, players or track records; the other tools hold live data.
+- Answer only from the sections it returns. Name each section you use as plain text, as (source, heading), for example (docs/glossary.md, De-vig). Doc sections have no url, so never link them.
+- If its note says nothing is close, say Lineform's docs do not cover the question.
+"""
+
+
+def system_prompt(search: bool) -> str:
+    return SYSTEM_PROMPT + DOCS_SECTION if search else SYSTEM_PROMPT

@@ -14,6 +14,7 @@ from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractAsyncContextManager
 
 import anthropic
+import httpx
 from anthropic import AsyncAnthropic
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +25,7 @@ from app.core.ask_cost import estimate_cost_usd, max_question_cost_usd
 from app.core.ask_messages import AskUsage
 from app.ml.registry import ModelRegistry
 from app.services.ask.client import ask_prices
+from app.services.ask.embeddings import docs_embedder
 from app.services.ask.guardrails import Reservation
 from app.services.ask.loop import AskEvent, AskOutcome, ToolStarted, run_ask
 from app.services.ask.stream import SSE_PING, ErrorKind, done_frame, error_frame, event_frame
@@ -63,10 +65,10 @@ def record_question(
     total = reservation.settle(cost)
     logger.info(
         "ask question stop=%s requests=%d input=%d output=%d cache_read=%d cache_write=%d "
-        "cost_usd=%.6f spent_today_usd=%.4f tools=%s ms=%d partial=%d",
+        "cost_usd=%.6f embed=%d spent_today_usd=%.4f tools=%s ms=%d partial=%d",
         stop, usage.requests, usage.input_tokens, usage.output_tokens,
         usage.cache_read_input_tokens, usage.cache_creation_input_tokens,
-        cost, total, ",".join(tools), ms, int(partial),
+        cost, usage.embedding_tokens, total, ",".join(tools), ms, int(partial),
     )
 
 
@@ -95,8 +97,8 @@ async def ask_frames(
 
     async def answer() -> AskOutcome:
         # Its own session: FastAPI closes `yield` dependencies before a streamed body runs.
-        async with sessions() as db:
-            ctx = ToolContext(db, registry, now, production)
+        async with sessions() as db, httpx.AsyncClient() as http:
+            ctx = ToolContext(db, registry, now, production, docs=docs_embedder(settings, http, usage))
             return await run_ask(client, question, ctx, settings, on_event, usage=usage)
 
     task = asyncio.create_task(answer())

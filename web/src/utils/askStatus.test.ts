@@ -18,6 +18,10 @@ describe('toolLabel', () => {
     expect(toolLabel('get_slate', null)).toBe('Checking the slate')
   })
 
+  it('names the docs search, which sends no sport', () => {
+    expect(toolLabel('search_docs', null)).toBe("Searching Lineform's docs")
+  })
+
   it('falls back for a tool it does not know', () => {
     expect(toolLabel('get_weather', 'nba')).toBe('Checking Lineform data')
   })

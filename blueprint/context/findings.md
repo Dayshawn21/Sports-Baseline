@@ -8,6 +8,21 @@
 **Suggested fix:** Confirm billing for a mid-stream provider error. If it is billed, apply the same partial-round settle when the error arrives after the stream opened (any `round_in_flight` stop other than an error raised on open, such as a 429 before the first event).
 **Resolution:**
 
+### F-85 [P3] open - Every Ask question builds an httpx client even when search is off
+
+**File:** api/app/services/ask/answer_stream.py:100
+**Found:** 2026-11-30 by /audit independent (scope: current; lenses: quality, security, performance, tests)
+**Why it matters:** `ask_frames` opens `httpx.AsyncClient()` for every question, then `docs_embedder` returns None when `VOYAGE_API_KEY` is unset, which is the live demo's state. Building a client creates a fresh SSL context (certificate bundle load) per question for nothing. The cost is small (milliseconds and short-lived memory on the 512 MB plan), not measured here.
+**Suggested fix:** Open the client only when a Voyage key is configured (for example an `AsyncExitStack` or a `nullcontext` branch), or share one module-level client across questions. No current requirement is lost.
+**Resolution:**
+
+### F-87 [P2] open - The search prompt's citation example is the exact expected pair of an eval case
+
+**File:** api/app/services/ask/prompt.py:56; api/app/core/ask_docs.py:61
+**Found:** 2026-11-30 by /audit independent (scope: current; lenses: quality, security, performance, tests)
+**Why it matters:** `DOCS_SECTION` (sent in `search` mode) and `FULL_CONTEXT_INTRO` (the `full` mode) both tell the model to cite "for example (docs/glossary.md, De-vig)". That is exactly the `expect_sources` pair of the retrieval case `docs-devig-meaning` (`api/app/evals/ask_retrieval_questions.json:8`), and `cites()` passes when the answer contains that path and heading. The cases were fixed in 71a before any retrieval code so the metrics would not be shaped by later choices, but the prompt written in 71c hands one case its citation. One of 10 answerable cases is 10 points of the published "cited" figures (README.md:116 and the study guide's eval section: 10 of 10 for full context and for the post-fix search rerun). The answer could cite the pair even with no search hit. Nothing in the README or spec discloses it.
+**Suggested fix:** Change the example in both strings to a pair no retrieval case expects (or a placeholder such as "(docs/file.md, Heading)"), keeping the two strings mirrored, and either re-run the citation-bearing modes or note in the README and spec that `docs-devig-meaning`'s citation was primed by the prompt. Changing `DOCS_SECTION` changes the search-mode prompt (not the production six-tool prompt). Owner decision; it alters a measured prompt.
+**Resolution:** Owner's choice 2026-11-30: disclose, do not change the measured prompt now. README (below the Retrieval table) and the study guide's eval section now say the citation example is one case's expected answer, so one cited result per docs run was primed; the interview guide says the same on disk. The prompt example itself is unchanged, so the finding stays open. Re-reviewed 2026-11-30 by /audit independent at `8cdb9ceb`: `DOCS_SECTION` (`prompt.py:56`) and `FULL_CONTEXT_INTRO` (`ask_docs.py:61`) still carry the example, so the status stays open by the owner's choice. The disclosure exists in both public write-ups (README.md:120-124, study guide :743-745) but overstates one row; recorded separately as F-89.
 
 > **Generated file.** The findings ledger: review findings raised by `/audit`
 > against the work in progress, each with a durable ID, severity (P0-P3), and
@@ -15,6 +30,23 @@
 > moves them to `closed`, and `/complete` refuses to merge while any P0 or P1
 > finding is `open` or `fixed`, then archives resolved findings with the work
 > and resets this file.
+
+### F-92 [P3] open - docs/commands.md gives the whole corpus two token sizes without naming the tokenizer
+
+**File:** docs/commands.md:303; docs/commands.md:325; README.md:135
+**Found:** 2026-11-30 by /audit independent (scope: current; lenses: quality, security, performance, tests)
+**Why it matters:** docs/commands.md:303 and README.md:135 size the inlined corpus at "about 39,000 tokens" (Claude tokens, measured from the full-mode run), while docs/commands.md:325 says "the whole corpus measured 26,314 tokens" (Voyage tokens from the first ingest, recorded in the spec, not in a results file). Both are real measurements, but neither names its tokenizer, so a reader cross-checking the public docs sees one corpus at two sizes 50% apart, the same kind of ambiguity F-90 repaired.
+**Suggested fix:** Name the unit on each: "about 39,000 Claude input tokens" and "26,314 Voyage tokens". Docs only; no number changes.
+**Resolution:**
+
+### F-91 [P3] open - Two retrieval cases and the corpus depend on audit-evidence sections of the findings ledger, which /complete resets
+
+**File:** api/app/evals/ask_retrieval_questions.json:73; api/app/evals/ask_retrieval_questions.json:81; api/app/core/doc_chunks.py:14
+**Found:** 2026-11-30 by /audit independent (scope: current; lenses: quality, security, performance, tests)
+**Why it matters:** `CORPUS` includes `blueprint/context/findings.md`, and `docs-tennis-beat-market` and `docs-nfl-after-kickoff` expect its `## Tennis audit evidence, 2026-10-18` and `## NFL audit evidence, 2026-10-18` sections. The ledger is a generated workflow file: `.claude/skills/complete/SKILL.md` (Archive resolved findings) resets it to the canonical stub once no open, fixed or unverified entry remains, which deletes those evidence sections. When that happens `test_every_expected_source_is_a_stored_chunk_pair` (`api/tests/test_ask_retrieval_cases.py:47`) fails, both cases lose their answer, and the next ingest deletes those chunks. Every audit and /complete also edits this corpus file (the working tree's ledger already plans 8 re-embeds per `doc_chunks --dry-run`). Not reachable soon, since many open P2/P3 entries remain, but nothing records the coupling; docs/commands.md only says to re-ingest after a ledger edit.
+**Suggested fix:** Either move the dated audit-evidence sections into a stable tracked doc (and point `CORPUS` and the two cases at it through a reported case change), or record the coupling in docs/commands.md and the /complete notes so a reset is preceded by that move. Owner decision; it touches the measured corpus and two fixed cases.
+**Resolution:**
+
 
 ### F-09 [P3] unverified - Derived and serve-edge confidence is not validated by the existing grading
 

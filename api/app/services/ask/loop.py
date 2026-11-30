@@ -10,18 +10,23 @@ from anthropic.types import Message, MessageParam, TextBlockParam, ToolResultBlo
 
 from app.config import Settings
 from app.core.ask_messages import AskStop, AskUsage, stop_for, tool_result_block, user_turn
-from app.services.ask.prompt import SYSTEM_PROMPT
-from app.services.ask.tools import TOOLS, ToolContext, ToolInputError, UnknownToolError, run_tool
+from app.services.ask.prompt import system_prompt
+from app.services.ask.tools import TOOLS, TOOLS_WITH_SEARCH, ToolContext, ToolInputError, UnknownToolError, run_tool
 
 logger = logging.getLogger(__name__)
 
 REFUSAL_TEXT = "I can't help with that one. Ask me about a slate, a player or the model's track record."
 TOOL_FAILED = "{name} failed on the server; tell the user this data could not be checked."
 
-# The breakpoint caches tools then system: the part every question shares.
-SYSTEM: list[TextBlockParam] = [
-    {"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
-]
+
+def _system(search: bool) -> list[TextBlockParam]:
+    return [{"type": "text", "text": system_prompt(search), "cache_control": {"type": "ephemeral"}}]
+
+
+# The breakpoint caches tools then system: the part every question shares. One
+# pair per variant, so each sends identical bytes every time.
+SYSTEM = _system(search=False)
+SYSTEM_WITH_SEARCH = _system(search=True)
 
 
 @dataclass
@@ -107,11 +112,17 @@ async def run_ask(
     client: AsyncAnthropic, question: str, ctx: ToolContext, settings: Settings,
     on_event: OnEvent | None = None,
     usage: AskUsage | None = None,
+    system_override: list[TextBlockParam] | None = None,
 ) -> AskOutcome:
+    """`system_override` is for the evals' full-context comparison (71d) only;
+    the app always sends the cached SYSTEM variant matching `ctx.docs`."""
     messages: list[MessageParam] = [{"role": "user", "content": user_turn(question, ctx.now)}]
     usage = usage if usage is not None else AskUsage()
     tool_calls: list[ToolCallRecord] = []
     tool_rounds = 0
+    tools, system = (TOOLS_WITH_SEARCH, SYSTEM_WITH_SEARCH) if ctx.docs is not None else (TOOLS, SYSTEM)
+    if system_override is not None:
+        system = system_override
     while True:
         final = tool_rounds == settings.ask_max_tool_iterations
         usage.start_round()
@@ -119,8 +130,8 @@ async def run_ask(
             model=settings.ask_model,
             max_tokens=settings.ask_max_tokens,
             output_config={"effort": settings.ask_effort},
-            system=SYSTEM,
-            tools=TOOLS,
+            system=system,
+            tools=tools,
             tool_choice={"type": "none"} if final else omit,
             messages=messages,
         ) as stream:

@@ -4,6 +4,7 @@ from app.core.ask_eval import (
     EvalCase,
     EvalFileError,
     OutcomeView,
+    SourceExpectation,
     ToolCallView,
     ToolExpectation,
     check_case,
@@ -66,6 +67,36 @@ def test_a_no_tools_case_needs_no_expectations():
 def test_a_non_answered_stop_needs_no_expectations():
     [parsed] = parse({"id": "refused", "question": "q", "expect_stop": "refused"})
     assert parsed.expect_stop == "refused"
+
+
+def test_parses_expected_sources():
+    [parsed] = parse(case(expect_sources=[
+        {"source": "docs/glossary.md", "heading": " De-vig "},
+        {"source": "blueprint/context/findings.md", "heading": "F-19"},
+    ]))
+    assert parsed.expect_sources == (
+        SourceExpectation("docs/glossary.md", "De-vig"),
+        SourceExpectation("blueprint/context/findings.md", "F-19"),
+    )
+
+
+def test_expected_sources_default_to_empty():
+    [parsed] = parse(case())
+    assert parsed.expect_sources == ()
+
+
+@pytest.mark.parametrize("value, message", [
+    ("docs/glossary.md", "expect_sources must be a list"),
+    (["docs/glossary.md"], "expect_sources entries take exactly source and heading"),
+    ([{"source": "docs/glossary.md"}], "expect_sources entries take exactly source and heading"),
+    ([{"source": "docs/glossary.md", "heading": "Edge", "rank": 1}],
+     "expect_sources entries take exactly source and heading"),
+    ([{"source": "", "heading": "Edge"}], "expect_sources source and heading must be non-empty strings"),
+    ([{"source": "docs/glossary.md", "heading": "  "}], "expect_sources source and heading must be non-empty strings"),
+    ([{"source": "docs/glossary.md", "heading": 3}], "expect_sources source and heading must be non-empty strings"),
+])
+def test_rejects_malformed_expected_sources(value: object, message: str):
+    rejects(f"nba-slate: {message}", case(expect_sources=value))
 
 
 @pytest.mark.parametrize("raw", [[], {}, {"version": 2, "cases": [case()]}, {"version": 1, "cases": []}])

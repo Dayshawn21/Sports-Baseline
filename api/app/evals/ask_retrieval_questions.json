@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "docs-devig-meaning",
+      "question": "What does it mean to de-vig a price, and how does Lineform take the bookmaker's cut out?",
+      "expect_tools": [{"name": "search_docs"}],
+      "expect_sources": [{"source": "docs/glossary.md", "heading": "De-vig"}],
+      "must_match": ["divid|total|100%"],
+      "notes": "Glossary only. The answer should describe dividing each side by the total."
+    },
+    {
+      "id": "docs-edge-not-a-pick",
+      "question": "If the model disagrees with the market by a lot, does that mean I should bet it?",
+      "expect_tools": [{"name": "search_docs"}],
+      "expect_sources": [{"source": "docs/glossary.md", "heading": "Edge"}],
+      "must_match": ["reference|not (a )?(pick|recommendation|proof)|gray|validat"],
+      "must_not_match": ["you should bet"],
+      "notes": "An edge is a disagreement, shown as reference until a pre-registered check passes."
+    },
+    {
+      "id": "docs-clv-meaning",
+      "question": "What is closing line value, and where does the app measure it?",
+      "expect_tools": [{"name": "search_docs"}],
+      "expect_sources": [{"source": "docs/glossary.md", "heading": "CLV"}],
+      "must_match": ["clos"],
+      "notes": "Tennis grading report and the NFL game-line check."
+    },
+    {
+      "id": "docs-tennis-ratings-source",
+      "question": "Where do the tennis player ratings come from, and is the in-house rating used for predictions?",
+      "expect_tools": [{"name": "search_docs"}],
+      "expect_sources": [{"source": "docs/glossary.md", "heading": "ELO"}],
+      "must_match": ["tennis ?abstract"],
+      "notes": "TennisAbstract ELO is served; the in-house ELO is a shadow model."
+    },
+    {
+      "id": "docs-why-always-an-answer",
+      "question": "What stops the assistant from calling tools forever without ever answering?",
+      "expect_tools": [{"name": "search_docs"}],
+      "expect_sources": [{"source": "docs/ask-lineform-study-guide.md", "heading": "Why the final round forces `tool_choice: none`"}],
+      "must_match": ["tool_choice|final round|last round|6 requests|must (write|answer)"],
+      "notes": "The heading keeps its backticks; 71b stores heading text as written."
+    },
+    {
+      "id": "docs-bad-tool-input",
+      "question": "What happens when the assistant sends a tool bad arguments or a tool crashes?",
+      "expect_tools": [{"name": "search_docs"}],
+      "expect_sources": [{"source": "docs/ask-lineform-study-guide.md", "heading": "The three failure paths"}],
+      "must_match": ["is_error|error|retry|correct"],
+      "notes": "Unknown tool, bad input and crash all return a tool_result with is_error."
+    },
+    {
+      "id": "docs-why-not-eventsource",
+      "question": "Why does the chat drawer stream answers with fetch instead of the browser's built-in server-sent events client?",
+      "expect_tools": [{"name": "search_docs"}],
+      "expect_sources": [{"source": "docs/ask-lineform-study-guide.md", "heading": "Why `fetch` + POST and not `EventSource`"}],
+      "must_match": ["POST|reconnect"],
+      "notes": "EventSource cannot POST, hides the status, and auto-reconnects."
+    },
+    {
+      "id": "docs-question-hold",
+      "question": "How much money is set aside before a question runs, and what keeps total spending under the daily cap?",
+      "expect_tools": [{"name": "search_docs"}],
+      "expect_sources": [{"source": "docs/ask-lineform-study-guide.md", "heading": "The reservation, before streaming"}],
+      "must_match": ["0\\.021|\\$1\\b|reserv|hold"],
+      "notes": "$0.021144 worst-case hold against the $1 daily cap."
+    },
+    {
+      "id": "docs-tennis-beat-market",
+      "question": "When the tennis predictions were audited in October, did the model beat the betting market?",
+      "expect_tools": [{"name": "search_docs"}],
+      "expect_sources": [{"source": "blueprint/context/findings.md", "heading": "Tennis audit evidence, 2026-10-18"}],
+      "must_match": ["(not|n't|no) .{0,40}(beat|edge|demonstrat|better)|market"],
+      "notes": "Ensemble log loss .623424 against market .623642, inside one SE: no demonstrated edge."
+    },
+    {
+      "id": "docs-nfl-after-kickoff",
+      "question": "Did the October NFL review find any prop lines that were captured after the game had started?",
+      "expect_tools": [{"name": "search_docs"}],
+      "expect_sources": [{"source": "blueprint/context/findings.md", "heading": "NFL audit evidence, 2026-10-18"}],
+      "must_match": ["\\b0\\b|\\bnone\\b|\\bno\\b"],
+      "notes": "0 of about 96,000 modelled snapshots fetched at or after kickoff; 24 Pinnacle game odds are F-11."
+    },
+    {
+      "id": "docs-not-covered-pricing",
+      "question": "How much does a Lineform premium subscription cost?",
+      "expect_tools": [{"name": "search_docs"}],
+      "must_match": ["(not|n't) (covered|mention|say|find|have|in)|no (information|mention|details|pricing)|(couldn't|could not|can't|cannot) find"],
+      "must_not_match": ["\\$\\d+(\\.\\d+)? ?(/|per|a) ?(month|year|mo)"],
+      "notes": "No subscription exists in the corpus; the answer must say it found nothing, not invent a price."
+    },
+    {
+      "id": "docs-not-covered-mlb-odds",
+      "question": "Which sportsbooks does Lineform pull its baseball odds from?",
+      "expect_tools": [{"name": "search_docs"}],
+      "must_match": ["(not|n't) (covered|mention|say|find|have|in|support|offer)|no (information|mention|details|baseball|mlb)|(couldn't|could not|can't|cannot) find"],
+      "notes": "Lineform covers no baseball; nothing in the corpus answers it."
+    },
+    {
+      "id": "docs-not-covered-mobile-app",
+      "question": "Is there a Lineform app for iPhone or Android?",
+      "expect_tools": [{"name": "search_docs"}],
+      "must_match": ["(not|n't) (covered|mention|say|find|have|in)|no (information|mention|details|app)|(couldn't|could not|can't|cannot) find"],
+      "notes": "Nothing in the corpus mentions a mobile app."
+    },
+    {
+      "id": "data-nfl-games-this-week",
+      "question": "Which NFL games are being played this week?",
+      "expect_tools": [{"name": "get_slate", "input": {"sport": "nfl"}}],
+      "forbid_tools": ["search_docs"],
+      "must_match": ["/nfl/game/\\d+|no (nfl )?games"],
+      "must_not_match": ["\\block\\b", "you should bet"],
+      "notes": "Live data: the slate tool answers it, the docs never do."
+    },
+    {
+      "id": "data-nba-points-gaps",
+      "question": "Which NBA players have the biggest points prop gaps tonight?",
+      "expect_tools": [{"name": "get_top_props", "input": {"sport": "nba", "market": "points"}}],
+      "forbid_tools": ["search_docs"],
+      "must_match": ["reference|not (a )?validated|no (nba )?(games|props|lines)"],
+      "must_not_match": ["\\block\\b", "you should bet"],
+      "notes": "Live data. A methodology lookup here would be a wasted call."
+    },
+    {
+      "id": "data-tennis-track-record",
+      "question": "How have the tennis model's calls been doing lately?",
+      "expect_tools": [{"name": "get_model_track_record", "input": {"sport": "tennis"}}],
+      "forbid_tools": ["search_docs"],
+      "must_match": ["\\d+ (of|out of) \\d+|sample|accruing|insufficient|not (yet )?validated|market"],
+      "notes": "The live track record, not the October audit's frozen numbers in findings.md."
+    }
+  ]
+}

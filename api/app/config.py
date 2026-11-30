@@ -54,6 +54,16 @@ class Settings(BaseSettings):
     # In memory, so a restart resets both; see app/services/ask/guardrails.py.
     ask_daily_questions_per_ip: int = Field(20, ge=1, le=200)
     ask_daily_spend_cap_usd: float = Field(1.0, gt=0, le=20)
+    # Ask Lineform retrieval (71): Voyage embeddings. The key is a Voyage AI
+    # dashboard key (`pa-`), which only api.voyageai.com accepts; an Atlas model
+    # API key needs VOYAGE_BASE_URL=https://ai.mongodb.com/v1 (same request shape).
+    voyage_api_key: str = ""
+    voyage_base_url: str = "https://api.voyageai.com/v1"
+    voyage_model: str = "voyage-4"
+    # Pinned by the doc_chunks.embedding vector(1024) column.
+    voyage_dimensions: Literal[1024] = 1024
+    # USD per million tokens for voyage-4 (Voyage and MongoDB pricing pages, checked 2026-11-29).
+    voyage_price_per_mtok: float = Field(0.06, ge=0)
 
     @property
     def ask_prices(self) -> AskPrices:
@@ -62,6 +72,7 @@ class Settings(BaseSettings):
             output=self.ask_price_output_per_mtok,
             cache_read=self.ask_price_cache_read_per_mtok,
             cache_write=self.ask_price_cache_write_per_mtok,
+            embedding=self.voyage_price_per_mtok,
         )
 
     @property

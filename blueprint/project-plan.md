@@ -144,7 +144,7 @@ load-bearing in `core/odds.py` de-vigging, in `ensemble.py`, and in the `p1_*` /
 
 ## 4. Data - What are we storing?
 
-Postgres, managed by Alembic (currently at revision `0056`).
+Postgres, managed by Alembic (currently at revision `0058`).
 
 | Table | Holds |
 |---|---|
@@ -175,6 +175,7 @@ Postgres, managed by Alembic (currently at revision `0056`).
 | `nhl_skater_game_stats`, `nhl_goalie_game_stats` | NHL box scores |
 | `nhl_context_snapshots`, `nhl_player_injuries`, `nhl_goalie_observations` | NHL ESPN injury and probable-goalie snapshots (45f) |
 | `report_snapshots` | Precomputed heavy responses the hosted demo serves (37d) |
+| `doc_chunks` | Chunks of the public Ask Lineform docs with their `voyage-4` embeddings (pgvector, `0057`, 71b), filled by a manual ingest, never per request |
 
 Model artifacts live in `api/models/` and the ones the API serves are tracked in
 git, so a deploy needs no separate artifacts; training CSVs and other large
@@ -254,6 +255,7 @@ a month with NFL and NBA running.
 - LightGBM, XGBoost, scikit-learn, joblib for models and calibration
 - Playwright, httpx, requests, tenacity for ingest
 - Anthropic Python SDK (Messages API, own tool loop; model in Settings) for Ask Lineform
+- Voyage AI embeddings (`voyage-4`, over HTTP at `api.voyageai.com`) and pgvector, for Ask Lineform retrieval (item 71)
 
 **Analysis workspace (item 46)**
 
@@ -409,7 +411,9 @@ Hosted read-only demo on Render since 2026-10-16 (item 37d), deployed from
 `THE_ODDS_API_KEY` (The Odds API: NFL and NBA), `LIVETENNIS_API_KEY`,
 `LIVETENNIS_TIER`, `ADMIN_API_KEY`, `API_ENV` (`dev` or `production`),
 `CORS_ORIGINS`, `RATE_LIMIT_DEFAULT`, `RATE_LIMIT_HEAVY`, `ANTHROPIC_API_KEY`
-(Ask Lineform, read only through Settings, never in the web build). A monthly
+(Ask Lineform, read only through Settings, never in the web build),
+`VOYAGE_API_KEY` (Ask Lineform retrieval, read only through Settings; without
+it `search_docs` is not offered; not set in production). A monthly
 spend limit on the Anthropic Console is the backstop behind Ask Lineform's
 in-app daily cap.
 

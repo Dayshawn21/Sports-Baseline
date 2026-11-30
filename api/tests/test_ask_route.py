@@ -13,7 +13,7 @@ from app.core.ask_cost import max_question_cost_usd
 from app.main import app
 from app.routers.ask import ask_client_factory, ask_clock, ask_session_factory
 from app.schemas.ask import ToolResult
-from app.services.ask import guardrails, tools
+from app.services.ask import answer_stream, guardrails, tools
 from app.services.ask.answer_stream import ReservedStreamingResponse, ask_frames, error_kind
 from app.services.ask.client import ask_prices, question_reserve_usd
 from app.services.ask.stream import ERROR_MESSAGES, SSE_PING
@@ -539,3 +539,37 @@ def test_a_body_left_suspended_is_closed_and_settled():
     assert guardrails.spend.spent(NOW.date()) == pytest.approx(0.00025)
     assert guardrails.spend.held(NOW.date()) == 0.0
     assert (sessions.opened, sessions.closed) == (1, 1)
+
+
+def test_a_search_adds_its_embedding_tokens_to_the_settled_cost(caplog, monkeypatch):
+    caplog.set_level(logging.INFO, logger=QUESTION_LOG)
+
+    def fake_embedder(settings, http, usage):
+        async def embed(query):
+            usage.add_embedding(1_000)
+            return (0.1,) * 1024
+        return embed
+
+    async def nearest(db, vector, limit=4):
+        return []
+
+    monkeypatch.setattr(answer_stream, "docs_embedder", fake_embedder)
+    monkeypatch.setattr(tools.doc_chunks_repo, "nearest_chunks", nearest)
+    fake = FakeClient(
+        _message(_tool_use("t1", "search_docs", {"query": "what is CLV"}), stop="tool_use"),
+        _message(_text("The docs do not cover it.")),
+    )
+
+    _drain(_frames_for(fake, FakeSessions()))
+
+    # Two rounds of 900 input and 60 output ($0.00012 each), plus 1,000 Voyage tokens at $0.06 per million.
+    assert guardrails.spend.spent(NOW.date()) == pytest.approx(0.00024 + 0.00006)
+    [line] = _question_lines(caplog)
+    assert "requests=2" in line and "tools=search_docs " in line and " embed=1000 " in line
+    assert fake.messages.calls[0]["tools"] is tools.TOOLS_WITH_SEARCH
+
+
+def test_without_a_voyage_key_the_question_gets_no_search_tool():
+    fake = FakeClient(_message(_text("No games tonight.")))
+    _drain(_frames_for(fake, FakeSessions()))
+    assert fake.messages.calls[0]["tools"] is tools.TOOLS

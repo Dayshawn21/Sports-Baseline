@@ -16,12 +16,15 @@ import json
 import sys
 from pathlib import Path
 
+import httpx
 from pydantic import JsonValue
 
 from app.config import settings
+from app.core.ask_messages import AskUsage
 from app.core.production_settings import is_production
 from app.db.pool import SessionLocal, engine
 from app.ml.registry import ModelRegistry
+from app.services.ask.embeddings import docs_embedder
 from app.services.ask.tools import ToolContext, ToolInputError, UnknownToolError, run_tool
 
 MODELS_DIR = Path(__file__).resolve().parents[3] / "models"
@@ -51,9 +54,13 @@ async def _main(name: str, args: list[str]) -> int:
         print(f"invalid arguments: {error}", file=sys.stderr)
         return 2
     registry = ModelRegistry(MODELS_DIR) if raw.get("sport") == "tennis" else None
+    usage = AskUsage()
     try:
-        async with SessionLocal() as db:
-            ctx = ToolContext(db, registry, dt.datetime.now(dt.UTC), is_production(settings.api_env))
+        async with SessionLocal() as db, httpx.AsyncClient() as http:
+            ctx = ToolContext(
+                db, registry, dt.datetime.now(dt.UTC), is_production(settings.api_env),
+                docs=docs_embedder(settings, http, usage),
+            )
             result = await run_tool(name, raw, ctx)
     except (UnknownToolError, ToolInputError) as error:
         # Exactly the text the model receives as an is_error tool_result.
@@ -63,6 +70,8 @@ async def _main(name: str, args: list[str]) -> int:
         await engine.dispose()
     print(result.model_dump_json(indent=1))
     print(f"\n{len(result.model_dump_json())} characters (compact)", file=sys.stderr)
+    if usage.embedding_tokens:
+        print(f"{usage.embedding_tokens} Voyage query tokens", file=sys.stderr)
     return 0
 
 

@@ -38,6 +38,7 @@ class AskUsage:
     output_tokens: int = 0
     cache_read_input_tokens: int = 0
     cache_creation_input_tokens: int = 0
+    embedding_tokens: int = 0
     # Set from opening a round's stream until its usage is added: a round cut off
     # in between was billed, but its tokens are never known.
     round_in_flight: bool = False
@@ -52,6 +53,10 @@ class AskUsage:
         self.output_tokens += usage.output_tokens
         self.cache_read_input_tokens += usage.cache_read_input_tokens or 0
         self.cache_creation_input_tokens += usage.cache_creation_input_tokens or 0
+
+    def add_embedding(self, tokens: int) -> None:
+        """A search_docs query embedding; it is not a Claude request."""
+        self.embedding_tokens += tokens
 
 
 _STOPS: dict[str, AskStop | None] = {

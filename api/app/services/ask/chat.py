@@ -15,12 +15,15 @@ import sys
 from pathlib import Path
 
 import anthropic
+import httpx
 
 from app.config import settings
 from app.core.production_settings import is_production
 from app.db.pool import SessionLocal, engine
 from app.ml.registry import ModelRegistry
+from app.core.ask_messages import AskUsage
 from app.services.ask.client import AskNotConfigured, make_client
+from app.services.ask.embeddings import docs_embedder
 from app.services.ask.loop import AskEvent, AskOutcome, TextDelta, ToolStarted, run_ask
 from app.services.ask.tools import ToolContext
 
@@ -51,6 +54,8 @@ def format_outcome(outcome: AskOutcome) -> str:
         f"usage: {usage.requests} requests, {usage.input_tokens:,} input, {usage.output_tokens:,} output, "
         f"{usage.cache_read_input_tokens:,} cache read, {usage.cache_creation_input_tokens:,} cache write"
     )
+    if usage.embedding_tokens:
+        lines.append(f"search: {usage.embedding_tokens:,} Voyage query tokens")
     return "\n".join(lines)
 
 
@@ -68,9 +73,13 @@ async def _main(question: str) -> int:
         print(f"{error}: add it to api/app/.env", file=sys.stderr)
         return 2
     try:
-        async with SessionLocal() as db:
-            ctx = ToolContext(db, ModelRegistry(MODELS_DIR), dt.datetime.now(dt.UTC), is_production(settings.api_env))
-            outcome = await run_ask(client, question, ctx, settings, on_event=print_event)
+        usage = AskUsage()
+        async with SessionLocal() as db, httpx.AsyncClient() as http:
+            ctx = ToolContext(
+                db, ModelRegistry(MODELS_DIR), dt.datetime.now(dt.UTC), is_production(settings.api_env),
+                docs=docs_embedder(settings, http, usage),
+            )
+            outcome = await run_ask(client, question, ctx, settings, on_event=print_event, usage=usage)
     except anthropic.APIError as error:
         print(f"Anthropic API error: {type(error).__name__}: {error}", file=sys.stderr)
         return 1

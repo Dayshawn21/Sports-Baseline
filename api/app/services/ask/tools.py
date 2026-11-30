@@ -25,6 +25,7 @@ from app.core.ask_detail import (
     trim_tennis_match,
     trim_tennis_player,
 )
+from app.core.ask_docs import MAX_DISTANCE, docs_result
 from app.core.ask_find import Candidate, match_candidates
 from app.core.ask_links import AskSport, game_path, model_path, player_path, slate_path
 from app.core.ask_results import (
@@ -36,6 +37,7 @@ from app.core.ask_results import (
     trim_tennis_slate,
 )
 from app.ml.registry import ModelRegistry
+from app.repositories import doc_chunks as doc_chunks_repo
 from app.repositories import nba as nba_repo
 from app.repositories import nfl as nfl_repo
 from app.core.nfl_targets_projection import NFL_TARGETS_MODEL_VERSION
@@ -46,10 +48,13 @@ from app.schemas.ask import (
     GetPlayerInput,
     GetSlateInput,
     GetTopPropsInput,
+    SEARCH_TOOL,
+    SearchDocsInput,
     TOOL_INPUTS,
     ToolResult,
     tool_definitions,
 )
+from app.services.ask.embeddings import EmbeddingError, SearchLimitReached
 from app.services.nba import track_record as nba_track_record
 from app.services.nba.game_detail import build_game_detail as build_nba_game
 from app.services.nba.props import build_props as build_nba_props
@@ -68,6 +73,12 @@ from app.services.tennis.player_detail import build_player_matches
 
 EASTERN = ZoneInfo("America/New_York")
 
+DocsEmbedder = Callable[[str], Awaitable[tuple[float, ...]]]
+
+DOCS_UNAVAILABLE = "Lineform's docs search is not available here; answer from the other tools or say it is not covered."
+DOCS_FAILED = "Lineform's docs search failed just now; tell the user the docs could not be checked."
+DOCS_LIMIT = "This question has used all its docs searches; answer from the sections already found."
+
 
 @dataclass(frozen=True)
 class ToolContext:
@@ -75,6 +86,9 @@ class ToolContext:
     registry: ModelRegistry | None
     now: dt.datetime
     production: bool
+    # The question's QueryEmbedder when Voyage is configured; None sends the
+    # six-tool prompt, so search_docs is never offered (71c).
+    docs: DocsEmbedder | None = None
 
     @property
     def nba_today(self) -> dt.date:
@@ -353,6 +367,19 @@ async def get_model_track_record(inp: GetModelTrackRecordInput, ctx: ToolContext
     return await _tennis_record(inp, ctx)
 
 
+async def search_docs(inp: SearchDocsInput, ctx: ToolContext) -> ToolResult:
+    if ctx.docs is None:
+        return _result(SEARCH_TOOL, "docs", None, ctx, [], DOCS_UNAVAILABLE)
+    try:
+        vector = await ctx.docs(inp.query)
+    except SearchLimitReached:
+        return _result(SEARCH_TOOL, "docs", None, ctx, [], DOCS_LIMIT)
+    except EmbeddingError:
+        return _result(SEARCH_TOOL, "docs", None, ctx, [], DOCS_FAILED)
+    rows, note = docs_result(await doc_chunks_repo.nearest_chunks(ctx.db, vector), MAX_DISTANCE)
+    return _result(SEARCH_TOOL, "docs", None, ctx, rows, note)
+
+
 EXECUTORS: dict[str, Callable[..., Awaitable[ToolResult]]] = {
     "get_slate": get_slate,
     "get_top_props": get_top_props,
@@ -360,10 +387,12 @@ EXECUTORS: dict[str, Callable[..., Awaitable[ToolResult]]] = {
     "get_player": get_player,
     "get_model_track_record": get_model_track_record,
     "find": find,
+    SEARCH_TOOL: search_docs,
 }
 
-# The Messages API `tools` list, built once so every request sends identical bytes.
+# The Messages API `tools` lists, built once so every request sends identical bytes.
 TOOLS = tool_definitions()
+TOOLS_WITH_SEARCH = tool_definitions(search=True)
 
 
 class UnknownToolError(Exception):
