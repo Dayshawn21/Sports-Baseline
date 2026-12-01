@@ -179,6 +179,10 @@ one:** it holds quotas, schedules, dry-run behavior and verification limits.
   `opp_goalie_b05` and `opp_goalie_b10` (67a, rule in `2a74cfbf`) picked
   `beta = 0` in every market on 2024-25, so `opp_goalie` has no holdout candidate
   and the 2025-26 holdout was not read for it
+- Data freshness check (73): `python -m app.ingest.data_freshness [--markdown]`
+  (read-only; exits 1 when an active sport's feed is older than its allowed
+  age; `data-freshness.yml` runs it daily at 14:00 UTC and the failed run is
+  the alert)
 
 ### Ask Lineform (`api/`, 47)
 

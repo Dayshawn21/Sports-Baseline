@@ -267,6 +267,28 @@ per command; read this file before running, scheduling or changing one.
   `opp_goalie` arm and no holdout candidate; the 2025-26 holdout was not read for
   this input. A different metric or input ships as a new version under its own
   pre-registration, never as a retune of `nhl-opp-goalie-v1`.
+- Data freshness check (73): `python -m app.ingest.data_freshness [--markdown]`.
+  Reads the newest write time of 20 feeds (tennis, NBA, NHL and NFL games,
+  odds, prop lines, injuries and context, and the stored report snapshots)
+  inside a `SET TRANSACTION READ ONLY` session and compares each with its
+  allowed age in `FEEDS` (`app/core/data_freshness.py`). It writes nothing and
+  spends no API quota.
+  - **Exit codes:** 0 when every active feed is fresh, 1 when any is stale or
+    missing. A database error also exits non-zero.
+  - **Active sports:** a sport counts only with a game or match starting within
+    72 h either side of now, so off-seasons and tennis's December gap stay quiet.
+  - **Schedule:** `data-freshness.yml` runs at 14:00 UTC daily and writes the
+    `--markdown` table to the run summary. The failed run's email is the alert.
+  - **Allowed ages** are 1.25 x the longest gap between writes from 2026-11-17
+    to 12-01, rounded up to an even hour. GitHub starts schedules late and
+    skips some, so ages built from the cron gaps failed on healthy feeds. For
+    a feed stored by upsert (games, report snapshots), measure its writer
+    workflow's successful runs instead, since the table keeps only the latest
+    time. Re-measure before tightening an age. Never widen one just to turn a
+    real stop green.
+  - **Not covered:** NFL ESPN injuries (the writer skips existing rows, so the
+    time moves only weekly) and the tennis ELO candidate tables (their own job
+    fails loudly).
 
 ## Ask Lineform (`api/`, 47)
 

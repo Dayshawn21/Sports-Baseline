@@ -1,0 +1,45 @@
+name: Data Freshness Check
+
+# Daily, after the morning ingests. A failed run is the alert: GitHub emails the
+# owner. Read-only: the check opens a read-only transaction and spends no API quota.
+on:
+  schedule:
+    - cron: "0 14 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-freshness
+  cancel-in-progress: false
+
+env:
+  DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+jobs:
+  freshness:
+    name: Ingest feeds are fresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: api/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          cd api
+          pip install -r requirements.txt
+
+      - name: Check feed freshness
+        run: |
+          set -o pipefail
+          cd api
+          python -m app.ingest.data_freshness --markdown | tee -a "$GITHUB_STEP_SUMMARY"
