@@ -23,6 +23,9 @@ if TYPE_CHECKING:
 EASTERN = ZoneInfo("America/New_York")
 WEB_BASE = "https://api-web.nhle.com/v1"
 STATS_BASE = "https://api.nhle.com/stats/rest/en"
+# Since 2026-11-20 the stats API ignores limit=-1 and returns at most 100 rows a request.
+STATS_PAGE_SIZE = 100
+STATS_SORT = '[{"property":"playerId","direction":"ASC"},{"property":"gameId","direction":"ASC"}]'
 REPORTS = ("skater/summary", "skater/realtime", "skater/faceoffwins", "goalie/summary")
 StatRow = dict[str, str | int | float | None]
 
@@ -323,6 +326,25 @@ def _validate_report(report: StatsReport, name: str) -> None:
         raise ValueError(f"NHL {name} truncated: total {report['total']}, received {len(report['data'])}")
 
 
+async def _fetch_report(client: httpx.AsyncClient, name: str, expression: str) -> StatsReport:
+    rows: list[StatRow] = []
+    total = 0
+    while True:
+        page = cast(StatsReport, await _get_json(client, f"{STATS_BASE}/{name}", {
+            "isAggregate": "false", "isGame": "true", "start": len(rows), "limit": STATS_PAGE_SIZE,
+            "sort": STATS_SORT, "cayenneExp": expression,
+        }))
+        rows.extend(page["data"])
+        total = page["total"]
+        if not page["data"] or len(rows) >= total:
+            break
+    if len({(row.get("playerId"), row.get("gameId")) for row in rows}) != len(rows):
+        raise ValueError(f"NHL {name} paging returned duplicate player-game rows")
+    report: StatsReport = {"data": rows, "total": total}
+    _validate_report(report, name)
+    return report
+
+
 async def fetch_stats(
     client: httpx.AsyncClient, season: int, first: date, last: date,
 ) -> tuple[list[NhlSkaterGame], list[NhlGoalieGame], Counter[str]]:
@@ -333,10 +355,7 @@ async def fetch_stats(
             'and (gameTypeId=2 or gameTypeId=3)'
         )
         for name in REPORTS:
-            report = cast(StatsReport, await _get_json(client, f"{STATS_BASE}/{name}", {
-                "isAggregate": "false", "isGame": "true", "start": 0, "limit": -1, "cayenneExp": expression,
-            }))
-            _validate_report(report, name)
+            report = await _fetch_report(client, name, expression)
             combined[name]["data"].extend(report["data"])
             combined[name]["total"] += report["total"]
     skaters, skipped = parse_skater_reports(*(combined[name] for name in REPORTS[:3]))

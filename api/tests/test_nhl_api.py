@@ -10,7 +10,7 @@ import httpx
 
 from app.ingest.nhl_api import (
     ScheduleWeek, StatRow, StatsReport, parse_goalie_summary, parse_schedule_week, parse_skater_reports,
-    _month_windows, _next_schedule_date, _retryable, _validate_report, latest_player_rows, run, select_stat_rows,
+    _fetch_report, _month_windows, _next_schedule_date, _retryable, _validate_report, latest_player_rows, run, select_stat_rows,
 )
 
 SCHEDULE: ScheduleWeek = json.loads('''{"gameWeek": [{"games": [
@@ -270,6 +270,36 @@ def test_report_total_guard_rejects_partial_and_excess_rows() -> None:
     for total in (0, 2):
         with pytest.raises(ValueError, match=f"truncated: total {total}, received 1"):
             _validate_report({"data": [SKATER], "total": total}, "skater/summary")
+
+
+def _capped_stats_client(rows: list[StatRow], seen: list[httpx.QueryParams], cap: int = 100) -> httpx.AsyncClient:
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.params)
+        start = int(request.url.params["start"])
+        return httpx.Response(200, json={"data": rows[start:start + cap], "total": len(rows)})
+    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+
+def _fetch(rows: list[StatRow], seen: list[httpx.QueryParams]) -> StatsReport:
+    async def go() -> StatsReport:
+        async with _capped_stats_client(rows, seen) as client:
+            return await _fetch_report(client, "skater/summary", "seasonId=20262027")
+    return asyncio.run(go())
+
+
+def test_stats_report_pages_past_the_api_row_cap_in_a_stable_order() -> None:
+    rows: list[StatRow] = [{**SKATER, "playerId": n} for n in range(250)]
+    seen: list[httpx.QueryParams] = []
+    report = _fetch(rows, seen)
+    assert report == {"data": rows, "total": 250}
+    assert [params["start"] for params in seen] == ["0", "100", "200"]
+    assert all(params["limit"] == "100" and "playerId" in params["sort"] and "gameId" in params["sort"] for params in seen)
+
+
+def test_stats_report_rejects_repeated_rows_across_pages() -> None:
+    rows: list[StatRow] = [{**SKATER, "playerId": n % 150} for n in range(200)]
+    with pytest.raises(ValueError, match="duplicate"):
+        _fetch(rows, [])
 
 
 def test_selection_keeps_only_completed_known_games_and_matching_sides() -> None:
