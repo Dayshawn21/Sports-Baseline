@@ -51,7 +51,7 @@ describe('validatedPicks', () => {
 })
 
 function sport(code: HomeSportView['data']['sport'], schedule: HomeNextGame[]): HomeSportView {
-  const source: HomeSource = { gameCount: schedule.length, startsMs: [], propLines: null, gaps: [], moneyline: [], nextGames: [], schedule, period: null, days: [] }
+  const source: HomeSource = { gameCount: schedule.length, startsMs: [], propLines: null, gaps: [], moneyline: [], schedule }
   return { data: { sport: code, status: 'ready', gameCount: schedule.length, startsMs: [] }, source }
 }
 

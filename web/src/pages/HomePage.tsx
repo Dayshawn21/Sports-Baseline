@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom'
 import { HomeGaps } from '~/components/home/HomeGaps'
 import { HomePicks } from '~/components/home/HomePicks'
 import { HomeRecords } from '~/components/home/HomeRecords'
-import { HomeSportCard } from '~/components/home/HomeSportCard'
 import { HomeUpNext } from '~/components/home/HomeUpNext'
 import ErrorState from '~/components/shared/ErrorState'
 import PageHead from '~/components/shared/PageHead'
@@ -47,10 +46,6 @@ export default function HomePage() {
         <h2 id="home-records-title" className="home-side__title">Model records <small>published track records</small></h2>
         <HomeRecords records={home.records} />
       </aside>
-    </div>
-    <h2 className="home-section-title">Slates</h2>
-    <div className="home-cards">
-      {home.cards.map(card => <HomeSportCard key={card.sport} card={card} onRetry={card.retry} />)}
     </div>
     <Heading title="Largest gaps across sports" note="reference only, not picks" />
     <HomeGaps tabs={tabs} selected={selected} kind={kind} tabHref={tabHref} kindHref={kindHref} body={body} />

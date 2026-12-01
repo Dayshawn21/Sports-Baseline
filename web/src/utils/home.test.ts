@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { HomeGap, HomeMoneyline, HomeSource } from '~/utils/homeSources'
 import {
-  GAPS_PER_SPORT, allGapRows, gapTabs, gapsBody, homeCard, matchupSegment, newestUpdate, nextStart, parseGapKind, parseGapTab, sportNoun, startLabel, todayStatus,
+  GAPS_PER_SPORT, allGapRows, gapTabs, gapsBody, newestUpdate, nextStart, parseGapKind, parseGapTab, startLabel, todayStatus,
   type HomeSportData, type HomeSportView,
 } from '~/utils/home'
 
@@ -32,7 +32,7 @@ describe('startLabel', () => {
 
 })
 
-describe('todayStatus and sportNoun', () => {
+describe('todayStatus', () => {
   it('leads with the Central date and time, then when the newest slate loaded', () => {
     expect(todayStatus(NOW, NOW - 30 * 60 * 1000))
       .toEqual({ when: 'Tue Nov 3 · 11:00 AM CT', refreshed: ' · slates refreshed 10:30 AM', pending: false })
@@ -47,96 +47,12 @@ describe('todayStatus and sportNoun', () => {
     expect(newestUpdate([0, 0])).toBeNull()
     expect(newestUpdate([])).toBeNull()
   })
-
-  it('counts games or matches', () => {
-    expect(sportNoun('nba', 1)).toBe('game')
-    expect(sportNoun('tennis', 92)).toBe('matches')
-  })
 })
 
 const source = (overrides: Partial<HomeSource> = {}): HomeSource => ({
-  gameCount: 0, startsMs: [], propLines: null, gaps: [], moneyline: [], nextGames: [], schedule: [], period: null, days: [], ...overrides,
+  gameCount: 0, startsMs: [], propLines: null, gaps: [], moneyline: [], schedule: [], ...overrides,
 })
 const game = (key: string, title: string) => ({ key, title, when: '', startMs: 0, path: `/nba/game/${key}` })
-
-describe('homeCard', () => {
-  it('describes the NFL week with its days', () => {
-    const days = [
-      { key: 'a', label: 'Thu', count: 1, title: 'JAX @ BAL', path: '/nfl/game/1' },
-      { key: 'b', label: 'Sun', count: 12, title: 'x', path: '/nfl/game/2' },
-      { key: 'c', label: 'Mon', count: 1, title: 'DEN @ CAR', path: '/nfl/game/3' },
-    ]
-    const card = homeCard(sportData('nfl', [56, 100]), source({ period: 'Week 9', days }), NOW)
-    expect(card).toMatchObject({
-      sport: 'nfl', label: 'NFL', period: 'WEEK 9', when: 'Next kickoff Thu 7:00 PM CT', count: '2', noun: 'games', tone: 'normal',
-      next: 'Thu: JAX @ BAL · Sun: 12 games · Mon: DEN @ CAR',
-    })
-    expect(card.links.map(link => [link.label, link.path])).toEqual([['Slate', '/nfl'], ['Props', '/nfl/props'], ['Model', '/nfl/model']])
-  })
-
-  it('lists the next games for a day-based sport and tags it TODAY', () => {
-    const next = [game('1', 'ORL @ CHA'), game('2', 'DET @ TOR'), game('3', 'LAL @ GSW')]
-    const card = homeCard(sportData('nba', [7, 9]), source({ nextGames: next }), NOW)
-    expect(card).toMatchObject({ period: 'TODAY', when: 'First tip 6:00 PM CT', count: '2', next: 'Next: ORL @ CHA, DET @ TOR, LAL @ GSW' })
-    expect(homeCard(sportData('nhl', [7]), source(), NOW)).toMatchObject({ when: 'First puck 6:00 PM CT', next: '' })
-  })
-
-  it('splits the next games so each matchup can carry its logos, with the same text', () => {
-    const nba = homeCard(sportData('nba', [7, 9]), source({ nextGames: [game('1', 'ORL @ CHA'), game('2', 'DET @ TOR')] }), NOW)
-    expect(nba.nextSegments).toEqual([
-      { text: 'Next: ' }, { away: 'ORL', home: 'CHA', path: '/nba/game/1' }, { text: ', ' }, { away: 'DET', home: 'TOR', path: '/nba/game/2' },
-    ])
-    expect(nba.next).toBe('Next: ORL @ CHA, DET @ TOR')
-    const days = [{ key: 'a', label: 'Thu', count: 1, title: 'JAX @ BAL', path: '/nfl/game/1' }, { key: 'b', label: 'Sun', count: 12, title: 'x', path: '/nfl/game/2' }]
-    expect(homeCard(sportData('nfl', [56, 100]), source({ period: 'Week 9', days }), NOW).nextSegments).toEqual([
-      { text: 'Thu: ' }, { away: 'JAX', home: 'BAL', path: '/nfl/game/1' }, { text: ' · ' }, { text: 'Sun: 12 games' },
-    ])
-    expect(homeCard(sportData('nhl', [7]), source(), NOW)).toMatchObject({ next: '', nextSegments: [] })
-  })
-
-  it('keeps a title that is not "AWAY @ HOME" as plain text', () => {
-    expect(matchupSegment('Rune vs Sinner')).toEqual({ text: 'Rune vs Sinner' })
-    expect(matchupSegment('LAL @ ATL')).toEqual({ away: 'LAL', home: 'ATL' })
-    const tennis = homeCard(sportData('tennis', [3]), source({ nextGames: [{ key: '1', title: 'Rune vs Sinner', when: '', startMs: 0, path: '/tennis/match/1' }] }), NOW)
-    expect(tennis.nextSegments).toEqual([{ text: 'Next: ' }, { text: 'Rune vs Sinner', path: '/tennis/match/1' }])
-  })
-
-  it('gives NHL and tennis all three links', () => {
-    expect(homeCard(sportData('nhl', [7]), source(), NOW).links.map(link => link.label)).toEqual(['Slate', 'Props', 'Model'])
-    expect(homeCard(sportData('tennis', [3]), source(), NOW).links.map(link => link.label)).toEqual(['Slate', 'Props', 'Model'])
-  })
-
-  it('counts priced matches for tennis and singular nouns', () => {
-    expect(homeCard(sportData('tennis', [3, 4]), source(), NOW)).toMatchObject({ when: 'First match 2:00 PM CT', noun: 'matches priced' })
-    expect(homeCard(sportData('nba', [3]), source(), NOW).noun).toBe('game')
-  })
-
-  it('goes quiet with its own text when the slate is empty', () => {
-    expect(homeCard(sportData('nhl', []), source(), NOW)).toMatchObject({ when: 'No games today', count: '0', tone: 'quiet', next: '' })
-    expect(homeCard(sportData('nfl', []), source(), NOW).when).toBe('No games scheduled')
-    expect(homeCard(sportData('nba', []), source(), NOW).when).toBe('No games scheduled')
-    expect(homeCard(sportData('tennis', []), source(), NOW)).toMatchObject({ when: 'No priced matches', tone: 'quiet' })
-  })
-
-  it('counts started games that are not final as in progress', () => {
-    expect(homeCard(sportData('nba', [-3, -1]), source(), NOW)).toMatchObject({ when: '2 in progress', count: '2', tone: 'normal' })
-    expect(homeCard(sportData('nfl', [-1]), source(), NOW)).toMatchObject({ when: '1 in progress', tone: 'normal' })
-  })
-
-  it('names the next start, not the live games, while one is still to come', () => {
-    expect(homeCard(sportData('nba', [-1, 2]), source(), NOW).when).toBe('First tip 1:00 PM CT')
-  })
-
-  it('says nothing is left when every game is final, and never calls a tennis match live', () => {
-    expect(homeCard(sportData('nba', [], { gameCount: 3 }), source(), NOW)).toMatchObject({ when: 'No upcoming games', tone: 'quiet' })
-    expect(homeCard(sportData('tennis', [-1]), source(), NOW)).toMatchObject({ when: 'No upcoming matches', tone: 'quiet' })
-  })
-
-  it('marks a loading or failed sport without a made-up count', () => {
-    expect(homeCard(sportData('nba', [], { status: 'loading' }), source(), NOW)).toMatchObject({ when: 'Loading', count: '--', tone: 'loading', next: '' })
-    expect(homeCard(sportData('nba', [], { status: 'error' }), source(), NOW)).toMatchObject({ when: 'Could not load', count: '--', tone: 'error' })
-  })
-})
 
 describe('gaps tabs', () => {
   const gap = (sport: HomeGap['sport'], key: string): HomeGap => ({

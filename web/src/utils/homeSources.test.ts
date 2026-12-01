@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { NflHomeSlate, NflSlateGame } from '~/types/nfl'
 import type { MatchPrediction, PropLine } from '~/types/tennis'
 import type { NhlSlateGame } from '~/types/nhl'
-import { HERO_NEXT_LIMIT, SCHEDULE_LIMIT, isZeroGap, reconciledStart, tennisGapRows, isPricedMatch, nbaSource, nflSource, nhlSource, tennisSource } from '~/utils/homeSources'
+import { SCHEDULE_LIMIT, isZeroGap, reconciledStart, tennisGapRows, isPricedMatch, nbaSource, nflSource, nhlSource, tennisSource } from '~/utils/homeSources'
 import { GAPS_PER_SPORT } from '~/utils/home'
 import type { NbaSlateDigestItem } from '~/utils/nbaSlate'
 
@@ -34,39 +34,36 @@ describe('nhlSource', () => {
     expect(source.gameCount).toBe(6)
     expect(source.propLines).toBe(60)
     expect(source.startsMs).toHaveLength(4)
-    expect(source.nextGames.map(game => game.title)).toEqual(['A2 @ H2', 'A4 @ H4', 'A5 @ H5'])
-    expect(source.nextGames).toHaveLength(HERO_NEXT_LIMIT)
-    expect(source.nextGames[0].when).toBe('2:00 PM')
+    expect(source.schedule.map(game => game.title)).toEqual(['A2 @ H2', 'A4 @ H4', 'A5 @ H5', 'A1 @ H1'])
+    expect(source.schedule[0].when).toBe('2:00 PM')
     expect(source.gaps).toEqual([])
-    expect(source.period).toBeNull()
   })
 
   it('keeps a longer schedule for the gaps tab, soonest first and capped at ten', () => {
     const games = Array.from({ length: 12 }, (_, n) => nhlGame(n + 1, 12 - n))
     games.push(nhlGame(20, -2), nhlGame(21, 3, 'completed'))
-    const { schedule, nextGames } = nhlSource(games, NOW)
+    const { schedule } = nhlSource(games, NOW)
     expect(schedule).toHaveLength(SCHEDULE_LIMIT)
     expect(schedule[0]).toEqual({ key: '12', title: 'A12 @ H12', when: '12:00 PM', startMs: expect.any(Number), path: '/nhl/game/12' })
     expect(schedule.map(game => game.key)).not.toContain('20')
     expect(schedule.map(game => game.key)).not.toContain('21')
-    expect(nextGames.map(game => game.key)).toEqual(schedule.slice(0, HERO_NEXT_LIMIT).map(game => game.key))
   })
 
   it('is empty for no games', () => {
-    expect(nhlSource([], NOW)).toMatchObject({ gameCount: 0, startsMs: [], nextGames: [], schedule: [] })
+    expect(nhlSource([], NOW)).toMatchObject({ gameCount: 0, startsMs: [], schedule: [] })
   })
 
   it('leaves a started game out of the next list but keeps it in the count', () => {
     const source = nhlSource([nhlGame(1, -1), nhlGame(2, 2)], NOW)
     expect(source.gameCount).toBe(2)
-    expect(source.nextGames.map(game => game.key)).toEqual(['2'])
+    expect(source.schedule.map(game => game.key)).toEqual(['2'])
   })
 })
 
 describe('nbaSource', () => {
   it('links each next game to its game page', () => {
     const game = { gameId: 42, startUtc: at(3), awayTeam: 'NO', homeTeam: 'GS', status: 'scheduled', lines: [], moneyline: null, spread: null, total: null, propLineCount: 0 } as unknown as Parameters<typeof nbaSource>[0][number]
-    expect(nbaSource([game], [], '2026-11-03', NOW).nextGames).toEqual([{ key: '42', title: 'NO @ GS', when: '2:00 PM', startMs: Date.parse(at(3)), path: '/nba/game/42' }])
+    expect(nbaSource([game], [], '2026-11-03', NOW).schedule).toEqual([{ key: '42', title: 'NO @ GS', when: '2:00 PM', startMs: Date.parse(at(3)), path: '/nba/game/42' }])
   })
 
   it('drops a zero gap before the cut and keeps the rest in digest order', () => {
@@ -98,8 +95,8 @@ describe('tennisSource', () => {
   it('counts only matches priced on both players', () => {
     const source = tennisSource([match(1, 3), match(2, 4, [null, 100]), match(3, 5, [-110, null]), match(4, 6, [null, null])], NOW)
     expect(source.gameCount).toBe(1)
-    expect(source.nextGames.map(game => game.title)).toEqual(['P1 vs Q1'])
-    expect(source.nextGames[0].path).toBe('/tennis/match/1')
+    expect(source.schedule.map(game => game.title)).toEqual(['P1 vs Q1'])
+    expect(source.schedule[0].path).toBe('/tennis/match/1')
     expect(source.propLines).toBeNull()
   })
 
@@ -139,24 +136,6 @@ describe('nflSource', () => {
 
   it("counts prop lines from the slice's week-wide row count, not its trimmed lines", () => {
     expect(nflSource({ ...slate([nflGame(1, 56)]), propRowCount: 2643 }, [], NOW).propLines).toBe(2643)
-  })
-
-  it('groups the games still to come by Central day and names a lone game', () => {
-    // NOW is Tue 11:00 CT: +56h lands on Thursday evening, +80h and +82h on Friday.
-    const games = [nflGame(1, 56), nflGame(2, 80), nflGame(3, 82), nflGame(4, -3), nflGame(5, 60, 'completed')]
-    const source = nflSource(slate(games), [], NOW)
-    expect(source.period).toBe('Week 9')
-    expect(source.gameCount).toBe(5)
-    expect(source.days).toEqual([
-      { key: expect.any(String), label: 'Thu', count: 1, title: 'A1 @ H1', path: '/nfl/game/1' },
-      { key: expect.any(String), label: 'Fri', count: 2, title: 'A2 @ H2', path: '/nfl/game/2' },
-    ])
-  })
-
-  it('has no days when nothing is left, and other sports never carry days', () => {
-    expect(nflSource(slate([nflGame(1, -5)]), [], NOW).days).toEqual([])
-    expect(nflSource(slate([nflGame(1, 56, 'Completed'), nflGame(2, 80, 'COMPLETED')]), [], NOW).days).toEqual([])
-    expect(nhlSource([nhlGame(1, 3)], NOW).days).toEqual([])
   })
 })
 
@@ -225,7 +204,7 @@ describe('tennisGapRows', () => {
     expect(tennisGapRows([], matches, NOW)).toEqual([])
   })
 
-  it('fills the source gaps while the cards stay the same', () => {
+  it('fills the source gaps while the game count stays the same', () => {
     const source = tennisSource(matches, NOW, [prop(1)])
     expect(source.gaps).toHaveLength(1)
     expect(source.gameCount).toBe(2)

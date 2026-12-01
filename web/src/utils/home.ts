@@ -1,4 +1,4 @@
-import { SPORTS, VIEW_LABELS, sportViews, type Sport, type SportView } from '~/utils/sportNav'
+import { SPORTS, sportViews, type Sport, type SportView } from '~/utils/sportNav'
 import type { HomeGap, HomeMoneyline, HomeNextGame, HomeSource } from '~/utils/homeSources'
 import { CENTRAL_TZ, ctDayKey } from '~/utils/format'
 
@@ -17,26 +17,10 @@ const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: CENTRAL_TZ, hour: 'nu
 const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: CENTRAL_TZ, weekday: 'short' })
 const MONTH_DAY = new Intl.DateTimeFormat('en-US', { timeZone: CENTRAL_TZ, month: 'short', day: 'numeric' })
 
-/**
- * Team games that have started and are not final, the slates' own "live" rule. Tennis is left out: its feed marks
- * no match done, so a started match cannot be told from a finished one.
- */
-export function inProgressCount(data: HomeSportData, now: number): number {
-  return data.sport === 'tennis' ? 0 : data.startsMs.filter(start => start <= now).length
-}
-
 /** Soonest start strictly after `now`, or null when nothing is left. */
 export function nextStart(data: HomeSportData, now: number): number | null {
   const upcoming = data.startsMs.filter(start => start > now)
   return upcoming.length === 0 ? null : Math.min(...upcoming)
-}
-
-export function centralDay(startMs: number): string {
-  return ctDayKey(startMs)
-}
-
-export function weekdayLabel(startMs: number): string {
-  return WEEKDAY.format(startMs)
 }
 
 /** Central time of day, with the weekday when the start is not today. */
@@ -45,20 +29,11 @@ export function startLabel(startMs: number, now: number): string {
   return ctDayKey(startMs) === ctDayKey(now) ? clock : `${WEEKDAY.format(startMs)} ${clock}`
 }
 
-const NOUN: Record<Sport, { one: string, many: string }> = {
-  nfl: { one: 'game', many: 'games' },
-  nba: { one: 'game', many: 'games' },
-  nhl: { one: 'game', many: 'games' },
-  tennis: { one: 'match', many: 'matches' },
-}
+const PLURAL: Record<Sport, string> = { nfl: 'games', nba: 'games', nhl: 'games', tennis: 'matches' }
 
 function emptyText(sport: Sport): string {
   if (sport === 'tennis') return 'No priced matches'
   return sport === 'nhl' ? 'No games today' : 'No games scheduled'
-}
-
-export function sportNoun(sport: Sport, count: number): string {
-  return count === 1 ? NOUN[sport].one : NOUN[sport].many
 }
 
 export interface TodayStatus { when: string, refreshed: string, pending: boolean }
@@ -78,91 +53,6 @@ export function todayStatus(now: number, refreshedMs: number | null): TodayStatu
 export function newestUpdate(times: number[]): number | null {
   const loaded = times.filter(time => time > 0)
   return loaded.length === 0 ? null : Math.max(...loaded)
-}
-
-const START_WORD: Record<Sport, string> = { nfl: 'Next kickoff', nba: 'First tip', nhl: 'First puck', tennis: 'First match' }
-
-export type CardTone = 'normal' | 'quiet' | 'error' | 'loading'
-
-export interface HomeCardLink { view: SportView, label: string, path: string }
-
-/** Everything one sport card shows; the component only lays it out. */
-export interface HomeCard {
-  sport: Sport
-  label: string
-  /** The prototype's small caps tag: the NFL week, or TODAY for day-based sports. */
-  period: string
-  /** The start line, or the quiet text when there is nothing to start. */
-  when: string
-  count: string
-  noun: string
-  /** The next-games text; `nextSegments` joined, so a screen reader and a test read one string. */
-  next: string
-  /** The same text split so a matchup can carry its team logos. */
-  nextSegments: HomeNextSegment[]
-  tone: CardTone
-  links: HomeCardLink[]
-}
-
-function cardWhen(data: HomeSportData, now: number): { text: string, tone: CardTone } {
-  const { sport } = data
-  if (data.status === 'loading') return { text: 'Loading', tone: 'loading' }
-  if (data.status === 'error') return { text: 'Could not load', tone: 'error' }
-  if (data.gameCount === 0) return { text: emptyText(sport), tone: 'quiet' }
-  const start = nextStart(data, now)
-  if (start === null) {
-    const live = inProgressCount(data, now)
-    return live > 0 ? { text: `${live} in progress`, tone: 'normal' } : { text: `No upcoming ${NOUN[sport].many}`, tone: 'quiet' }
-  }
-  return { text: `${START_WORD[sport]} ${startLabel(start, now)} CT`, tone: 'normal' }
-}
-
-/** Plain text, or a matchup (a team game's two codes, or tennis "A vs B" text) that links to its game page. */
-export type HomeNextSegment = { text: string, path?: string } | { away: string, home: string, path?: string }
-
-/** A team game's "AWAY @ HOME" title as its two codes; anything else (tennis "A vs B") stays text. */
-export function matchupSegment(title: string, path?: string): HomeNextSegment {
-  const parts = /^(\S+) @ (\S+)$/.exec(title)
-  const segment: HomeNextSegment = parts === null ? { text: title } : { away: parts[1], home: parts[2] }
-  return path === undefined ? segment : { ...segment, path }
-}
-
-function joined(items: HomeNextSegment[][], separator: string): HomeNextSegment[] {
-  return items.flatMap((item, index) => index === 0 ? item : [{ text: separator }, ...item])
-}
-
-export function nextSegmentsText(segments: HomeNextSegment[]): string {
-  return segments.map(segment => 'text' in segment ? segment.text : `${segment.away} @ ${segment.home}`).join('')
-}
-
-/** The NFL names a day's game when it has one and counts the rest; other sports list their next games. */
-function nextSegments(sport: Sport, source: HomeSource): HomeNextSegment[] {
-  if (sport === 'nfl') {
-    return joined(source.days.map(day => day.count === 1
-      ? [{ text: `${day.label}: ` }, matchupSegment(day.title, day.path)]
-      : [{ text: `${day.label}: ${day.count} games` }]), ' · ')
-  }
-  return source.nextGames.length === 0 ? [] : [{ text: 'Next: ' }, ...joined(source.nextGames.map(game => [matchupSegment(game.title, game.path)]), ', ')]
-}
-
-export function homeCard(data: HomeSportData, source: HomeSource, now: number): HomeCard {
-  const { sport } = data
-  const when = cardWhen(data, now)
-  const ready = data.status === 'ready'
-  const priced = sport === 'tennis' ? ' priced' : ''
-  const segments = ready ? nextSegments(sport, source) : []
-  return {
-    sport,
-    label: SPORTS.find(entry => entry.code === sport)!.label,
-    period: source.period?.toUpperCase() ?? 'TODAY',
-    when: when.text,
-    count: ready ? String(data.gameCount) : '--',
-    noun: `${sportNoun(sport, data.gameCount)}${priced}`,
-    next: nextSegmentsText(segments),
-    nextSegments: segments,
-    tone: when.tone,
-    links: sportViews(sport).map(({ view, path }) => ({ view, label: VIEW_LABELS[view], path })),
-  }
 }
 
 export type GapTabKey = 'all' | Sport
@@ -272,7 +162,7 @@ function moneylineBody(tab: GapTabKey, sports: HomeSportView[]): GapsBody {
   const sport = data.sport
   const intro = NO_WIN_MODEL_INTRO[sport]
   if (intro !== undefined) {
-    const empty = data.gameCount === 0 ? emptyText(sport) : `No upcoming ${NOUN[sport].many}`
+    const empty = data.gameCount === 0 ? emptyText(sport) : `No upcoming ${PLURAL[sport]}`
     return { kind: 'games', intro, games: source.schedule, empty, footer: footerFor(sport, 'slate') }
   }
   const empty = data.gameCount === 0 ? emptyText(sport) : 'No moneyline gaps yet.'
@@ -303,7 +193,7 @@ function propsBody(tab: GapTabKey, sports: HomeSportView[]): GapsBody {
   const sport = data.sport
   const intro = GAMES_INTRO[sport]
   if (intro !== undefined) {
-    const empty = data.gameCount === 0 ? emptyText(sport) : `No upcoming ${NOUN[sport].many}`
+    const empty = data.gameCount === 0 ? emptyText(sport) : `No upcoming ${PLURAL[sport]}`
     return { kind: 'games', intro, games: source.schedule, empty, footer: footerFor(sport, 'props') }
   }
   const empty = source.gapsFailed ? 'Gap lines could not load.' : data.gameCount === 0 ? emptyText(sport) : 'No gap lines yet.'

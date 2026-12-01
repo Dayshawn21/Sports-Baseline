@@ -8,7 +8,7 @@ import { useNhlModelRanking, useNhlSlate } from '~/hooks/useNhl'
 import { useNow } from '~/hooks/useNow'
 import { usePrizePicksProps } from '~/hooks/useProps'
 import { useTennisToday } from '~/hooks/useTennisToday'
-import { GAPS_PER_SPORT, homeCard, newestUpdate, type HomeCard, type HomeSportData, type HomeStatus } from '~/utils/home'
+import { GAPS_PER_SPORT, newestUpdate, type HomeSportData, type HomeStatus } from '~/utils/home'
 import { rankingRecord, tennisRecord, type HomeRecord } from '~/utils/homeRecords'
 import { nbaSource, nflSource, nhlSource, tennisSource, type HomeSource } from '~/utils/homeSources'
 import { upNext, validatedPicks, type HomePick, type UpNextGame } from '~/utils/homeToday'
@@ -26,8 +26,6 @@ export interface HomeSport {
 export interface HomeView {
   now: number
   sports: HomeSport[]
-  /** One card per sport in the fixed order NFL, NBA, NHL, Tennis. */
-  cards: (HomeCard & { retry: () => void })[]
   /** When the newest slate loaded; null until one has. */
   refreshedAt: number | null
   /** Published model records for the sports that have a model page, in registry order. */
@@ -44,7 +42,7 @@ export interface HomeView {
 const UP_NEXT_LIMIT = 8
 const UP_NEXT_PER_SPORT = 3
 
-const EMPTY_SOURCE: HomeSource = { gameCount: 0, startsMs: [], propLines: null, gaps: [], moneyline: [], nextGames: [], schedule: [], period: null, days: [] }
+const EMPTY_SOURCE: HomeSource = { gameCount: 0, startsMs: [], propLines: null, gaps: [], moneyline: [], schedule: [] }
 
 function statusOf(query: { isError: boolean, isPending: boolean }): HomeStatus {
   if (query.isError) return 'error'
@@ -118,12 +116,6 @@ export function useHomeData(): HomeView {
   )
   const sports = useMemo(() => [nflSport, nbaSport, nhlSport, tennisSport], [nflSport, nbaSport, nhlSport, tennisSport])
 
-  const nflCard = useHomeCard(nflSport, now)
-  const nbaCard = useHomeCard(nbaSport, now)
-  const nhlCard = useHomeCard(nhlSport, now)
-  const tennisCard = useHomeCard(tennisSport, now)
-  const cards = useMemo(() => [nflCard, nbaCard, nhlCard, tennisCard], [nflCard, nbaCard, nhlCard, tennisCard])
-
   const tennisModelStatus = statusOf(tennisModel)
   const nflRankingStatus: HomeStatus = week.isError || nflRanking.isError ? 'error' : 'loading'
   const nbaRankingStatus = statusOf(nbaRanking)
@@ -144,7 +136,6 @@ export function useHomeData(): HomeView {
   return {
     now,
     sports,
-    cards,
     picks,
     picksStatus: statusOf(tennisProps),
     upNext: upNextGames,
@@ -152,8 +143,4 @@ export function useHomeData(): HomeView {
     records,
     failed: sports.every(sport => sport.data.status === 'error'),
   }
-}
-
-function useHomeCard(sport: HomeSport, now: number): HomeCard & { retry: () => void } {
-  return useMemo(() => ({ ...homeCard(sport.data, sport.source, now), retry: sport.retry }), [sport, now])
 }

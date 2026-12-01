@@ -3,7 +3,7 @@ import type { NbaSlateGame } from '~/types/nba'
 import type { NflHomeSlate, NflSlateGame } from '~/types/nfl'
 import type { NhlSlateGame } from '~/types/nhl'
 import { isFinalStatus } from '~/utils/gameState'
-import { GAPS_PER_SPORT, centralDay, startLabel, weekdayLabel } from '~/utils/home'
+import { GAPS_PER_SPORT, startLabel } from '~/utils/home'
 import { nbaPlayerPath } from '~/utils/nbaPlayer'
 import { nflPlayerMarketLink } from '~/utils/nflPlayer'
 import { nbaSlateSummary, type NbaSlateDigestItem } from '~/utils/nbaSlate'
@@ -58,16 +58,6 @@ export interface HomeNextGame {
   path: string
 }
 
-/** One Central day of the NFL week: how many games are still to come and, for the first, who plays. */
-export interface HomeDay {
-  key: string
-  label: string
-  count: number
-  title: string
-  /** The first game's page. */
-  path: string
-}
-
 /** What one sport contributes to the home, before the lead is chosen. */
 export interface HomeSource {
   gameCount: number
@@ -77,22 +67,16 @@ export interface HomeSource {
   propLines: number | null
   gaps: HomeGap[]
   moneyline: HomeMoneyline[]
-  nextGames: HomeNextGame[]
-  /** Upcoming games soonest first, longer than `nextGames`; the gaps tabs list it for sports with no gap rows. */
+  /** Upcoming games soonest first; the gaps tabs list it for sports with no gap rows. */
   schedule: HomeNextGame[]
-  /** Period under the sport name, such as `Week 9`; null for day-based sports. */
-  period: string | null
   /** True when the sport's gap query failed; the games still count. */
   gapsFailed?: boolean
-  /** Games still to come by Central day, in order; filled for the NFL only, whose week spans days. */
-  days: HomeDay[]
 }
 
 /** A gap that shows as 0.0 says nothing, so the home gaps list leaves it out; the rest keep their order. */
 export function isZeroGap(gap: string): boolean {
   return /^[+-]?0\.0(?!\d)/.test(gap.trim())
 }
-export const HERO_NEXT_LIMIT = 3
 export const SCHEDULE_LIMIT = 10
 
 interface Schedulable {
@@ -118,30 +102,16 @@ function upcoming(games: Schedulable[]) {
 function sourceOf(
   games: Schedulable[],
   now: number,
-  rest: Omit<HomeSource, 'startsMs' | 'nextGames' | 'schedule' | 'days' | 'moneyline'> & { moneyline?: HomeMoneyline[] },
+  rest: Omit<HomeSource, 'startsMs' | 'schedule' | 'moneyline'> & { moneyline?: HomeMoneyline[] },
 ): HomeSource {
   const left = upcoming(games)
   const soonest = left.filter(game => game.start > now).sort((a, b) => a.start - b.start)
-  const listed = (limit: number) => soonest.slice(0, limit).map(game => ({ key: game.key, title: game.title, when: startLabel(game.start, now), startMs: game.start, path: game.path }))
   return {
     ...rest,
     moneyline: rest.moneyline ?? [],
-    days: [],
     startsMs: left.map(game => game.start),
-    nextGames: listed(HERO_NEXT_LIMIT),
-    schedule: listed(SCHEDULE_LIMIT),
+    schedule: soonest.slice(0, SCHEDULE_LIMIT).map(game => ({ key: game.key, title: game.title, when: startLabel(game.start, now), startMs: game.start, path: game.path })),
   }
-}
-
-function dayGroups(games: Schedulable[], now: number): HomeDay[] {
-  const days: HomeDay[] = []
-  for (const game of upcoming(games).filter(entry => entry.start > now).sort((a, b) => a.start - b.start)) {
-    const key = centralDay(game.start)
-    const day = days.find(entry => entry.key === key)
-    if (day) day.count += 1
-    else days.push({ key, label: weekdayLabel(game.start), count: 1, title: game.title, path: game.path })
-  }
-  return days
 }
 
 function teamGames(sport: 'nfl' | 'nba' | 'nhl', games: (NflSlateGame | NbaSlateGame | NhlSlateGame)[]): Schedulable[] {
@@ -218,16 +188,14 @@ function tennisWinSides(matches: MatchPrediction[]): WinSides[] {
 }
 
 export function nflSource(slate: NflHomeSlate, digest: NflSlateDigestItem[], now: number): HomeSource {
-  const games = teamGames('nfl', slate.games)
-  return { ...sourceOf(games, now, {
+  return sourceOf(teamGames('nfl', slate.games), now, {
     gameCount: slate.games.length,
     propLines: slate.propRowCount,
     gaps: digest.filter(item => !isZeroGap(item.gapUnits)).slice(0, GAPS_PER_SPORT).map(item => gapOf(
       'nfl', { ...item, gap: item.gapUnits }, String(item.lineId), nflPlayerMarketLink(item.playerId, item.marketKey, { season: slate.season, week: slate.week }),
     )),
     moneyline: moneylineRows(nflWinSides(slate.games), now),
-    period: `Week ${slate.week}`,
-  }), days: dayGroups(games, now) }
+  })
 }
 
 export function nbaSource(games: NbaSlateGame[], digest: NbaSlateDigestItem[], date: string, now: number): HomeSource {
@@ -237,7 +205,6 @@ export function nbaSource(games: NbaSlateGame[], digest: NbaSlateDigestItem[], d
     gaps: digest.filter(item => !isZeroGap(item.gap)).slice(0, GAPS_PER_SPORT).map(item => gapOf(
       'nba', item, item.key, nbaPlayerPath(item.playerId, { date, market: item.marketKey }),
     )),
-    period: null,
   })
 }
 
@@ -247,7 +214,6 @@ export function nhlSource(games: NhlSlateGame[], now: number): HomeSource {
     gameCount: games.length,
     propLines: nhlSlateSummary(games).propLines,
     gaps: [],
-    period: null,
   })
 }
 
@@ -323,6 +289,6 @@ export function tennisSource(feedMatches: MatchPrediction[], now: number, props:
     path: `/tennis/match/${match.matchId}`,
   }))
   return sourceOf(games, now, {
-    gameCount: priced.length, propLines: null, gaps: tennisGapRows(props, matches, now), moneyline: moneylineRows(tennisWinSides(priced), now), period: null,
+    gameCount: priced.length, propLines: null, gaps: tennisGapRows(props, matches, now), moneyline: moneylineRows(tennisWinSides(priced), now),
   })
 }

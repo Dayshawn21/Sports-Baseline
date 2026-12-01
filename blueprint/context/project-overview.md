@@ -245,7 +245,7 @@ accents ATP `#3b82f6`, WTA `#f43f7b`, Challenger `#14b8a6`. Barlow Condensed
 a real target. Goal: scan a slate and see the actionable plays without reading
 everything. One command-bar shell (sport tabs, Slate / Props / Model, `/` search).
 
-- `/` - cross-sport home: sport cards, gray largest-gaps table, model records.
+- `/` - cross-sport home: validated picks, up next, model records, gray largest-gaps table.
 - `/tennis`, `/nfl`, `/nba`, `/nhl` - table-first slates with one period control.
 - `/<sport>/props` - prop boards (filters in the URL).
 - `/<sport>/model` - graded track records, gray until a rule adopts.
