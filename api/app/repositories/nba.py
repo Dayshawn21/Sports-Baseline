@@ -9,7 +9,6 @@ thousands.
 from __future__ import annotations
 
 import datetime as dt
-import json
 from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass, replace
 from typing import cast
@@ -211,53 +210,6 @@ async def get_upcoming_odds_games(db: AsyncSession, days_ahead: int) -> list[dic
         {"game_id": row[0], "start_utc": row[1], "home_team": row[2], "away_team": row[3]}
         for row in rows.fetchall()
     ]
-
-
-async def insert_game_odds_snapshot(
-    db: AsyncSession,
-    game_id: int,
-    book: str,
-    market: str,
-    line: float | None,
-    first_side: str,
-    second_side: str,
-    first_odds: int,
-    second_odds: int,
-    first_market_prob: float,
-    second_market_prob: float,
-    raw_json: dict[str, object] | None,
-    *,
-    provider: str,
-) -> int:
-    """Append one NBA game-market snapshot and return its id."""
-    row = await db.execute(
-        text("""
-            INSERT INTO sport_game_odds (
-                sport, game_id, book, market, line, first_side, second_side,
-                first_odds, second_odds, first_market_prob, second_market_prob, raw_json, provider
-            ) VALUES (
-                'nba', :game_id, :book, :market, :line, :first_side, :second_side,
-                :first_odds, :second_odds, :first_market_prob, :second_market_prob,
-                CAST(:raw_json AS jsonb), :provider
-            )
-            RETURNING id
-        """),
-        {
-            "game_id": game_id,
-            "book": book,
-            "market": market,
-            "line": line,
-            "first_side": first_side,
-            "second_side": second_side,
-            "first_odds": first_odds,
-            "second_odds": second_odds,
-            "first_market_prob": first_market_prob,
-            "second_market_prob": second_market_prob,
-            "raw_json": json.dumps(raw_json) if raw_json is not None else None,
-            "provider": provider,
-        },
-    )
-    return row.scalar_one()
 
 
 # Every game reader below serves these; preseason never reaches the slate or a game page.

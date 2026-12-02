@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from math import isfinite
 
-from app.core.nfl_odds import NflGameMarket
+from app.core.game_odds import GameMarket
 from app.core.odds import decimal_to_american, devig_two_way, near_even_rungs
 
 _MARKETS = {"ML": "moneyline", "Spread": "spread", "Totals": "total"}
@@ -44,15 +44,15 @@ def _main_rung(rungs: Sequence[Mapping[str, object]], first: str, second: str) -
     return min(candidates, key=lambda item: (1 / item[0] + 1 / item[1], abs(item[0] - item[1])))[2]
 
 
-def _row(market: str, line: float | None, sides: tuple[str, str], prices: tuple[float, float], raw: Mapping[str, object]) -> NflGameMarket:
+def _row(market: str, line: float | None, sides: tuple[str, str], prices: tuple[float, float], raw: Mapping[str, object]) -> GameMarket:
     first_probability, second_probability = devig_two_way(1 / prices[0], 1 / prices[1])
-    return NflGameMarket(
+    return GameMarket(
         market, line, sides[0], sides[1], decimal_to_american(prices[0]), decimal_to_american(prices[1]),
         first_probability, second_probability, dict(raw),
     )
 
 
-def _parse_market(name: str, raw: Mapping[str, object], home_is_stored_home: bool) -> NflGameMarket | None:
+def _parse_market(name: str, raw: Mapping[str, object], home_is_stored_home: bool) -> GameMarket | None:
     rungs = raw.get("odds")
     if not isinstance(rungs, list):
         return None
@@ -76,7 +76,7 @@ def _parse_market(name: str, raw: Mapping[str, object], home_is_stored_home: boo
     return _row(market, None if market == "moneyline" else line, ("home", "away"), prices, raw)
 
 
-def parse_io_game_markets(markets: Sequence[Mapping[str, object]], home_is_stored_home: bool) -> list[NflGameMarket]:
+def parse_io_game_markets(markets: Sequence[Mapping[str, object]], home_is_stored_home: bool) -> list[GameMarket]:
     """One book's moneyline, main spread and main total; `hdp` is the home handicap in book sign."""
     parsed = []
     for raw in markets:

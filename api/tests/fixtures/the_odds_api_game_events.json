@@ -1,0 +1,84 @@
+{
+ "fixture_note": "Synthetic The Odds API /v4/sports/{key}/odds events in the documented shape, for the game-odds characterization tests. Future games are in 2030 and started ones in 2020, so no test needs a clock.",
+ "nfl": [
+  {
+   "id": "nfl-future", "sport_key": "americanfootball_nfl", "commence_time": "2030-10-06T17:00:00Z",
+   "home_team": "Dallas Cowboys", "away_team": "Chicago Bears",
+   "bookmakers": [
+    {"key": "draftkings", "title": "DraftKings", "markets": [
+     {"key": "h2h", "outcomes": [{"name": "Dallas Cowboys", "price": -130}, {"name": "Chicago Bears", "price": 110}]},
+     {"key": "spreads", "outcomes": [{"name": "Dallas Cowboys", "price": -110, "point": -3.5}, {"name": "Chicago Bears", "price": -110, "point": 3.5}]},
+     {"key": "totals", "outcomes": [{"name": "Over", "price": -105, "point": 44.5}, {"name": "Under", "price": -115, "point": 44.5}]}
+    ]},
+    {"key": "fanduel", "title": "FanDuel", "markets": [
+     {"key": "h2h", "outcomes": [{"name": "Chicago Bears", "price": 112}, {"name": "Dallas Cowboys", "price": -134}]},
+     {"key": "totals", "outcomes": [{"name": "Under", "price": -110, "point": 45.0}, {"name": "Over", "price": -110, "point": 45.0}]}
+    ]}
+   ]
+  },
+  {
+   "id": "nfl-reversed", "sport_key": "americanfootball_nfl", "commence_time": "2030-10-07T00:20:00Z",
+   "home_team": "Green Bay Packers", "away_team": "Detroit Lions",
+   "bookmakers": [
+    {"key": "draftkings", "title": "DraftKings", "markets": [
+     {"key": "h2h", "outcomes": [{"name": "Green Bay Packers", "price": 150}, {"name": "Detroit Lions", "price": -175}]},
+     {"key": "spreads", "outcomes": [{"name": "Green Bay Packers", "price": -108, "point": 3.5}, {"name": "Detroit Lions", "price": -112, "point": -3.5}]}
+    ]}
+   ]
+  },
+  {
+   "id": "nfl-started", "sport_key": "americanfootball_nfl", "commence_time": "2020-10-04T17:00:00Z",
+   "home_team": "Miami Dolphins", "away_team": "Buffalo Bills",
+   "bookmakers": [
+    {"key": "draftkings", "title": "DraftKings", "markets": [
+     {"key": "h2h", "outcomes": [{"name": "Miami Dolphins", "price": 200}, {"name": "Buffalo Bills", "price": -240}]}
+    ]}
+   ]
+  },
+  {
+   "id": "nfl-unmatched", "sport_key": "americanfootball_nfl", "commence_time": "2030-10-06T20:25:00Z",
+   "home_team": "Denver Broncos", "away_team": "Las Vegas Raiders",
+   "bookmakers": [
+    {"key": "draftkings", "title": "DraftKings", "markets": [
+     {"key": "h2h", "outcomes": [{"name": "Denver Broncos", "price": -200}, {"name": "Las Vegas Raiders", "price": 170}]}
+    ]}
+   ]
+  }
+ ],
+ "nba": [
+  {
+   "id": "nba-future", "sport_key": "basketball_nba", "commence_time": "2030-10-20T23:10:00Z",
+   "home_team": "Detroit Pistons", "away_team": "Boston Celtics",
+   "bookmakers": [
+    {"key": "draftkings", "title": "DraftKings", "markets": [
+     {"key": "h2h", "outcomes": [{"name": "Detroit Pistons", "price": 160}, {"name": "Boston Celtics", "price": -190}]},
+     {"key": "spreads", "outcomes": [{"name": "Detroit Pistons", "price": -110, "point": 4.5}, {"name": "Boston Celtics", "price": -110, "point": -4.5}]},
+     {"key": "totals", "outcomes": [{"name": "Over", "price": -110, "point": 221.5}, {"name": "Under", "price": -110, "point": 221.5}]}
+    ]}
+   ]
+  },
+  {
+   "id": "nba-reversed", "sport_key": "basketball_nba", "commence_time": "2030-10-21T02:00:00Z",
+   "home_team": "Golden State Warriors", "away_team": "Los Angeles Lakers",
+   "bookmakers": [
+    {"key": "fanduel", "title": "FanDuel", "markets": [
+     {"key": "h2h", "outcomes": [{"name": "Golden State Warriors", "price": -150}, {"name": "Los Angeles Lakers", "price": 128}]}
+    ]}
+   ]
+  },
+  {
+   "id": "nba-started", "sport_key": "basketball_nba", "commence_time": "2020-10-20T23:40:00Z",
+   "home_team": "Miami Heat", "away_team": "Orlando Magic",
+   "bookmakers": [
+    {"key": "draftkings", "title": "DraftKings", "markets": [
+     {"key": "h2h", "outcomes": [{"name": "Miami Heat", "price": 300}, {"name": "Orlando Magic", "price": -380}]}
+    ]}
+   ]
+  },
+  {
+   "id": "nba-unmatched", "sport_key": "basketball_nba", "commence_time": "2030-10-21T00:00:00Z",
+   "home_team": "Utah Jazz", "away_team": "Phoenix Suns",
+   "bookmakers": []
+  }
+ ]
+}

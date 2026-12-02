@@ -25,14 +25,16 @@ from app.core.nfl_resolution import (
 )
 from app.db.pool import SessionLocal
 from app.ingest.log_config import configure_ingest_logging
-from app.ingest.nfl_odds import BASE_URL, DEFAULT_SPORT, _provider_key, _remaining_requests
+from app.ingest.game_odds_the_odds_api import BASE_URL, provider_key, remaining_requests
 from app.nfl.markets import NFL_PROPS, NflPropMarket
 from app.repositories import nfl as nfl_repo
 from app.repositories import sport_props
+from app.services.nfl.odds_source import NflTheOddsApiSource
 
 logger = logging.getLogger("nfl_prop_odds_ingest")
 configure_ingest_logging()
 
+NFL_SPORT_KEY = NflTheOddsApiSource.sport_key
 REGIONS = "us"
 # The one place a provider market is enabled. Each entry costs a credit per game.
 PROP_MARKETS: dict[str, NflPropMarket] = {"player_anytime_td": NflPropMarket.ANYTIME_TOUCHDOWN}
@@ -78,9 +80,9 @@ def resolve_book_player(
 
 
 async def _get(client: httpx.AsyncClient, path: str, params: dict[str, str]) -> tuple[object, int | None]:
-    response = await client.get(f"{BASE_URL}/sports/{DEFAULT_SPORT}{path}", params=params, timeout=30)
+    response = await client.get(f"{BASE_URL}/sports/{NFL_SPORT_KEY}{path}", params=params, timeout=30)
     response.raise_for_status()
-    return response.json(), _remaining_requests(response.headers)
+    return response.json(), remaining_requests(response.headers)
 
 
 async def run(
@@ -89,7 +91,7 @@ async def run(
 ) -> dict[str, int]:
     counts: Counter[str] = Counter()
     cost = len(PROP_MARKETS) * len(REGIONS.split(","))
-    api_key = _provider_key()
+    api_key = provider_key()
     async with SessionLocal() as db, httpx.AsyncClient() as client:
         games = await nfl_repo.get_upcoming_games(db, max(1, hours_ahead // 24 + 1))
         events, remaining = await _get(client, "/events", {"apiKey": api_key})

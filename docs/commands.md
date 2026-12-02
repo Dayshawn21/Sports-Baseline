@@ -289,6 +289,30 @@ per command; read this file before running, scheduling or changing one.
   - **Not covered:** NFL ESPN injuries (the writer skips existing rows, so the
     time moves only weekly) and the tennis ELO candidate tables (their own job
     fails loudly).
+- **Team-sport game odds share two runners.** `nfl_odds`, `nba_odds`,
+  `nfl_odds_io` and `nhl_odds_io` are thin wrappers: each keeps its flags,
+  defaults and exit codes and passes a per-sport source to a runner.
+  - `app/ingest/game_odds_the_odds_api.py` (The Odds API): a free `/sports`
+    balance check, then one paid `/odds` call (`us` region, or Pinnacle alone
+    with `--pinnacle`) only at or above the credit floor.
+  - `app/ingest/game_odds_io.py` (Odds-API.io): one `/events` call plus one
+    `/odds/multi` call per 10 matched games from the hour shared with tennis,
+    never retried, stopping at the request floor; no request without an
+    upcoming game.
+  - Both write through `sport_game_odds.insert_snapshot`, which stores a row
+    only while the game is scheduled, of an allowed type and unstarted (an NFL
+    game with no kickoff time set yet counts as unstarted), and
+    both reduce a failed request to a category (`http_429`, `network_error`)
+    because the key is a query parameter.
+  - **Adding a sport:** write a source in `app/services/<sport>/odds_source.py`
+    (`TheOddsApiSource` or `OddsApiIoSource` in `app/services/game_odds.py`:
+    sport code, provider sport or league keys, books, game types, a game loader
+    and an event matcher; an Odds-API.io source also parses markets), a
+    wrapper like `nba_odds.py` or `nhl_odds_io.py`, and a workflow. Markets
+    are two-way: draws (soccer) wait for build-plan item 22.
+  - `tests/test_game_odds_characterization.py` pins what each wrapper stores,
+    counts and requests; add the new sport there, and regenerate its golden
+    file (`GAME_ODDS_GOLDEN_UPDATE=1`) only for a change you mean to make.
 
 ## Ask Lineform (`api/`, 47)
 

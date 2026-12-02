@@ -189,7 +189,7 @@ forward, never on the 2025 holdout again.
 **Found:** 2026-11-15 by /audit (scope: full; lens: quality)
 **Why it matters:** `nba_odds` imports `BASE_URL, _bookmaker_sets, _free_remaining, _odds_params, _provider_key, _remaining_requests, credit_gate` from `nfl_odds`, and `tennis_totals` gets `credit_gate` through `nba_odds` plus `_insert_odds` and `_load_upcoming` from `odds_api`. Tennis depends on NBA, which depends on NFL, and underscore names act as the public API.
 **Suggested fix:** move the shared helpers into `app/ingest/the_odds_api.py` (the pure credit gate may go to `core/`) and import from there.
-**Resolution:**
+**Resolution:** Re-examined 2026-12-02 by /audit independent on `fix/shared-game-odds` at `5f8a8528`, status unchanged: the The Odds API part is addressed there (public helpers in `app/ingest/game_odds_the_odds_api.py`, `credit_gate` in `app/core/game_odds.py`; `nba_odds` no longer imports `nfl_odds`, and `tennis_totals` and `nfl_prop_odds` import the public names). Still open: `tennis_totals.py:24` imports the private `_insert_odds` and `_load_upcoming` from `odds_api`. Not moved to fixed because that branch is not merged and the tennis half remains.
 
 ### F-57 [P2] open - Ingest scripts run SQL inline instead of through repositories
 
@@ -303,3 +303,10 @@ forward, never on the 2025 holdout again.
 **Suggested fix:** First re-trace production on a quiet machine, desktop and 4x, to confirm the desktop figure. If phone-class batches matter, size batches by time (add rows until about 30-40 ms of work, then yield) instead of a fixed 25, keeping the pure batching rule in `rowBatches.ts` with tests. The fixed cost of about 110 ms (filter bar Selects, cssinjs, pills, strips) is a separate lever.
 **Resolution:**
 
+### F-95 [P3] open - The game-odds characterization test types its run factories as `Any`
+
+**File:** api/tests/test_game_odds_characterization.py:22; api/tests/test_game_odds_characterization.py:166-185
+**Found:** 2026-12-02 by /audit independent (scope: current; lenses: quality, security, performance, tests)
+**Why it matters:** `coding-standards.md` says "No `Any`". The new test imports `typing.Any` for `_run_nfl`, `_run_nba`, `_run_nfl_io`, `_run_nhl` and the `SCENARIOS` table; it is the only one of the 416 API test files that does. Each factory returns a coroutine of `dict[str, int]`, so a concrete type exists. Cosmetic; no behavior is affected.
+**Suggested fix:** Type the factories as `Callable[[], Coroutine[object, object, dict[str, int]]]` (or `Awaitable[dict[str, int]]`) and drop the `Any` import. No current requirement is lost.
+**Resolution:**

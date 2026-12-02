@@ -141,7 +141,7 @@ def test_stored_rows_follow_the_match_odds_total_contract(monkeypatch):
     monkeypatch.setattr(tennis_totals, "_load_upcoming", upcoming)
     monkeypatch.setattr(tennis_totals, "collect_totals", collect)
     monkeypatch.setattr(tennis_totals, "_insert_odds", insert)
-    monkeypatch.setattr(tennis_totals, "_provider_key", lambda: "k")
+    monkeypatch.setattr(tennis_totals, "provider_key", lambda: "k")
 
     asyncio.run(tennis_totals.run())
     assert inserted == [(1, "pinnacle", "total_games", -111, -103, 22.5), ("commit",)]

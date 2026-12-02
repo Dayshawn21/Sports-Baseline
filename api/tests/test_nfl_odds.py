@@ -1,30 +1,15 @@
 import asyncio
-import json
 from datetime import date, datetime, timedelta, timezone
-from typing import cast
 
 import pytest
 
 from app.core.nfl_odds import match_scheduled_game, parse_game_markets
+from app.config import settings
+from app.ingest import game_odds_the_odds_api as runner
 from app.ingest import nfl_odds
+from app.services.nfl.odds_source import NflTheOddsApiSource
 from app.repositories import nfl as nfl_repo
-from sqlalchemy.ext.asyncio import AsyncSession
-
-
-class _ScalarResult:
-    def scalar_one(self) -> int:
-        return 42
-
-
-class _CapturingSession:
-    def __init__(self) -> None:
-        self.statement = ""
-        self.params: dict[str, object] = {}
-
-    async def execute(self, statement: object, params: dict[str, object]) -> _ScalarResult:
-        self.statement = str(statement)
-        self.params = params
-        return _ScalarResult()
+from app.repositories import sport_game_odds
 
 
 def _markets() -> list[dict[str, object]]:
@@ -36,23 +21,23 @@ def _markets() -> list[dict[str, object]]:
 
 
 def test_the_odds_api_request_scope_uses_only_nfl_model_markets() -> None:
-    assert nfl_odds.BASE_URL == "https://api.the-odds-api.com/v4"
-    assert nfl_odds.DEFAULT_SPORT == "americanfootball_nfl"
-    assert nfl_odds._odds_params("test-key") == {"apiKey": "test-key", "regions": "us", "markets": "h2h,spreads,totals", "oddsFormat": "american", "dateFormat": "iso"}
+    assert runner.BASE_URL == "https://api.the-odds-api.com/v4"
+    assert NflTheOddsApiSource.sport_key == "americanfootball_nfl"
+    assert runner.odds_params("test-key") == {"apiKey": "test-key", "regions": "us", "markets": "h2h,spreads,totals", "oddsFormat": "american", "dateFormat": "iso"}
 
 
 def test_pinnacle_names_the_book_instead_of_a_region() -> None:
-    params = nfl_odds._odds_params("test-key", pinnacle=True)
+    params = runner.odds_params("test-key", pinnacle=True)
 
     assert params["bookmakers"] == "pinnacle" and "regions" not in params
     assert params["markets"] == "h2h,spreads,totals"
 
 
 def test_the_odds_api_key_never_falls_back_to_tennis_key(monkeypatch) -> None:
-    monkeypatch.setattr(nfl_odds.settings, "the_odds_api_key", "")
-    monkeypatch.setattr(nfl_odds.settings, "odds_api_key", "tennis-only-key")
+    monkeypatch.setattr(settings, "the_odds_api_key", "")
+    monkeypatch.setattr(settings, "odds_api_key", "tennis-only-key")
     try:
-        nfl_odds._provider_key()
+        runner.provider_key()
     except RuntimeError as error:
         assert "THE_ODDS_API_KEY" in str(error)
     else:
@@ -85,26 +70,12 @@ def test_parse_game_markets_skips_malformed_or_incomplete_markets() -> None:
 
 
 def test_bookmaker_sets_uses_the_odds_api_book_keys() -> None:
-    assert nfl_odds._bookmaker_sets({"bookmakers": [{"key": "draftkings", "markets": _markets()}]}) == [("draftkings", _markets())]
+    assert runner.bookmaker_sets({"bookmakers": [{"key": "draftkings", "markets": _markets()}]}) == [("draftkings", _markets())]
 
 
 def test_remaining_requests_uses_the_odds_api_credit_header() -> None:
-    assert nfl_odds._remaining_requests({"x-requests-remaining": "497"}) == 497
-    assert nfl_odds._remaining_requests({}) is None
-
-
-def test_game_odds_snapshot_serializes_raw_market_as_jsonb() -> None:
-    session = _CapturingSession()
-    inserted_id = asyncio.run(
-        nfl_repo.insert_game_odds_snapshot(
-            cast(AsyncSession, session), 7, "draftkings", "moneyline", None,
-            "home", "away", -130, 110, 0.55, 0.45, {"key": "h2h"}, provider="the_odds_api_us",
-        )
-    )
-    assert inserted_id == 42
-    assert session.params["provider"] == "the_odds_api_us"
-    assert "CAST(:raw_json AS jsonb)" in session.statement
-    assert session.params["raw_json"] == json.dumps({"key": "h2h"})
+    assert runner.remaining_requests({"x-requests-remaining": "497"}) == 497
+    assert runner.remaining_requests({}) is None
 
 
 def _balance_of(remaining: int | None):
@@ -133,18 +104,18 @@ def test_run_persists_matched_markets_for_each_provider(monkeypatch) -> None:
     async def odds(*_: object) -> tuple[list[dict[str, object]], int | None]: return [event], 497
     providers: list[str] = []
 
-    async def insert(*args: object, provider: str) -> int:
-        providers.append(provider)
+    async def insert(_db: object, _sport: str, *args: object, **_: object) -> int:
+        providers.append(str(args[1]))
         stored.append(args)
         return len(stored)
 
-    monkeypatch.setattr(nfl_odds, "SessionLocal", lambda: Session())
-    monkeypatch.setattr(nfl_odds.httpx, "AsyncClient", lambda: Client())
+    monkeypatch.setattr(runner, "SessionLocal", lambda: Session())
+    monkeypatch.setattr(runner.httpx, "AsyncClient", lambda: Client())
     monkeypatch.setattr(nfl_repo, "get_upcoming_games", games)
-    monkeypatch.setattr(nfl_odds, "_fetch_odds", odds)
-    monkeypatch.setattr(nfl_odds, "_free_remaining", _balance_of(497))
-    monkeypatch.setattr(nfl_repo, "insert_game_odds_snapshot", insert)
-    monkeypatch.setattr(nfl_odds.settings, "the_odds_api_key", "test-key")
+    monkeypatch.setattr(runner, "fetch_odds", odds)
+    monkeypatch.setattr(runner, "free_remaining", _balance_of(497))
+    monkeypatch.setattr(sport_game_odds, "insert_snapshot", insert)
+    monkeypatch.setattr(settings, "the_odds_api_key", "test-key")
     assert asyncio.run(nfl_odds.run()) == {"matched": 1, "skipped": 0, "stored": 3}
     assert len(stored) == 3 and set(providers) == {"the_odds_api_us"}
     asyncio.run(nfl_odds.run(pinnacle=True))
@@ -188,18 +159,18 @@ def test_run_checks_kickoff_after_fetch(
                  "commence_time": "2026-10-18T17:00:00Z",
                  "bookmakers": [{"key": "pinnacle" if pinnacle else "draftkings", "markets": _markets()}]}], 497
 
-    async def insert(*_: object, provider: str) -> int:
+    async def insert(_db: object, _sport: str, _game_id: int, provider: str, *_: object, **__: object) -> int:
         stored.append(provider)
         return len(stored)
 
-    monkeypatch.setattr(nfl_odds, "datetime", Clock)
-    monkeypatch.setattr(nfl_odds, "SessionLocal", Session)
-    monkeypatch.setattr(nfl_odds.httpx, "AsyncClient", Client)
+    monkeypatch.setattr(runner, "_now", lambda: Clock.now(timezone.utc))
+    monkeypatch.setattr(runner, "SessionLocal", Session)
+    monkeypatch.setattr(runner.httpx, "AsyncClient", Client)
     monkeypatch.setattr(nfl_repo, "get_upcoming_games", games)
-    monkeypatch.setattr(nfl_odds, "_fetch_odds", odds)
-    monkeypatch.setattr(nfl_odds, "_free_remaining", _balance_of(497))
-    monkeypatch.setattr(nfl_repo, "insert_game_odds_snapshot", insert)
-    monkeypatch.setattr(nfl_odds.settings, "the_odds_api_key", "test-key")
+    monkeypatch.setattr(runner, "fetch_odds", odds)
+    monkeypatch.setattr(runner, "free_remaining", _balance_of(497))
+    monkeypatch.setattr(sport_game_odds, "insert_snapshot", insert)
+    monkeypatch.setattr(settings, "the_odds_api_key", "test-key")
 
     eligible = seconds_to_kickoff is None or seconds_to_kickoff > 0
     assert asyncio.run(nfl_odds.run(pinnacle=pinnacle, dry_run=dry_run)) == {
@@ -237,21 +208,21 @@ def _patch_provider(monkeypatch: pytest.MonkeyPatch, games: list[dict[str, objec
         async def __aexit__(self, *args: object): return None
 
         async def get(self, url: str, **_: object) -> _Response:
-            requested.append(url.removeprefix(nfl_odds.BASE_URL))
+            requested.append(url.removeprefix(runner.BASE_URL))
             return _Response([event] if url.endswith("/odds/") else [], remaining)
 
     async def upcoming(*_: object) -> list[dict[str, object]]:
         return games
 
-    async def insert(*_: object, provider: str) -> int:
+    async def insert(_db: object, _sport: str, _game_id: int, provider: str, *_: object, **__: object) -> int:
         stored.append(provider)
         return len(stored)
 
-    monkeypatch.setattr(nfl_odds, "SessionLocal", Session)
-    monkeypatch.setattr(nfl_odds.httpx, "AsyncClient", Client)
+    monkeypatch.setattr(runner, "SessionLocal", Session)
+    monkeypatch.setattr(runner.httpx, "AsyncClient", Client)
     monkeypatch.setattr(nfl_repo, "get_upcoming_games", upcoming)
-    monkeypatch.setattr(nfl_repo, "insert_game_odds_snapshot", insert)
-    monkeypatch.setattr(nfl_odds.settings, "the_odds_api_key", "test-key")
+    monkeypatch.setattr(sport_game_odds, "insert_snapshot", insert)
+    monkeypatch.setattr(settings, "the_odds_api_key", "test-key")
     return requested, stored
 
 

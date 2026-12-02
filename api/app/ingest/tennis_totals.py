@@ -19,8 +19,8 @@ import httpx
 from app.core.tennis_totals import BOOK_PREFERENCE, TennisTotal, match_stored, preferred_total
 from app.db.pool import SessionLocal
 from app.ingest.log_config import configure_ingest_logging
-from app.ingest.nba_odds import credit_gate
-from app.ingest.nfl_odds import BASE_URL, _provider_key, _remaining_requests
+from app.core.game_odds import credit_gate
+from app.ingest.game_odds_the_odds_api import BASE_URL, provider_key, remaining_requests
 from app.ingest.odds_api import _insert_odds, _load_upcoming
 
 logger = logging.getLogger("tennis_totals_ingest")
@@ -51,7 +51,7 @@ async def _get(client: httpx.AsyncClient, path: str, params: dict[str, str]) -> 
     response.raise_for_status()
     payload = response.json()
     rows = [row for row in payload if isinstance(row, dict)] if isinstance(payload, list) else []
-    return rows, _remaining_requests(response.headers)
+    return rows, remaining_requests(response.headers)
 
 
 def _failure(exc: httpx.HTTPError) -> str:
@@ -118,7 +118,7 @@ async def run(hours_ahead: int = 24, min_credits: int = DEFAULT_MIN_CREDITS, dry
             logger.info("No upcoming tennis matches in the next %dh, no provider call made", hours_ahead)
             return TotalsRun()
         async with httpx.AsyncClient() as client:
-            result = await collect_totals(client, _provider_key(), matches, min_credits)
+            result = await collect_totals(client, provider_key(), matches, min_credits)
         if not dry_run:
             for match_id, total in result.totals:
                 await _insert_odds(db, match_id, total.book, "total_games", total.over, total.under, total.line)

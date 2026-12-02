@@ -1,13 +1,14 @@
 import asyncio
 import datetime as dt
-import json
 from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.nba_odds import _TEAM_CODES, match_nba_game, odds_api_team_code
 from app.core.nba_season import NBA_TEAM_CODES
+from app.ingest import game_odds_the_odds_api as runner
 from app.ingest import nba_odds
+from app.services.nba.odds_source import NbaOddsSource
 from app.repositories import nba as nba_repo
 
 UTC = dt.timezone.utc
@@ -98,15 +99,9 @@ class _Client:
 
 
 def test_request_scope_is_nba_game_markets_only() -> None:
-    assert nba_odds.SPORT_KEY == "basketball_nba"
-    assert nba_odds._odds_params("k")["markets"] == "h2h,spreads,totals"
-    assert nba_odds._odds_params("k")["regions"] == "us"
-
-
-def test_credit_gate_never_spends_on_unknown_or_low_balance() -> None:
-    assert nba_odds.credit_gate(None, 100) is False
-    assert nba_odds.credit_gate(99, 100) is False
-    assert nba_odds.credit_gate(100, 100) is True
+    assert NbaOddsSource.sport_key == "basketball_nba"
+    assert runner.odds_params("k")["markets"] == "h2h,spreads,totals"
+    assert runner.odds_params("k")["regions"] == "us"
 
 
 def test_queries_carry_the_nba_literal_and_skip_preseason() -> None:
@@ -114,10 +109,6 @@ def test_queries_carry_the_nba_literal_and_skip_preseason() -> None:
     games = asyncio.run(nba_repo.get_upcoming_odds_games(cast(AsyncSession, session), 2))
     assert games == [{"game_id": 7, "start_utc": TIP, "home_team": "DET", "away_team": "BOS"}]
     assert "g.sport = 'nba'" in session.statement and "'PRE'" not in session.statement
-    assert asyncio.run(nba_repo.insert_game_odds_snapshot(cast(AsyncSession, session), 7, "draftkings", "moneyline", None, "home", "away", -130, 110, 0.55, 0.45, {"key": "h2h"}, provider="the_odds_api_us")) == 42
-    assert session.params["provider"] == "the_odds_api_us"
-    assert "'nba', :game_id" in session.statement
-    assert session.params["raw_json"] == json.dumps({"key": "h2h"})
 
 
 def _patch_run(monkeypatch, games: list[dict[str, object]], remaining: int | None) -> list[str]:
@@ -134,12 +125,12 @@ def _patch_run(monkeypatch, games: list[dict[str, object]], remaining: int | Non
         calls.append("odds")
         return [], remaining
 
-    monkeypatch.setattr(nba_odds, "SessionLocal", _CapturingSession)
-    monkeypatch.setattr(nba_odds.httpx, "AsyncClient", _Client)
-    monkeypatch.setattr(nba_odds.nba_repo, "get_upcoming_odds_games", upcoming)
-    monkeypatch.setattr(nba_odds, "_provider_key", lambda: "k")
-    monkeypatch.setattr(nba_odds, "_free_remaining", free)
-    monkeypatch.setattr(nba_odds, "_fetch_odds", paid)
+    monkeypatch.setattr(runner, "SessionLocal", _CapturingSession)
+    monkeypatch.setattr(runner.httpx, "AsyncClient", _Client)
+    monkeypatch.setattr(nba_repo, "get_upcoming_odds_games", upcoming)
+    monkeypatch.setattr(runner, "provider_key", lambda: "k")
+    monkeypatch.setattr(runner, "free_remaining", free)
+    monkeypatch.setattr(runner, "fetch_odds", paid)
     return calls
 
 

@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 from datetime import datetime, timedelta
 from math import isfinite
 from typing import Literal, get_args
 
+from app.core.game_odds import GameMarket, event_start
 from app.core.nhl_names import fold_name
 from app.core.odds import decimal_to_american, devig_two_way, near_even_rungs
 
@@ -30,33 +30,10 @@ NhlBook = Literal["draftkings", "fanduel", "bet365"]
 NHL_ODDS_BOOKS: tuple[str, ...] = get_args(NhlBook)
 
 
-@dataclass(frozen=True)
-class NhlGameMarket:
-    market: str
-    line: float | None
-    first_side: str
-    second_side: str
-    first_odds: int
-    second_odds: int
-    first_market_prob: float
-    second_market_prob: float
-    raw_market: dict[str, object]
-
-
 def provider_team_code(name: object) -> str | None:
     if not isinstance(name, str):
         return None
     return _TEAM_CODES.get(" ".join(fold_name(name).casefold().split()))
-
-
-def event_start(value: object) -> datetime | None:
-    if not isinstance(value, str):
-        return None
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return parsed if parsed.utcoffset() is not None else None
 
 
 def match_nhl_game(
@@ -131,7 +108,7 @@ def _priced_rungs(raw: Mapping[str, object], name: str) -> list[tuple[float, flo
     return priced
 
 
-def _parse_market(raw: Mapping[str, object], name: str, homes_agree: bool) -> NhlGameMarket | None:
+def _parse_market(raw: Mapping[str, object], name: str, homes_agree: bool) -> GameMarket | None:
     priced = _priced_rungs(raw, name)
     if not _full_game(raw) or not priced:
         return None
@@ -151,15 +128,15 @@ def _parse_market(raw: Mapping[str, object], name: str, homes_agree: bool) -> Nh
         first, second = second, first
         line = None if line is None else -line
     p1, p2 = devig_two_way(1 / first, 1 / second)
-    return NhlGameMarket(
+    return GameMarket(
         _MARKETS[name], line, *sides, decimal_to_american(first), decimal_to_american(second),
         p1, p2, raw_market,
     )
 
 
-def parse_nhl_game_markets(markets: Sequence[object], homes_agree: bool) -> list[NhlGameMarket]:
+def parse_nhl_game_markets(markets: Sequence[object], homes_agree: bool) -> list[GameMarket]:
     """Parse one book; discard conflicting duplicate markets and preserve raw orientation."""
-    rows: dict[str, NhlGameMarket] = {}
+    rows: dict[str, GameMarket] = {}
     conflicts: set[str] = set()
     for raw in markets:
         if not isinstance(raw, Mapping):

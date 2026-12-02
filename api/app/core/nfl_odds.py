@@ -1,25 +1,12 @@
 """Pure parsing and orientation for The Odds API NFL game-odds markets."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import date
 from math import isfinite
 from typing import Mapping
 
+from app.core.game_odds import GameMarket
 from app.core.odds import implied_prob_from_american
-
-
-@dataclass(frozen=True)
-class NflGameMarket:
-    market: str
-    line: float | None
-    first_side: str
-    second_side: str
-    first_odds: int
-    second_odds: int
-    first_market_prob: float
-    second_market_prob: float
-    raw_market: dict[str, object]
 
 
 _TEAM_CODES = {
@@ -60,13 +47,13 @@ def _number(value: object) -> float | None:
     return number if isfinite(number) else None
 
 
-def _market(market: str, line: float | None, first_side: str, second_side: str, first_price: object, second_price: object, raw_market: Mapping[str, object]) -> NflGameMarket | None:
+def _market(market: str, line: float | None, first_side: str, second_side: str, first_price: object, second_price: object, raw_market: Mapping[str, object]) -> GameMarket | None:
     first_number, second_number = _number(first_price), _number(second_price)
     if first_number is None or second_number is None or first_number == 0 or second_number == 0 or abs(first_number) < 100 or abs(second_number) < 100:
         return None
     first_odds, second_odds = round(first_number), round(second_number)
     first_probability, second_probability = implied_prob_from_american(first_odds, second_odds)
-    return NflGameMarket(market, line, first_side, second_side, first_odds, second_odds, first_probability, second_probability, dict(raw_market))
+    return GameMarket(market, line, first_side, second_side, first_odds, second_odds, first_probability, second_probability, dict(raw_market))
 
 
 def _outcomes(raw_market: Mapping[str, object]) -> dict[str, Mapping[str, object]]:
@@ -76,11 +63,11 @@ def _outcomes(raw_market: Mapping[str, object]) -> dict[str, Mapping[str, object
     return {" ".join(str(item.get("name")).casefold().split()): item for item in outcomes if isinstance(item, Mapping) and isinstance(item.get("name"), str)}
 
 
-def parse_game_markets(markets: list[Mapping[str, object]], provider_home_is_nfl_home: bool, provider_home_team: str, provider_away_team: str) -> list[NflGameMarket]:
+def parse_game_markets(markets: list[Mapping[str, object]], provider_home_is_nfl_home: bool, provider_home_team: str, provider_away_team: str) -> list[GameMarket]:
     """Parse The Odds API primary markets into stable NFL game-odds snapshots."""
     home_name = " ".join((provider_home_team if provider_home_is_nfl_home else provider_away_team).casefold().split())
     away_name = " ".join((provider_away_team if provider_home_is_nfl_home else provider_home_team).casefold().split())
-    parsed: list[NflGameMarket] = []
+    parsed: list[GameMarket] = []
     for raw_market in markets:
         outcomes = _outcomes(raw_market)
         key = str(raw_market.get("key") or "").casefold()

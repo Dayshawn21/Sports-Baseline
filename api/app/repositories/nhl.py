@@ -1,7 +1,6 @@
 """NHL persistence on shared sport tables and NHL-only box-score tables."""
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -10,7 +9,6 @@ from typing import Literal, TypeVar, cast
 from sqlalchemy import RowMapping, bindparam, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.nhl_odds import NHL_ODDS_BOOKS, NhlGameMarket
 from app.core.nhl_player_values import NHL_FIRST_HISTORY_SEASON
 from app.core.nhl_records import NhlResult
 from app.core.nhl_projection_backtest import REFERENCE_GAMES, SERVED_GAME_TYPES, NhlHistoryRow
@@ -202,35 +200,6 @@ async def get_upcoming_games(
         ORDER BY g.start_utc, g.id
     """), {"now": reference, "until": reference + timedelta(days=days_ahead)})
     return [dict(row) for row in rows.mappings()]
-
-
-async def insert_game_odds_snapshot(
-    db: AsyncSession, game_id: int, book: str, market: NhlGameMarket, *, event_id: int,
-) -> int | None:
-    """Append an Odds-API.io snapshot, or skip a game no longer eligible."""
-    if book not in NHL_ODDS_BOOKS:
-        raise ValueError("NHL odds book must be draftkings, fanduel or bet365")
-    row = await db.execute(text("""
-        INSERT INTO sport_game_odds (
-            sport, game_id, provider, book, market, line, first_side, second_side,
-            first_odds, second_odds, first_market_prob, second_market_prob, raw_json, fetched_at
-        )
-        SELECT 'nhl', g.id, 'odds_api_io', :book, :market, :line, :first_side, :second_side,
-               :first_odds, :second_odds, :first_market_prob, :second_market_prob,
-               CAST(:raw_json AS jsonb), statement_timestamp()
-        FROM sport_games g
-        WHERE g.id = :game_id AND g.sport = 'nhl'
-          AND g.game_type IN ('REG', 'PST') AND g.status = 'scheduled'
-          AND g.start_utc > statement_timestamp()
-        RETURNING id
-    """), {
-        "game_id": game_id, "book": book, "market": market.market, "line": market.line,
-        "first_side": market.first_side, "second_side": market.second_side,
-        "first_odds": market.first_odds, "second_odds": market.second_odds,
-        "first_market_prob": market.first_market_prob, "second_market_prob": market.second_market_prob,
-        "raw_json": json.dumps({**market.raw_market, "event_id": event_id}, allow_nan=False),
-    })
-    return row.scalar_one_or_none()
 
 
 async def get_game_dates(db: AsyncSession) -> list[date]:

@@ -9,7 +9,9 @@ import httpx
 import pytest
 
 from app.core.nhl_odds import parse_nhl_game_markets, provider_team_code
+from app.ingest import game_odds_io as runner
 from app.ingest import nhl_odds_io as ingest
+from app.repositories import nhl as nhl_repo
 
 NOW = datetime(2026, 10, 23, 20, tzinfo=UTC)
 EVENT = json.loads((Path(__file__).parent / "fixtures" / "odds_api_io_nhl_event.json").read_text())
@@ -37,12 +39,12 @@ class Harness:
         self.insert = AsyncMock(return_value=501)
         self.read = AsyncMock(return_value=games if games is not None else [GAME])
         client_factory = httpx.AsyncClient
-        monkeypatch.setattr(ingest, "SessionLocal", lambda: self.session)
-        monkeypatch.setattr(ingest.nhl_repo, "get_upcoming_games", self.read)
-        monkeypatch.setattr(ingest.nhl_repo, "insert_game_odds_snapshot", self.insert)
-        monkeypatch.setattr(ingest, "_now", lambda: NOW)
-        monkeypatch.setattr(ingest.settings, "odds_api_key", "test-secret")
-        monkeypatch.setattr(ingest.httpx, "AsyncClient", lambda: client_factory(transport=httpx.MockTransport(self.handle)))
+        monkeypatch.setattr(runner, "SessionLocal", lambda: self.session)
+        monkeypatch.setattr(nhl_repo, "get_upcoming_games", self.read)
+        monkeypatch.setattr(runner.sport_game_odds, "insert_snapshot", self.insert)
+        monkeypatch.setattr(runner, "_now", lambda: NOW)
+        monkeypatch.setattr(runner.settings, "odds_api_key", "test-secret")
+        monkeypatch.setattr(runner.httpx, "AsyncClient", lambda: client_factory(transport=httpx.MockTransport(self.handle)))
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -89,15 +91,15 @@ def test_write_mode_passes_oriented_rows_and_event_provenance(monkeypatch) -> No
     counts = asyncio.run(ingest.run())
     assert counts["written"] == 6
     args, kwargs = harness.insert.await_args_list[0]
-    assert args[:3] == (harness.session, 7, "draftkings")
-    assert (args[3].first_odds, args[3].second_odds) == (130, -154)
-    assert kwargs == {"event_id": 1001}
+    assert args[:5] == (harness.session, "nhl", 7, "odds_api_io", "draftkings")
+    assert (args[5].first_odds, args[5].second_odds) == (130, -154)
+    assert kwargs == {"game_types": ("REG", "PST"), "event_id": 1001, "books": ("draftkings", "fanduel", "bet365")}
     harness.session.commit.assert_awaited_once()
 
 
 def test_no_games_makes_no_http_requests_and_needs_no_key(monkeypatch) -> None:
     harness = Harness(monkeypatch, games=[])
-    monkeypatch.setattr(ingest.settings, "odds_api_key", "")
+    monkeypatch.setattr(runner.settings, "odds_api_key", "")
     counts = asyncio.run(ingest.run())
     assert counts == {"requests": 0, "matched": 0, "candidates": 0, "written": 0}
     assert harness.requests == []
@@ -177,7 +179,7 @@ def test_changed_response_identity_is_rejected(monkeypatch, changes) -> None:
 def test_game_that_starts_during_fetch_is_skipped(monkeypatch) -> None:
     harness = Harness(monkeypatch)
     times = iter([NOW, GAME["start_utc"]])
-    monkeypatch.setattr(ingest, "_now", lambda: next(times, GAME["start_utc"]))
+    monkeypatch.setattr(runner, "_now", lambda: next(times, GAME["start_utc"]))
     counts = asyncio.run(ingest.run())
     assert counts["started_before_write"] == 6 and counts["written"] == 0
     harness.insert.assert_not_awaited()
@@ -284,7 +286,7 @@ def test_invalid_cli_bounds_fail_before_database_or_http(monkeypatch, kwargs) ->
 
 def test_missing_key_fails_before_provider_call(monkeypatch) -> None:
     harness = Harness(monkeypatch)
-    monkeypatch.setattr(ingest.settings, "odds_api_key", "")
+    monkeypatch.setattr(runner.settings, "odds_api_key", "")
     with pytest.raises(ValueError, match="ODDS_API_KEY"):
         asyncio.run(ingest.run(dry_run=True))
     assert harness.requests == []

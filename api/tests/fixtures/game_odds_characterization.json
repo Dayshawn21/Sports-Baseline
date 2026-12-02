@@ -1,0 +1,894 @@
+{
+ "nba_the_odds_api_us": {
+  "counts": {
+   "matched": 2,
+   "started": 1,
+   "stored": 4,
+   "unmatched": 1
+  },
+  "requests": [
+   {
+    "params": {},
+    "path": "/v4/sports"
+   },
+   {
+    "params": {
+     "dateFormat": "iso",
+     "markets": "h2h,spreads,totals",
+     "oddsFormat": "american",
+     "regions": "us"
+    },
+    "path": "/v4/sports/basketball_nba/odds/"
+   }
+  ],
+  "rows": [
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.3698979591836735,
+    "first_odds": 160,
+    "first_side": "home",
+    "game_id": 21,
+    "line": null,
+    "market": "moneyline",
+    "provider": "the_odds_api_us",
+    "raw_json": {
+     "key": "h2h",
+     "outcomes": [
+      {
+       "name": "Detroit Pistons",
+       "price": 160
+      },
+      {
+       "name": "Boston Celtics",
+       "price": -190
+      }
+     ]
+    },
+    "second_market_prob": 0.6301020408163266,
+    "second_odds": -190,
+    "second_side": "away",
+    "sport": "nba"
+   },
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.5,
+    "first_odds": -110,
+    "first_side": "home",
+    "game_id": 21,
+    "line": 4.5,
+    "market": "spread",
+    "provider": "the_odds_api_us",
+    "raw_json": {
+     "key": "spreads",
+     "outcomes": [
+      {
+       "name": "Detroit Pistons",
+       "point": 4.5,
+       "price": -110
+      },
+      {
+       "name": "Boston Celtics",
+       "point": -4.5,
+       "price": -110
+      }
+     ]
+    },
+    "second_market_prob": 0.5,
+    "second_odds": -110,
+    "second_side": "away",
+    "sport": "nba"
+   },
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.5,
+    "first_odds": -110,
+    "first_side": "over",
+    "game_id": 21,
+    "line": 221.5,
+    "market": "total",
+    "provider": "the_odds_api_us",
+    "raw_json": {
+     "key": "totals",
+     "outcomes": [
+      {
+       "name": "Over",
+       "point": 221.5,
+       "price": -110
+      },
+      {
+       "name": "Under",
+       "point": 221.5,
+       "price": -110
+      }
+     ]
+    },
+    "second_market_prob": 0.5,
+    "second_odds": -110,
+    "second_side": "under",
+    "sport": "nba"
+   },
+   {
+    "book": "fanduel",
+    "first_market_prob": 0.4222972972972973,
+    "first_odds": 128,
+    "first_side": "home",
+    "game_id": 22,
+    "line": null,
+    "market": "moneyline",
+    "provider": "the_odds_api_us",
+    "raw_json": {
+     "key": "h2h",
+     "outcomes": [
+      {
+       "name": "Golden State Warriors",
+       "price": -150
+      },
+      {
+       "name": "Los Angeles Lakers",
+       "price": 128
+      }
+     ]
+    },
+    "second_market_prob": 0.5777027027027027,
+    "second_odds": -150,
+    "second_side": "away",
+    "sport": "nba"
+   }
+  ]
+ },
+ "nfl_odds_api_io": {
+  "counts": {
+   "candidate_draftkings_moneyline": 1,
+   "candidate_draftkings_spread": 1,
+   "candidate_draftkings_total": 1,
+   "candidates": 3,
+   "conflicting_event": 0,
+   "conflicting_game": 0,
+   "matched": 1,
+   "missing_book_fanduel": 1,
+   "missing_event": 0,
+   "requests": 2,
+   "requests_remaining": 98,
+   "started": 1,
+   "unmatched": 1,
+   "unsupported_or_malformed_book": 1,
+   "written": 3
+  },
+  "requests": [
+   {
+    "params": {
+     "sport": "american-football"
+    },
+    "path": "/v3/events"
+   },
+   {
+    "params": {
+     "bookmakers": "DraftKings,FanDuel",
+     "eventIds": "71515872"
+    },
+    "path": "/v3/odds/multi"
+   }
+  ],
+  "rows": [
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.7917383820998279,
+    "first_odds": -476,
+    "first_side": "home",
+    "game_id": 31,
+    "line": null,
+    "market": "moneyline",
+    "provider": "odds_api_io",
+    "raw_json": {
+     "event_id": 71515872,
+     "name": "ML",
+     "odds": [
+      {
+       "away": "4.60",
+       "home": "1.21"
+      }
+     ],
+     "rungs": 1,
+     "updatedAt": "2026-10-07T15:12:55.378Z"
+    },
+    "second_market_prob": 0.20826161790017214,
+    "second_odds": 360,
+    "second_side": "away",
+    "sport": "nfl"
+   },
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.5118110236220472,
+    "first_odds": -116,
+    "first_side": "home",
+    "game_id": 31,
+    "line": -8.5,
+    "market": "spread",
+    "provider": "odds_api_io",
+    "raw_json": {
+     "event_id": 71515872,
+     "name": "Spread",
+     "odds": [
+      {
+       "away": "1.95",
+       "hdp": -8.5,
+       "home": "1.86"
+      }
+     ],
+     "rungs": 1,
+     "updatedAt": "2026-10-07T15:12:55.378Z"
+    },
+    "second_market_prob": 0.48818897637795283,
+    "second_odds": -105,
+    "second_side": "away",
+    "sport": "nfl"
+   },
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.5118110236220472,
+    "first_odds": -116,
+    "first_side": "over",
+    "game_id": 31,
+    "line": 47.5,
+    "market": "total",
+    "provider": "odds_api_io",
+    "raw_json": {
+     "event_id": 71515872,
+     "name": "Totals",
+     "odds": [
+      {
+       "hdp": 47.5,
+       "over": "1.86",
+       "under": "1.95"
+      }
+     ],
+     "rungs": 1,
+     "updatedAt": "2026-10-06T12:01:45.159Z"
+    },
+    "second_market_prob": 0.48818897637795283,
+    "second_odds": -105,
+    "second_side": "under",
+    "sport": "nfl"
+   }
+  ]
+ },
+ "nfl_the_odds_api_pinnacle": {
+  "counts": {
+   "matched": 2,
+   "skipped": 2,
+   "stored": 7
+  },
+  "requests": [
+   {
+    "params": {},
+    "path": "/v4/sports"
+   },
+   {
+    "params": {
+     "bookmakers": "pinnacle",
+     "dateFormat": "iso",
+     "markets": "h2h,spreads,totals",
+     "oddsFormat": "american"
+    },
+    "path": "/v4/sports/americanfootball_nfl/odds/"
+   }
+  ],
+  "rows": [
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.5427435387673957,
+    "first_odds": -130,
+    "first_side": "home",
+    "game_id": 11,
+    "line": null,
+    "market": "moneyline",
+    "provider": "the_odds_api_eu",
+    "raw_json": {
+     "key": "h2h",
+     "outcomes": [
+      {
+       "name": "Dallas Cowboys",
+       "price": -130
+      },
+      {
+       "name": "Chicago Bears",
+       "price": 110
+      }
+     ]
+    },
+    "second_market_prob": 0.4572564612326044,
+    "second_odds": 110,
+    "second_side": "away",
+    "sport": "nfl"
+   },
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.5,
+    "first_odds": -110,
+    "first_side": "home",
+    "game_id": 11,
+    "line": -3.5,
+    "market": "spread",
+    "provider": "the_odds_api_eu",
+    "raw_json": {
+     "key": "spreads",
+     "outcomes": [
+      {
+       "name": "Dallas Cowboys",
+       "point": -3.5,
+       "price": -110
+      },
+      {
+       "name": "Chicago Bears",
+       "point": 3.5,
+       "price": -110
+      }
+     ]
+    },
+    "second_market_prob": 0.5,
+    "second_odds": -110,
+    "second_side": "away",
+    "sport": "nfl"
+   },
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.4891657638136511,
+    "first_odds": -105,
+    "first_side": "over",
+    "game_id": 11,
+    "line": 44.5,
+    "market": "total",
+    "provider": "the_odds_api_eu",
+    "raw_json": {
+     "key": "totals",
+     "outcomes": [
+      {
+       "name": "Over",
+       "point": 44.5,
+       "price": -105
+      },
+      {
+       "name": "Under",
+       "point": 44.5,
+       "price": -115
+      }
+     ]
+    },
+    "second_market_prob": 0.5108342361863488,
+    "second_odds": -115,
+    "second_side": "under",
+    "sport": "nfl"
+   },
+   {
+    "book": "fanduel",
+    "first_market_prob": 0.548332303891291,
+    "first_odds": -134,
+    "first_side": "home",
+    "game_id": 11,
+    "line": null,
+    "market": "moneyline",
+    "provider": "the_odds_api_eu",
+    "raw_json": {
+     "key": "h2h",
+     "outcomes": [
+      {
+       "name": "Chicago Bears",
+       "price": 112
+      },
+      {
+       "name": "Dallas Cowboys",
+       "price": -134
+      }
+     ]
+    },
+    "second_market_prob": 0.45166769610870916,
+    "second_odds": 112,
+    "second_side": "away",
+    "sport": "nfl"
+   },
+   {
+    "book": "fanduel",
+    "first_market_prob": 0.5,
+    "first_odds": -110,
+    "first_side": "over",
+    "game_id": 11,
+    "line": 45.0,
+    "market": "total",
+    "provider": "the_odds_api_eu",
+    "raw_json": {
+     "key": "totals",
+     "outcomes": [
+      {
+       "name": "Under",
+       "point": 45.0,
+       "price": -110
+      },
+      {
+       "name": "Over",
+       "point": 45.0,
+       "price": -110
+      }
+     ]
+    },
+    "second_market_prob": 0.5,
+    "second_odds": -110,
+    "second_side": "under",
+    "sport": "nfl"
+   },
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.6140350877192983,
+    "first_odds": -175,
+    "first_side": "home",
+    "game_id": 12,
+    "line": null,
+    "market": "moneyline",
+    "provider": "the_odds_api_eu",
+    "raw_json": {
+     "key": "h2h",
+     "outcomes": [
+      {
+       "name": "Green Bay Packers",
+       "price": 150
+      },
+      {
+       "name": "Detroit Lions",
+       "price": -175
+      }
+     ]
+    },
+    "second_market_prob": 0.3859649122807018,
+    "second_odds": 150,
+    "second_side": "away",
+    "sport": "nfl"
+   },
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.5043297540699688,
+    "first_odds": -112,
+    "first_side": "home",
+    "game_id": 12,
+    "line": -3.5,
+    "market": "spread",
+    "provider": "the_odds_api_eu",
+    "raw_json": {
+     "key": "spreads",
+     "outcomes": [
+      {
+       "name": "Green Bay Packers",
+       "point": 3.5,
+       "price": -108
+      },
+      {
+       "name": "Detroit Lions",
+       "point": -3.5,
+       "price": -112
+      }
+     ]
+    },
+    "second_market_prob": 0.4956702459300312,
+    "second_odds": -108,
+    "second_side": "away",
+    "sport": "nfl"
+   }
+  ]
+ },
+ "nfl_the_odds_api_us": {
+  "counts": {
+   "matched": 2,
+   "skipped": 2,
+   "stored": 7
+  },
+  "requests": [
+   {
+    "params": {},
+    "path": "/v4/sports"
+   },
+   {
+    "params": {
+     "dateFormat": "iso",
+     "markets": "h2h,spreads,totals",
+     "oddsFormat": "american",
+     "regions": "us"
+    },
+    "path": "/v4/sports/americanfootball_nfl/odds/"
+   }
+  ],
+  "rows": [
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.5427435387673957,
+    "first_odds": -130,
+    "first_side": "home",
+    "game_id": 11,
+    "line": null,
+    "market": "moneyline",
+    "provider": "the_odds_api_us",
+    "raw_json": {
+     "key": "h2h",
+     "outcomes": [
+      {
+       "name": "Dallas Cowboys",
+       "price": -130
+      },
+      {
+       "name": "Chicago Bears",
+       "price": 110
+      }
+     ]
+    },
+    "second_market_prob": 0.4572564612326044,
+    "second_odds": 110,
+    "second_side": "away",
+    "sport": "nfl"
+   },
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.5,
+    "first_odds": -110,
+    "first_side": "home",
+    "game_id": 11,
+    "line": -3.5,
+    "market": "spread",
+    "provider": "the_odds_api_us",
+    "raw_json": {
+     "key": "spreads",
+     "outcomes": [
+      {
+       "name": "Dallas Cowboys",
+       "point": -3.5,
+       "price": -110
+      },
+      {
+       "name": "Chicago Bears",
+       "point": 3.5,
+       "price": -110
+      }
+     ]
+    },
+    "second_market_prob": 0.5,
+    "second_odds": -110,
+    "second_side": "away",
+    "sport": "nfl"
+   },
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.4891657638136511,
+    "first_odds": -105,
+    "first_side": "over",
+    "game_id": 11,
+    "line": 44.5,
+    "market": "total",
+    "provider": "the_odds_api_us",
+    "raw_json": {
+     "key": "totals",
+     "outcomes": [
+      {
+       "name": "Over",
+       "point": 44.5,
+       "price": -105
+      },
+      {
+       "name": "Under",
+       "point": 44.5,
+       "price": -115
+      }
+     ]
+    },
+    "second_market_prob": 0.5108342361863488,
+    "second_odds": -115,
+    "second_side": "under",
+    "sport": "nfl"
+   },
+   {
+    "book": "fanduel",
+    "first_market_prob": 0.548332303891291,
+    "first_odds": -134,
+    "first_side": "home",
+    "game_id": 11,
+    "line": null,
+    "market": "moneyline",
+    "provider": "the_odds_api_us",
+    "raw_json": {
+     "key": "h2h",
+     "outcomes": [
+      {
+       "name": "Chicago Bears",
+       "price": 112
+      },
+      {
+       "name": "Dallas Cowboys",
+       "price": -134
+      }
+     ]
+    },
+    "second_market_prob": 0.45166769610870916,
+    "second_odds": 112,
+    "second_side": "away",
+    "sport": "nfl"
+   },
+   {
+    "book": "fanduel",
+    "first_market_prob": 0.5,
+    "first_odds": -110,
+    "first_side": "over",
+    "game_id": 11,
+    "line": 45.0,
+    "market": "total",
+    "provider": "the_odds_api_us",
+    "raw_json": {
+     "key": "totals",
+     "outcomes": [
+      {
+       "name": "Under",
+       "point": 45.0,
+       "price": -110
+      },
+      {
+       "name": "Over",
+       "point": 45.0,
+       "price": -110
+      }
+     ]
+    },
+    "second_market_prob": 0.5,
+    "second_odds": -110,
+    "second_side": "under",
+    "sport": "nfl"
+   },
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.6140350877192983,
+    "first_odds": -175,
+    "first_side": "home",
+    "game_id": 12,
+    "line": null,
+    "market": "moneyline",
+    "provider": "the_odds_api_us",
+    "raw_json": {
+     "key": "h2h",
+     "outcomes": [
+      {
+       "name": "Green Bay Packers",
+       "price": 150
+      },
+      {
+       "name": "Detroit Lions",
+       "price": -175
+      }
+     ]
+    },
+    "second_market_prob": 0.3859649122807018,
+    "second_odds": 150,
+    "second_side": "away",
+    "sport": "nfl"
+   },
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.5043297540699688,
+    "first_odds": -112,
+    "first_side": "home",
+    "game_id": 12,
+    "line": -3.5,
+    "market": "spread",
+    "provider": "the_odds_api_us",
+    "raw_json": {
+     "key": "spreads",
+     "outcomes": [
+      {
+       "name": "Green Bay Packers",
+       "point": 3.5,
+       "price": -108
+      },
+      {
+       "name": "Detroit Lions",
+       "point": -3.5,
+       "price": -112
+      }
+     ]
+    },
+    "second_market_prob": 0.4956702459300312,
+    "second_odds": -108,
+    "second_side": "away",
+    "sport": "nfl"
+   }
+  ]
+ },
+ "nhl_odds_api_io": {
+  "counts": {
+   "candidate_draftkings_moneyline": 1,
+   "candidate_draftkings_spread": 1,
+   "candidate_draftkings_total": 1,
+   "candidate_fanduel_moneyline": 1,
+   "candidate_fanduel_spread": 1,
+   "candidate_fanduel_total": 1,
+   "candidates": 6,
+   "conflicting_event": 0,
+   "conflicting_game": 0,
+   "matched": 1,
+   "missing_event": 0,
+   "requests": 2,
+   "requests_remaining": 98,
+   "started": 1,
+   "unsupported_or_malformed_book": 1,
+   "written": 6
+  },
+  "requests": [
+   {
+    "params": {
+     "sport": "ice-hockey"
+    },
+    "path": "/v3/events"
+   },
+   {
+    "params": {
+     "bookmakers": "DraftKings,FanDuel",
+     "eventIds": "1001"
+    },
+    "path": "/v3/odds/multi"
+   }
+  ],
+  "rows": [
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.5822784810126582,
+    "first_odds": -154,
+    "first_side": "home",
+    "game_id": 41,
+    "line": null,
+    "market": "moneyline",
+    "provider": "odds_api_io",
+    "raw_json": {
+     "event_id": 1001,
+     "name": "ML",
+     "odds": [
+      {
+       "away": 2.3,
+       "home": 1.65
+      }
+     ],
+     "period": "full-game",
+     "updatedAt": null
+    },
+    "second_market_prob": 0.4177215189873418,
+    "second_odds": 130,
+    "second_side": "away",
+    "sport": "nhl"
+   },
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.40740740740740744,
+    "first_odds": 140,
+    "first_side": "home",
+    "game_id": 41,
+    "line": -1.5,
+    "market": "spread",
+    "provider": "odds_api_io",
+    "raw_json": {
+     "event_id": 1001,
+     "name": "Spread",
+     "odds": [
+      {
+       "away": 1.65,
+       "hdp": -1.5,
+       "home": 2.4
+      }
+     ],
+     "period": "full-game",
+     "updatedAt": null
+    },
+    "second_market_prob": 0.5925925925925927,
+    "second_odds": -154,
+    "second_side": "away",
+    "sport": "nhl"
+   },
+   {
+    "book": "draftkings",
+    "first_market_prob": 0.5064935064935064,
+    "first_odds": -111,
+    "first_side": "over",
+    "game_id": 41,
+    "line": 6.0,
+    "market": "total",
+    "provider": "odds_api_io",
+    "raw_json": {
+     "event_id": 1001,
+     "name": "Totals",
+     "odds": [
+      {
+       "hdp": 6.0,
+       "over": 1.9,
+       "under": 1.95
+      }
+     ],
+     "period": "full-game",
+     "updatedAt": null
+    },
+    "second_market_prob": 0.49350649350649356,
+    "second_odds": -105,
+    "second_side": "under",
+    "sport": "nhl"
+   },
+   {
+    "book": "fanduel",
+    "first_market_prob": 0.48262346485497776,
+    "first_odds": -102,
+    "first_side": "home",
+    "game_id": 41,
+    "line": null,
+    "market": "moneyline",
+    "provider": "odds_api_io",
+    "raw_json": {
+     "event_id": 1001,
+     "name": "ML",
+     "odds": [
+      {
+       "away": 1.847,
+       "home": 1.98
+      }
+     ],
+     "period": "full-game",
+     "updatedAt": "2026-10-27T15:24:14.277Z"
+    },
+    "second_market_prob": 0.5173765351450221,
+    "second_odds": -118,
+    "second_side": "away",
+    "sport": "nhl"
+   },
+   {
+    "book": "fanduel",
+    "first_market_prob": 0.6877113866967306,
+    "first_odds": -260,
+    "first_side": "home",
+    "game_id": 41,
+    "line": 1.5,
+    "market": "spread",
+    "provider": "odds_api_io",
+    "raw_json": {
+     "event_id": 1001,
+     "name": "Spread",
+     "odds": [
+      {
+       "away": 3.05,
+       "hdp": 1.5,
+       "home": 1.385
+      }
+     ],
+     "period": "full-game",
+     "updatedAt": "2026-10-27T15:24:35.363Z"
+    },
+    "second_market_prob": 0.3122886133032695,
+    "second_odds": 205,
+    "second_side": "away",
+    "sport": "nhl"
+   },
+   {
+    "book": "fanduel",
+    "first_market_prob": 0.53799947767041,
+    "first_odds": -130,
+    "first_side": "over",
+    "game_id": 41,
+    "line": 5.5,
+    "market": "total",
+    "provider": "odds_api_io",
+    "raw_json": {
+     "event_id": 1001,
+     "name": "Totals",
+     "odds": [
+      {
+       "hdp": 5.5,
+       "over": 1.769,
+       "under": 2.06
+      }
+     ],
+     "period": "full-game",
+     "updatedAt": "2026-10-27T15:24:35.363Z"
+    },
+    "second_market_prob": 0.46200052232958994,
+    "second_odds": 106,
+    "second_side": "under",
+    "sport": "nhl"
+   }
+  ]
+ }
+}

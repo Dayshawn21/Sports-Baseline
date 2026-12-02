@@ -654,16 +654,6 @@ def test_shared_table_upserts_write_nfl_rows_on_the_sport_scoped_key(write, inse
     assert "nfl_" not in session.statement
 
 
-def test_game_odds_insert_stays_on_nfl_rows() -> None:
-    session = _RecordingSession()
-
-    asyncio.run(nfl_repository.insert_game_odds_snapshot(
-        cast(AsyncSession, session), 9, "draftkings", "spread", -3.5, "home", "away", -110, -110, 0.5, 0.5, None, provider="the_odds_api_us",
-    ))
-    assert "INSERT INTO sport_game_odds (\n                sport, game_id," in session.statement
-    assert "'nfl', :game_id" in session.statement
-
-
 def test_game_line_games_share_the_elo_order_and_carry_nullable_closing_lines() -> None:
     session = _NoParamsSession([
         ("2025_01_DAL_PHI", 2025, 1, "PHI", "DAL", 24, 20, 8.5, 47.5, -425, 330, "outdoors", 75, 11, 7, 7),

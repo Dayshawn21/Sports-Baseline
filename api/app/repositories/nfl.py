@@ -323,53 +323,6 @@ async def insert_player_prop_odds_snapshot(
     )
 
 
-async def insert_game_odds_snapshot(
-    db: AsyncSession,
-    game_id: int,
-    book: str,
-    market: str,
-    line: float | None,
-    first_side: str,
-    second_side: str,
-    first_odds: int,
-    second_odds: int,
-    first_market_prob: float,
-    second_market_prob: float,
-    raw_json: dict[str, object] | None,
-    *,
-    provider: str,
-) -> int:
-    """Append one accepted NFL game-market snapshot and return its id."""
-    row = await db.execute(
-        text("""
-            INSERT INTO sport_game_odds (
-                sport, game_id, book, market, line, first_side, second_side,
-                first_odds, second_odds, first_market_prob, second_market_prob, raw_json, provider
-            ) VALUES (
-                'nfl', :game_id, :book, :market, :line, :first_side, :second_side,
-                :first_odds, :second_odds, :first_market_prob, :second_market_prob,
-                CAST(:raw_json AS jsonb), :provider
-            )
-            RETURNING id
-        """),
-        {
-            "provider": provider,
-            "game_id": game_id,
-            "book": book,
-            "market": market,
-            "line": line,
-            "first_side": first_side,
-            "second_side": second_side,
-            "first_odds": first_odds,
-            "second_odds": second_odds,
-            "first_market_prob": first_market_prob,
-            "second_market_prob": second_market_prob,
-            "raw_json": json.dumps(raw_json) if raw_json is not None else None,
-        },
-    )
-    return row.scalar_one()
-
-
 async def insert_game_weather_snapshot(
     db: AsyncSession,
     game_id: int,
