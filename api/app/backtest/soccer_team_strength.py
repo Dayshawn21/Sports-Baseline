@@ -289,7 +289,9 @@ async def _develop(data_dir: Path) -> None:
     print(develop_report(outcome))
 
 
-async def _score(data_dir: Path, season: int, holdout: bool) -> None:
+async def score_command(data_dir: Path, season: int, holdout: bool) -> None:
+    # Checked here as well as in argument parsing, so no caller can reach a second holdout read.
+    check_score_season(season, holdout=holdout, holdout_spent=rule.HOLDOUT_SPENT)
     params, weights = frozen_blend()
     seasons = tuple(range(SOCCER_RATING_FIRST_SEASON, season + 1))
     print(f"Seasons queried: results {seasons}, closing ({season},)")
@@ -329,4 +331,4 @@ if __name__ == "__main__":
     elif args.develop:
         asyncio.run(_develop(args.data_dir))
     else:
-        asyncio.run(_score(args.data_dir, args.season, args.holdout))
+        asyncio.run(score_command(args.data_dir, args.season, args.holdout))

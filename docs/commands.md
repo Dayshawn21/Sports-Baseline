@@ -311,6 +311,29 @@ per command; read this file before running, scheduling or changing one.
     returns them.
   - Migration `0061` is applied; the first real run stored 58 matches
     (2026-12-02).
+- Soccer team-strength backtest (23e): `python -m app.backtest.soccer_team_strength
+  --count | --develop | --score [--season 2023] [--holdout]`. Tests whether a
+  goal-based team rating (`soccer-rating-v1`, a dynamic Poisson attack and
+  defense rating) adds information to Pinnacle's de-vigged closing three-way
+  price, blended through `outcome_blend.log_linear_pool`. Backtest only:
+  nothing is stored or served, and soccer stays gray.
+  - **Data:** `python -m app.backtest.soccer_closing_lines --download` fetches
+    15 keyless football-data.co.uk files (five leagues, 2022-23 to 2024-25, one
+    a second) into the gitignored `api/data/football-data/`; never commit or
+    republish them. Results come from `sport_games` in a read-only session,
+    from 2021-22 (the history floor) on. No API quota is spent.
+  - **Modes:** `--count` prints closing coverage and the join to stored games
+    (counts only); `--develop` scores the 108-point rating grid on 2022-23 and
+    2023-24, fits the blend weights and applies the development gate (about
+    12 s); `--score` scores the frozen blend, and `--holdout` (2024 only) was
+    meant to be read once.
+  - **Result (2026-12-02):** rule pre-registered in
+    `632f6574c742fe4afff7415c0b221ad0d00d0d0d`, pick and weights frozen in
+    `9c585c6ca87b4f79a9521de5cdf657a33920613c`. The fitted rating weight was
+    -0.1114 (SE 0.1028), so the development gate failed: verdict `no
+    candidate`. The 2024-25 holdout was never read, 2025-26 stays reserved,
+    and `--score` now refuses. A new rating ships as a new version under its
+    own pre-registration, never as a retune of `soccer-rating-v1`.
 - Data freshness check (73): `python -m app.ingest.data_freshness [--markdown]`.
   Reads the newest write time of 22 feeds (tennis, NBA, NHL, NFL and soccer games,
   odds, prop lines, injuries and context, and the stored report snapshots)

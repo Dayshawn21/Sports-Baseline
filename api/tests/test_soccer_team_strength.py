@@ -15,6 +15,7 @@ from app.backtest.soccer_team_strength import (
     develop_report,
     pick_grid_point,
     score,
+    score_command,
     score_report,
 )
 from app.core.soccer_rating import RatedMatch
@@ -164,4 +165,12 @@ def test_frozen_development_result():
 def test_scoring_is_refused_after_a_failed_development_gate():
     with pytest.raises(ValueError, match="no candidate"):
         frozen_blend()
+
+
+def test_the_score_command_refuses_a_spent_holdout_before_any_read(monkeypatch, tmp_path):
+    import asyncio
+
+    monkeypatch.setattr(rule, "HOLDOUT_SPENT", "2026-12-02")
+    with pytest.raises(ValueError, match="never read again"):
+        asyncio.run(score_command(tmp_path, 2024, True))
 

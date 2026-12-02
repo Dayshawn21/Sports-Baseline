@@ -185,6 +185,14 @@ one:** it holds quotas, schedules, dry-run behavior and verification limits.
 - Soccer three-way odds (23c): `python -m app.ingest.pinnodds_soccer [--days-ahead 14] [--dry-run]`
   (pinnodds, one request a run, dry run included, never retried; the 100-a-day
   trial key is shared with tennis; a 429 exits 75; needs migration `0061`)
+- Soccer team-strength backtest (23e): `python -m app.backtest.soccer_team_strength
+  --count | --develop | --score` (read-only; football-data.co.uk files in the
+  gitignored `api/data/football-data/`, fetched by `python -m
+  app.backtest.soccer_closing_lines --download`; rule pre-registered in
+  `632f6574`, pick frozen in `9c585c6c`). The development gate failed (rating
+  weight -0.11, SE 0.10): verdict `no candidate`, so the 2024-25 holdout was
+  never read and `--score` refuses; a new rating is `soccer-rating-v2` under
+  its own pre-registration
 - Data freshness check (73): `python -m app.ingest.data_freshness [--markdown]`
   (read-only; exits 1 when an active sport's feed is older than its allowed
   age; `data-freshness.yml` runs it daily at 14:00 UTC and the failed run is
