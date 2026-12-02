@@ -93,7 +93,7 @@ def test_every_feed_has_exactly_one_query_and_a_unique_name():
     names = [rule.name for rule in FEEDS]
     assert len(names) == len(set(names))
     assert set(names) == set(FEED_QUERIES)
-    assert {rule.sport for rule in FEEDS} == {"tennis", "nba", "nhl", "nfl"}
+    assert {rule.sport for rule in FEEDS} == {"tennis", "nba", "nhl", "nfl", "soccer"}
 
 
 def test_format_age():

@@ -47,6 +47,8 @@ FEEDS: tuple[FeedRule, ...] = (
     FeedRule("nfl slate snapshot", "nfl", _hours(34)),
     FeedRule("nfl ranking snapshot", "nfl", timedelta(days=9)),
     FeedRule("nfl line grading snapshot", "nfl", timedelta(days=9)),
+    # No run history yet (23b): one daily run, given the 36 hours the other daily games feeds use.
+    FeedRule("soccer games", "soccer", _hours(36)),
 )
 
 # A sport counts as active with a game this close to now, either side, so off-seasons stay quiet.

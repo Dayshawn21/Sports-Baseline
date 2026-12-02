@@ -1,0 +1,41 @@
+name: Soccer Ingest
+
+# Daily, after the European evening matches. Year-round, because the leagues
+# publish next season's fixtures in June and July. One run reloads the whole
+# season in progress from ESPN (about 60 calls, one a second), so a postponed
+# match is re-dated wherever it lands.
+on:
+  schedule:
+    - cron: "15 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+jobs:
+  ingest:
+    name: Soccer Ingest
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: api/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          cd api
+          pip install -r requirements.txt
+
+      - name: Load soccer fixtures and results
+        run: |
+          cd api
+          python -m app.ingest.espn_soccer

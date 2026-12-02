@@ -165,6 +165,9 @@ one:** it holds quotas, schedules, dry-run behavior and verification limits.
 - NBA game odds: `python -m app.ingest.nba_odds [--days-ahead 2] [--min-credits 100] [--dry-run]`
   (3 The Odds API credits a run, dry run included)
 - NHL schedule + box scores: `python -m app.ingest.nhl_api [--season 2025] [--days-back 3] [--dry-run]`
+- Soccer fixtures and results (23b): `python -m app.ingest.espn_soccer [--season 2026] [--competition eng.1] [--dry-run]`
+  (ESPN, five leagues; about 60 calls a run at one a second; `--competition`
+  is dry-run only; needs migration `0060`)
 - NHL props: `python -m app.ingest.prizepicks_nhl [--dry-run] [--relink]`
 - NHL frozen predictions (56c4): `python -m app.ingest.nhl_prop_predictions [--dry-run]`
   (freezes the current week's pre-puck-drop projection and P(over) into

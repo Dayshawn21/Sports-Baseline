@@ -198,6 +198,22 @@ per command; read this file before running, scheduling or changing one.
   to the shared database. `nhl-ingest.yml` runs at 09:45 UTC, September-June.
   NHL API reachability from GitHub Actions remains unverified until its
   first post-push run.
+- Soccer fixtures and results (23b): `python -m app.ingest.espn_soccer
+  [--season 2026] [--competition eng.1] [--dry-run]`. ESPN's keyless site
+  API, one scoreboard call per league per month (July to June), paced one a
+  second: about 60 calls and 70 seconds a run. No `--season` reloads the
+  whole season in progress (the start year, rolling over on 1 July), so a
+  re-dated postponement lands wherever it moves. A league that still fails
+  after retries (403, 429, 5xx, network) fails the run and nothing is
+  written, since a missing league could hold week 1; `--competition` is for
+  dry runs only for the same reason. The dry run calls only ESPN. Stores the
+  90-minute result for `final`; `scheduled`, `postponed`, `canceled` and
+  `abandoned` keep no score, and an unknown ESPN status is stored as
+  `scheduled` without a score and counted. Migration `0060` is applied;
+  2021-22 through 2026-27 are backfilled (10,660 matches, 2026-12-02).
+  `soccer-ingest.yml` runs daily at 08:15 UTC, year-round; it registers
+  only after a push. ESPN never closed five played La Liga 2022-23 matches
+  (11 to 15 February 2023), so they stay `scheduled`.
 - NHL props: `python -m app.ingest.prizepicks_nhl [--dry-run]` (full-game
   PrizePicks lines, every market line-only; add `--relink` to repair stored
   player/game links without a provider request). Time On Ice lines stay in
@@ -268,7 +284,7 @@ per command; read this file before running, scheduling or changing one.
   this input. A different metric or input ships as a new version under its own
   pre-registration, never as a retune of `nhl-opp-goalie-v1`.
 - Data freshness check (73): `python -m app.ingest.data_freshness [--markdown]`.
-  Reads the newest write time of 20 feeds (tennis, NBA, NHL and NFL games,
+  Reads the newest write time of 21 feeds (tennis, NBA, NHL, NFL and soccer games,
   odds, prop lines, injuries and context, and the stored report snapshots)
   inside a `SET TRANSACTION READ ONLY` session and compares each with its
   allowed age in `FEEDS` (`app/core/data_freshness.py`). It writes nothing and
