@@ -262,11 +262,3 @@ forward, never on the 2025 holdout again.
 **Why it matters:** `coding-standards.md` says "No `Any`". The new test imports `typing.Any` for `_run_nfl`, `_run_nba`, `_run_nfl_io`, `_run_nhl` and the `SCENARIOS` table; it is the only one of the 416 API test files that does. Each factory returns a coroutine of `dict[str, int]`, so a concrete type exists. Cosmetic; no behavior is affected.
 **Suggested fix:** Type the factories as `Callable[[], Coroutine[object, object, dict[str, int]]]` (or `Awaitable[dict[str, int]]`) and drop the `Any` import. No current requirement is lost.
 **Resolution:**
-
-### F-96 [P3] open - No test pins the committed v4 activation's config hash and first eligible day
-
-**File:** api/app/ingest/data/tennis_elo_experiment.json:12; api/tests/test_tennis_elo_comparison_ingest.py:217-229
-**Found:** 2026-12-02 by /audit independent (scope: current; lenses: quality, security, performance, tests)
-**Why it matters:** The activation sets `activated_at` to `2026-12-02T04:19:55.636598+00:00`, which the reviewer recomputed to config hash `f75f2833...ed1c` and first eligible UTC day 2026-12-03, matching the spec. The committed-pin tests check only the runtime pins, the identity contract and `RULE_SHA256`; none asserts the committed `ExperimentConfig.sha256` or `eligible_from`. v3 had that guard (`test_committed_v3_hashes_are_unchanged_while_the_identity_contract_is_dormant`, per `blueprint/history/fixes/tennis-elo-identity-amendments.md` Step 3b), so a later accidental edit to `activated_at` or `SPEC_APPROVED_ON` would now change the stored experiment hash with every test still green. Data change only; no behavior is wrong today.
-**Suggested fix:** Add one assertion beside `test_committed_v4_pins_the_identity_contract_and_starts_with_no_amendments` that the committed record's `sha256` equals the full v4 activation hash and `eligible_from == date(2026, 12, 3)`. No current requirement is lost.
-**Resolution:**

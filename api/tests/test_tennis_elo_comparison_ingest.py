@@ -1,6 +1,6 @@
 import asyncio
 from dataclasses import asdict, replace
-from datetime import timedelta
+from datetime import date, timedelta
 import json
 from types import SimpleNamespace
 
@@ -220,6 +220,7 @@ def test_committed_experiment_pins_match_the_runtime_the_scheduled_freeze_checks
 
 
 V4_RULE_SHA256 = "9902969845dc20dd5cb61e15a890a1675f894b30f59b61183597be4f634322d9"
+V4_ACTIVATION_SHA256 = "f75f283334632df0d77d4bddd286a1c4ee0a710cd7b8e35bb5e25d2ee7eeed1c"
 
 
 def test_committed_v4_pins_the_identity_contract_and_starts_with_no_amendments():
@@ -227,6 +228,13 @@ def test_committed_v4_pins_the_identity_contract_and_starts_with_no_amendments()
     assert pinned.identity_contract == IDENTITY_CONTRACT
     assert RULE_SHA256 == V4_RULE_SHA256
     assert ratings.load_identity_registry().amendments == ()
+
+
+def test_committed_v4_activation_hash_and_first_eligible_day_are_unchanged():
+    # Stored pairs carry this hash; editing activated_at or SPEC_APPROVED_ON would orphan them.
+    pinned = ExperimentConfig.from_record(json.loads(ingest.EXPERIMENT_PATH.read_text(encoding="utf-8")))
+    assert pinned.sha256 == V4_ACTIVATION_SHA256
+    assert pinned.eligible_from == date(2026, 12, 3)
 
 
 def test_snapshot_must_record_the_amendment_set_in_effect_for_its_day(tmp_path, monkeypatch):
