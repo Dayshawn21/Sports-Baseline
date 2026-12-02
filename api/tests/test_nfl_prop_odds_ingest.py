@@ -1,10 +1,14 @@
 import asyncio
+import logging
+import traceback
 from datetime import date, datetime, timezone
 
 import httpx
+import pytest
 
 from app.core.nfl_resolution import PlayerCandidate, Resolution, index_candidates
 from app.ingest import nfl_prop_odds
+from app.ingest.game_odds_the_odds_api import FetchFailure
 from app.ingest.nfl_prop_odds import can_afford, resolve_book_player, select_events
 from app.repositories import nfl as nfl_repo
 from app.repositories import sport_props
@@ -76,7 +80,7 @@ def _patch_run(monkeypatch, remaining_after_events: int, odds_calls: list[str], 
             return events, balance["remaining"]
         odds_calls.append(path)
         if fail:
-            raise httpx.ConnectError("boom")
+            raise FetchFailure("network_error")
         balance["remaining"] -= 1
         return {"bookmakers": [{"key": "draftkings", "markets": [{"key": "player_anytime_td", "outcomes": [
             {"name": "Yes", "description": "Bijan Robinson", "price": -195},
@@ -130,3 +134,46 @@ def test_run_never_retries_a_failed_paid_request(monkeypatch) -> None:
 
     assert odds_calls == ["/events/e1/odds", "/events/e2/odds"]
     assert counts["failed"] == 2 and inserted == []
+
+
+SECRET = "SECRET-KEY-123"
+URL_LOGGERS = ("httpx", "httpcore", "urllib3")
+
+
+@pytest.mark.parametrize("fail_path", ["/events", "/events/e1/odds"])
+def test_a_failed_request_never_exposes_the_key(monkeypatch, caplog, fail_path: str) -> None:
+    events = [_event("e1", "Atlanta Falcons", "Carolina Panthers", "2026-09-20T17:00:00Z")]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(fail_path):
+            return httpx.Response(500, json={"message": "upstream error"})
+        if request.url.path.endswith("/events"):
+            return httpx.Response(200, json=events, headers={"x-requests-remaining": "490"})
+        return httpx.Response(200, json={"bookmakers": []}, headers={"x-requests-remaining": "489"})
+
+    async def games(*_: object): return GAMES
+    async def empty(*_: object): return []
+    async def aliases(*_: object): return {}
+
+    class _FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None): return NOW
+
+    original = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda *a, **k: original(*a, transport=httpx.MockTransport(handler), **k))
+    monkeypatch.setattr(nfl_prop_odds, "SessionLocal", lambda: _Session())
+    monkeypatch.setattr(nfl_prop_odds, "datetime", _FixedDatetime)
+    monkeypatch.setattr(nfl_prop_odds.settings, "the_odds_api_key", SECRET)
+    monkeypatch.setattr(nfl_repo, "get_upcoming_games", games)
+    monkeypatch.setattr(nfl_repo, "get_player_candidates", empty)
+    monkeypatch.setattr(sport_props, "get_player_aliases", aliases)
+    caplog.set_level(logging.DEBUG)
+
+    error_text = ""
+    try:
+        asyncio.run(nfl_prop_odds.run(confirm_spend=True, dry_run=True))
+    except Exception as exc:  # the assertion is about what the failure exposes, not whether it raises
+        error_text = "".join(traceback.format_exception(exc))
+    logged = "\n".join(record.getMessage() for record in caplog.records if not record.name.startswith(URL_LOGGERS))
+    assert SECRET not in logged
+    assert SECRET not in error_text

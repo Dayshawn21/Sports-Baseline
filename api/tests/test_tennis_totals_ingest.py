@@ -1,9 +1,14 @@
 import asyncio
 import datetime as dt
 import json
+import logging
+import traceback
 from pathlib import Path
 
 import httpx
+import pytest
+
+from app.config import settings
 
 from app.core.tennis_totals import TennisTotal
 from app.ingest import tennis_totals
@@ -102,14 +107,14 @@ def test_a_failed_events_listing_skips_only_that_key_without_logging_the_key(cap
 
     result = _collect_with(handler)
     assert result.paid_keys == [] and result.totals == []
-    assert "HTTP 422" in caplog.text and "secret-key" not in caplog.text
+    assert "http_422" in caplog.text and "secret-key" not in caplog.text
 
 
 def test_a_failed_sports_listing_fails_the_run_without_the_key():
     try:
         _collect_with(lambda request: httpx.Response(401))
     except RuntimeError as exc:
-        assert "HTTP 401" in str(exc) and "secret-key" not in str(exc)
+        assert "http_401" in str(exc) and "secret-key" not in str(exc)
         assert exc.__cause__ is None and exc.__suppress_context__
     else:
         raise AssertionError("a failed /sports listing must fail the run")
@@ -149,3 +154,49 @@ def test_stored_rows_follow_the_match_odds_total_contract(monkeypatch):
     inserted.clear()
     asyncio.run(tennis_totals.run(dry_run=True))
     assert inserted == []
+
+
+SECRET = "SECRET-KEY-123"
+URL_LOGGERS = ("httpx", "httpcore", "urllib3")
+
+
+@pytest.mark.parametrize("fail_path", ["/sports", f"/{BASEL}/events", f"/{BASEL}/odds"])
+def test_a_failed_request_never_exposes_the_key(monkeypatch, caplog, fail_path: str) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith(fail_path):
+            return httpx.Response(500, json={"message": "upstream error"})
+        if path.endswith("/sports"):
+            body: object = SPORTS
+        elif path.endswith(f"/{BASEL}/events"):
+            body = [{k: v for k, v in e.items() if k != "bookmakers"} for e in EVENTS]
+        elif path.endswith(f"/{BASEL}/odds"):
+            body = EVENTS
+        else:
+            body = []
+        return httpx.Response(200, json=body, headers={"x-requests-remaining": "200"})
+
+    class _Session:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): return None
+        async def commit(self): return None
+
+    async def upcoming(*_args, **_kwargs): return STORED
+    async def insert(*_args): return None
+
+    original = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda *a, **k: original(*a, transport=httpx.MockTransport(handler), **k))
+    monkeypatch.setattr(tennis_totals, "SessionLocal", _Session)
+    monkeypatch.setattr(tennis_totals, "_load_upcoming", upcoming)
+    monkeypatch.setattr(tennis_totals, "_insert_odds", insert)
+    monkeypatch.setattr(settings, "the_odds_api_key", SECRET)
+    caplog.set_level(logging.DEBUG)
+
+    error_text = ""
+    try:
+        asyncio.run(tennis_totals.run(dry_run=True))
+    except Exception as exc:  # the assertion is about what the failure exposes, not whether it raises
+        error_text = "".join(traceback.format_exception(exc))
+    logged = "\n".join(record.getMessage() for record in caplog.records if not record.name.startswith(URL_LOGGERS))
+    assert SECRET not in logged
+    assert SECRET not in error_text

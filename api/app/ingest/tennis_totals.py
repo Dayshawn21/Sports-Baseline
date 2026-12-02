@@ -20,7 +20,7 @@ from app.core.tennis_totals import BOOK_PREFERENCE, TennisTotal, match_stored, p
 from app.db.pool import SessionLocal
 from app.ingest.log_config import configure_ingest_logging
 from app.core.game_odds import credit_gate
-from app.ingest.game_odds_the_odds_api import BASE_URL, provider_key, remaining_requests
+from app.ingest.game_odds_the_odds_api import FetchFailure, get, provider_key
 from app.ingest.odds_api import _insert_odds, _load_upcoming
 
 logger = logging.getLogger("tennis_totals_ingest")
@@ -47,16 +47,9 @@ def _odds_params(api_key: str) -> dict[str, str]:
 
 
 async def _get(client: httpx.AsyncClient, path: str, params: dict[str, str]) -> tuple[list[dict[str, object]], int | None]:
-    response = await client.get(f"{BASE_URL}{path}", params=params, timeout=30)
-    response.raise_for_status()
-    payload = response.json()
+    payload, remaining = await get(client, path, params)
     rows = [row for row in payload if isinstance(row, dict)] if isinstance(payload, list) else []
-    return rows, remaining_requests(response.headers)
-
-
-def _failure(exc: httpx.HTTPError) -> str:
-    # An httpx error's text carries the request URL, and the URL carries apiKey.
-    return f"HTTP {exc.response.status_code}" if isinstance(exc, httpx.HTTPStatusError) else type(exc).__name__
+    return rows, remaining
 
 
 async def _keys_with_matches(
@@ -65,16 +58,16 @@ async def _keys_with_matches(
     """Active tennis keys with at least one stored match, from free calls only."""
     try:
         sports, remaining = await _get(client, "/sports", {"apiKey": api_key})
-    except httpx.HTTPError as exc:
-        raise RuntimeError(f"The Odds API /sports listing failed ({_failure(exc)})") from None
+    except FetchFailure as exc:
+        raise RuntimeError(f"The Odds API /sports listing failed ({exc})") from None
     keys = [str(s["key"]) for s in sports if str(s.get("key", "")).startswith("tennis_") and s.get("active")]
     tally.active_keys = len(keys)
     kept: list[str] = []
     for key in keys:
         try:
             events, remaining = await _get(client, f"/sports/{key}/events", {"apiKey": api_key})
-        except httpx.HTTPError as exc:
-            logger.warning("Skipping %s: events listing failed (%s)", key, _failure(exc))
+        except FetchFailure as exc:
+            logger.warning("Skipping %s: events listing failed (%s)", key, exc)
             continue
         if any(match_stored(event, matches) is not None for event in events):
             kept.append(key)
@@ -94,8 +87,8 @@ async def collect_totals(
             break
         try:
             events, remaining = await _get(client, f"/sports/{key}/odds", _odds_params(api_key))
-        except httpx.HTTPError as exc:
-            logger.warning("Odds call for %s failed (%s)", key, _failure(exc))
+        except FetchFailure as exc:
+            logger.warning("Odds call for %s failed (%s)", key, exc)
             continue
         tally.paid_keys.append(key)
         for event in events:

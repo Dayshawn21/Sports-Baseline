@@ -25,7 +25,7 @@ from app.core.nfl_resolution import (
 )
 from app.db.pool import SessionLocal
 from app.ingest.log_config import configure_ingest_logging
-from app.ingest.game_odds_the_odds_api import BASE_URL, provider_key, remaining_requests
+from app.ingest.game_odds_the_odds_api import FetchFailure, get, provider_key
 from app.nfl.markets import NFL_PROPS, NflPropMarket
 from app.repositories import nfl as nfl_repo
 from app.repositories import sport_props
@@ -80,9 +80,7 @@ def resolve_book_player(
 
 
 async def _get(client: httpx.AsyncClient, path: str, params: dict[str, str]) -> tuple[object, int | None]:
-    response = await client.get(f"{BASE_URL}/sports/{NFL_SPORT_KEY}{path}", params=params, timeout=30)
-    response.raise_for_status()
-    return response.json(), remaining_requests(response.headers)
+    return await get(client, f"/sports/{NFL_SPORT_KEY}{path}", params)
 
 
 async def run(
@@ -114,7 +112,7 @@ async def run(
                 payload, remaining = await _get(client, f"/events/{event['id']}/odds", {
                     "apiKey": api_key, "regions": REGIONS, "markets": ",".join(PROP_MARKETS), "oddsFormat": "american",
                 })
-            except httpx.HTTPError as exc:
+            except FetchFailure as exc:
                 # Never retry a paid request; a retry loop is how a free quota disappears.
                 logger.warning("event %s failed without retry: %s", event.get("id"), exc)
                 counts["failed"] += 1
@@ -148,7 +146,11 @@ async def _main() -> None:
     parser.add_argument("--confirm-spend", action="store_true", help="required before any request that costs credits")
     parser.add_argument("--dry-run", action="store_true", help="fetch (if --confirm-spend) but write nothing")
     args = parser.parse_args()
-    await run(args.hours_ahead, args.min_credits, args.max_events, args.confirm_spend, args.dry_run)
+    try:
+        await run(args.hours_ahead, args.min_credits, args.max_events, args.confirm_spend, args.dry_run)
+    except FetchFailure as exc:
+        logger.error("NFL prop odds request failed: %s", exc)
+        raise SystemExit(1) from None
 
 
 if __name__ == "__main__":
