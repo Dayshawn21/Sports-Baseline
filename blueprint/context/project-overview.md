@@ -1,6 +1,6 @@
 # Lineform - Project Overview
 
-<!-- blueprint:source-hash ec3e3924590be10965c9168b4dcd351c94d312ebbb9a7cad3141fd187bc1132b -->
+<!-- blueprint:source-hash 423561c15deeb3de849bfefc9cafb9b219b442b8f14647889c944bdcf79ec24b -->
 
 > A single-owner sports betting intelligence app (formerly SportApp V2): it ingests
 > tennis, NFL, NBA and NHL schedules, odds, stats and PrizePicks props, models
@@ -80,7 +80,11 @@ admin surface.
 - [x] 20, 42, 44, 65 - NBA support, prop board, second P(over) method (nothing
   passed), injury-aware minutes (rejected).
 - [x] 45 - NHL support: data, props, odds, slate, injuries and goalies.
-- [ ] 21 **WNBA**, 22 **three-way markets**, 23 **soccer** - not started.
+- [ ] 21 **WNBA** - not started.
+- [x] 22 - three-way markets: n-way de-vig, `outcome_blend`, `moneyline_3way`.
+- [ ] 23 **soccer**, top five European leagues: 23a sourcing, 23b schedule and
+  results, 23c pinnodds three-way odds, 23d slate and match page, 23e
+  team-strength backtest (gray until a pre-registered rule adopts it).
 
 **Lineform redesign**
 
@@ -170,7 +174,9 @@ Every table carries `sport` (FK to `sports.code`: `nfl`, `nba`, `nhl`; no defaul
 - **`sport_player_aliases`** - provider-name overrides.
 - **`sport_games`** - `source_game_id`, `season` (start year), `week` (NFL week or
   the NBA/NHL regular-season week), `game_type`, `game_date`, `start_utc`, home and
-  away team and score, `status`; NFL closing lines and weather; NHL `end_period`.
+  away team and score, `status`; NFL closing lines and weather; NHL `end_period`;
+  soccer `competition` (ESPN league slug, planned in 23b; scores are the
+  90-minute result, `team_code` is the ESPN team id).
 - **`sport_prop_lines`** - PrizePicks snapshots: `provider`, `market`, `segment`,
   `odds_type`, `line`, `start_time`, `player_id`, `game_id`, `fetched_at`.
 - **`sport_game_odds`** - append-only: `provider` (`the_odds_api_us`,
@@ -226,10 +232,15 @@ Shared prop pipeline: a sport supplies a `SportPropConfig` and a `SportPropSourc
 | NFL | NFLverse | NFLverse | The Odds API (us, eu/Pinnacle); Odds-API.io | PrizePicks; The Odds API (anytime TD) |
 | NBA | hoopR ESPN releases | hoopR ESPN; ESPN injuries | The Odds API | PrizePicks |
 | NHL | NHL web API | NHL stats REST; ESPN injuries and goalies | Odds-API.io | PrizePicks |
-| WNBA, soccer | not chosen (items 21, 23) | not chosen | The Odds API | not chosen |
+| WNBA | not chosen (item 21) | not chosen | The Odds API | not chosen |
+| Soccer (23a) | ESPN site API | ESPN team box scores; football-data.co.uk CSVs (results, shots, xG, Pinnacle closing to Jan 2026) | pinnodds (Pinnacle); The Odds API fallback | none in 23 |
 
 Cost constraint: free sources first. The Odds API free plan is 500 credits a month
 shared by NFL, NBA and tennis totals; Odds-API.io's free plan allows two books.
+pinnodds is a 100-request-a-day trial key shared by soccer and tennis; its terms
+forbid passing on the raw feed, so pages show per-match prices and derived
+probabilities only, and the owner asks pinnodds before the public demo shows
+soccer prices.
 
 ## Monetization
 
@@ -275,5 +286,5 @@ Render, deployed from `render.yaml` from public `Dayshawn21/Sports-Baseline`
 
 ## Open questions
 
-> None between the two plans as of 2026-11-29. WNBA and soccer sources are
-> undecided by design; choosing them is the first step of items 21 and 23.
+> None between the two plans as of 2026-12-02. WNBA sources are undecided by
+> design; choosing them is the first step of item 21.

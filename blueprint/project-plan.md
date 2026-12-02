@@ -245,6 +245,23 @@ the prop period is NBA's regular-season week. Game odds come from
 Odds-API.io, because The Odds API's free 500 credits are already about 397
 a month with NFL and NBA running.
 
+**Soccer data (23a, decided 2026-12-02).** Soccer covers the five top
+European leagues as one sport, `sport = 'soccer'`, with a new
+`sport_games.competition` holding ESPN's league slug (`eng.1` and so on),
+because promotion moves teams between leagues every season. ESPN ids
+throughout: the event id is `source_game_id` and the numeric team id is
+`team_code` (abbreviations collide across leagues). pinnodds and
+football-data.co.uk team names resolve to ESPN ids through a committed name
+map. `season` is the start year, backfilled from 2021-22. Stored scores are
+the 90-minute result, which is what the three-way price settles on, and only
+league matches are in scope, so no extra time. The week is NBA's Monday to
+Sunday Eastern week. pinnodds' terms forbid passing on the raw feed or bulk
+data, so pages show per-match prices and derived probabilities only, and the
+owner asks pinnodds before the public demo shows soccer prices. Pinnacle
+closing history comes from football-data.co.uk for 2022-23 to 2024-25 in
+full and the first half of 2025-26, then from pinnodds' closing endpoint
+from 2026-11-18.
+
 ## 5. Tech - What stack are we using?
 
 **Backend**
@@ -281,7 +298,8 @@ because it is a pure client for an API that already exists.
 | NFL | NFLverse | NFLverse weekly player stats | The Odds API (free plan: us books, Pinnacle via eu); Odds-API.io (Bet365, DraftKings; free plan's 2-book cap, shared with tennis) | PrizePicks, The Odds API (anytime TD) |
 | NBA | hoopR ESPN releases (`espn_nba_schedules`) | hoopR ESPN player box scores (`espn_nba_player_boxscores`); ESPN injuries (display) | The Odds API (free plan, game lines only) | PrizePicks |
 | NHL | NHL web API (`api-web.nhle.com`) | NHL stats REST per-game skater and goalie reports (`api.nhle.com/stats/rest`); sportsdataverse `nhl_player_boxscores` fallback; ESPN injuries and probable goalies (display, 45f) | Odds-API.io (DraftKings, Bet365; no The Odds API credits) | PrizePicks |
-| WNBA / Soccer | Not chosen yet (sourcing is the first step of items 21 and 23) | Not chosen yet | The Odds API | Not chosen yet |
+| WNBA | Not chosen yet (sourcing is the first step of item 21) | Not chosen yet | The Odds API | Not chosen yet |
+| Soccer (EPL, La Liga, Bundesliga, Serie A, Ligue 1) | ESPN site API (`eng.1`, `esp.1`, `ger.1`, `ita.1`, `fra.1`) | ESPN match box scores (team level); football-data.co.uk season CSVs (results, shots, xG from 2026-27, Pinnacle closing odds through mid-January 2026, for backtests) | pinnodds (Pinnacle three-way, totals and handicaps; trial key, 100 requests a day shared with tennis); The Odds API `soccer_*` as fallback only | None in item 23 (PrizePicks posts soccer boards, mostly non-standard lines) |
 
 **Cost constraint: prefer free sources.** The stated preference is to source as
 much NFL data as possible for free, and the same applies to the sports after it.
@@ -289,6 +307,9 @@ Two odds providers are in use: Odds-API.io for tennis and for NFL Bet365 and
 DraftKings game lines (item 36; its free plan allows two books, shared across
 sports, and no sharp books), and The Odds API for NFL and NBA, including
 Pinnacle through its `eu` region as the fair-price reference.
+Soccer adds a third, pinnodds (a free trial key for Pinnacle prices, 100
+requests a day), because one request covers every soccer league and keeps
+soccer off both shared free plans.
 Between them odds are covered across sports, so the gap for each new sport is
 schedule and stats, not pricing. The Odds API free plan gives 500 credits a month,
 and player props are billed per game per market, so NFL prop markets are added one
