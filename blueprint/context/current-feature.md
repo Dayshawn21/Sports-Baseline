@@ -2,11 +2,11 @@
 
 **From build-plan:** feature 23e
 **Build attempt:** 1
-**Status:** spec approved 2026-12-02 (defaults kept, Open question 1 included); not started
+**Status:** in progress - Steps 1 to 5 done 2026-12-02 (Step 1 committed; Step 5 freeze awaiting its commit); development gate failed, verdict `no candidate`; Step 6 skipped; Step 7 next
 **Branch:** `feature/soccer-team-strength-backtest`
 **Worktree:** `.claude/worktrees/sharp-elbakyan-f84efc` (cut from `master` at
 `c099edc9`, which holds 23a to 23d)
-**Pre-registration commit:** _filled in by Step 1_
+**Pre-registration commit:** `632f6574c742fe4afff7415c0b221ad0d00d0d0d` (Step 1; rule, seasons, grid and gates, before any loader or scoring code)
 
 ## Goal
 
@@ -167,7 +167,7 @@ the code.
 
 ## Build steps
 
-- [ ] **Step 1 - Pre-register the rule (own commit).** New
+- [x] **Step 1 - Pre-register the rule (own commit).** New
   `api/app/core/soccer_rating_backtest.py` holding only: the version, the
   history floor, the season constants (`WARM_UP_SEASON = 2021`,
   `DEVELOPMENT_SEASONS = (2022, 2023)`, `HOLDOUT_SEASON = 2024`), the
@@ -186,7 +186,7 @@ the code.
   branch, including `b - 2 SE` exactly 0, `mean + 2 SE` exactly 0, and 999 /
   1,000 holdout matches; pytest passes; `git log` shows the commit before any
   later step's code.
-- [ ] **Step 2 - Closing-odds loader, join and count mode.** New
+- [x] **Step 2 - Closing-odds loader, join and count mode.** New
   `api/app/backtest/soccer_closing_lines.py`: download the 15 files (keyless,
   one a second, `tenacity` retry on transient errors) into
   `api/data/football-data/<season>/<code>.csv` (add the folder to
@@ -210,7 +210,7 @@ the code.
   with a test or explained, at least 98% of closing rows joined per
   league-season, and zero development score mismatches (or each one listed
   and the step stopped for the owner).
-- [ ] **Step 3 - Rating replay (pure, test first).** New
+- [x] **Step 3 - Rating replay (pure, test first).** New
   `api/app/core/soccer_rating.py`: competition means with the warm-up rule,
   `expected_goals`, `three_way_probabilities(lambda_home, lambda_away, rho)`,
   the update, the season-start carry and promoted prior, and
@@ -222,7 +222,7 @@ the code.
   gradient; two matches on one date do not see each other; carry and the
   promoted prior at a season boundary; the warm-up means before 50 matches;
   and no warm-up match is returned as scored.
-- [ ] **Step 4 - Blend-weight fitter (pure, test first).** Add
+- [x] **Step 4 - Blend-weight fitter (pure, test first).** Add
   `fit_pool_weights(rows) -> PoolFit` to `soccer_rating_backtest.py`:
   multinomial maximum likelihood of `a` and `b` in `log_linear_pool`, by
   Newton's method with `numpy` (as `tennis_market_blend_fit._newton_logistic`
@@ -231,7 +231,7 @@ the code.
   synthetic rows drawn from a known pool, return `b` near 0 when the model is
   noise, refuse fewer than 3 rows, and the fitted pool equals
   `log_linear_pool` with the returned weights.
-- [ ] **Step 5 - Harness CLI, development run and freeze (own commit).** New
+- [x] **Step 5 - Harness CLI, development run and freeze (own commit).** New
   `api/app/backtest/soccer_team_strength.py`: `--count` (Step 2),
   `--develop` and `--score`. Any season outside 2021 to 2023 is refused
   unless `--holdout` is passed, and `--holdout` accepts 2024 only. Every
@@ -251,7 +251,8 @@ the code.
   development output is recorded; no 2024 result was read (the seasons
   queried are stated); the development-gate verdict is recorded. On
   `no candidate`, Step 6 is skipped and the item closes with that verdict.
-- [ ] **Step 6 - The one holdout run (separate yes in chat).**
+- [x] **Step 6 - The one holdout run (skipped: development gate failed, `no candidate`; the holdout was never read)**
+  Original step: (separate yes in chat).**
   `--score --holdout --season 2024` loads 2021 to 2024 results and the 2024
   closing rows, first prints the 2024 score mismatches (and stops if more
   than 0.5% of joined rows differ), then replays with the frozen point,
@@ -346,3 +347,123 @@ tests.
 ## Findings
 
 Filled in by Steps 1 to 6.
+
+### Step 1 - Pre-registration
+
+Committed alone as `632f6574` on 2026-12-02. `tests/test_soccer_rating_backtest.py`
+failed at collection before the module existed, then passed (15 tests). No
+loader, replay, fit or scoring code exists at that commit.
+
+### Step 2 - Closing-odds loader, join and count mode
+
+Run 2026-12-02: `python -m app.backtest.soccer_closing_lines --download`
+(15 keyless football-data.co.uk files into the gitignored
+`api/data/football-data/`, one a second; then one read-only Neon read of
+seasons 2022 to 2024 through `get_final_results`). No pinnodds or other
+quota call. Holdout 2024 got row and join counts only.
+
+| League | 2022-23 closing rows / joined | 2023-24 | 2024-25 (counts only) |
+|---|---|---|---|
+| `eng.1` | 380 / 380 | 380 / 380 | 380 / 380 |
+| `esp.1` | 380 / 375 | 380 / 380 | 380 / 380 |
+| `ger.1` | 306 / 306 | 306 / 306 | 306 / 306 |
+| `ita.1` | 380 / 380 | 380 / 380 | 380 / 380 |
+| `fra.1` | 380 / 380 | 306 / 306 | 306 / 306 |
+
+- Every row has all three closing prices above 1.0 and every team name maps
+  (no unmapped names, so `soccer_names.py` is unchanged).
+- No stored final lacks a closing row.
+- The only unjoined rows are 23b's five La Liga 2022-23 matches ESPN left
+  `scheduled` (Almeria v Betis, Sevilla v Mallorca, Valencia v Ath Bilbao,
+  Espanol v Sociedad, Real Madrid v Elche, 11 to 15 February 2023): 375 of
+  380 joined, 98.7%, above the 98% bar. They are neither rating inputs nor
+  scored, as the spec says.
+- **Development score mismatches: 0** in 2022 and 2023 (3,573 joined rows;
+  first recorded here as 3,494, an arithmetic slip corrected in Step 5).
+- Holdout 2024: 1,752 joined rows with a close, above the 1,000 floor.
+- Tests: `tests/test_soccer_closing_lines.py`, 13, shown failing at
+  collection first, then passing.
+
+### Step 3 - Rating replay
+
+`app/core/soccer_rating.py`: `TeamRating`, `CompetitionGoals` (starting means
+until 50 matches), `expected_goals`, `three_way_probabilities` (numpy score
+grid with the Dixon-Coles adjustment), `update`, `season_start`,
+`outcome_index` and `replay`. `replay` takes final `REG` matches in the five
+competitions, refuses any season before the floor, predicts a whole date
+before applying it, and returns `RatedMatch` rows (probabilities, outcome
+index and `season_day` for the early-season slice) for the scored seasons
+only. `tests/test_soccer_rating.py`: 16, failing at collection first, then
+passing. A synthetic 7,400-match replay took 0.07 s, so the 108-point grid
+should take seconds, not minutes.
+
+### Step 4 - Blend-weight fitter
+
+`PoolRow`, `PoolFit` and `fit_pool_weights` added to
+`soccer_rating_backtest.py` below the pre-registered rule (no line of the
+`632f6574` rule changed; the diff against it only adds). Newton's method on
+the conditional-logit form of the pool, starting at `a = 1`, `b = 0`, with
+the same `1e-6` input floor as `log_linear_pool`; SEs from the inverse
+information. `tests/test_soccer_pool_fit.py`: 5, failing at collection first,
+then passing: it recovers `a = 1.0`, `b = 0.4` within 3 SE on 20,000
+synthetic rows, a noise model gets `b` within 3 SE of 0, the returned
+weights beat nearby weights on `log_linear_pool`'s own likelihood, and
+fewer than 3 rows or an unknown outcome is refused.
+
+### Step 5 - Harness, development run and freeze
+
+`app/backtest/soccer_team_strength.py` (`--count`, `--develop`, `--score`;
+`--holdout` with `--score` and season 2024 only; refused once
+`HOLDOUT_SPENT` is set or after a failed development gate).
+`tests/test_soccer_team_strength.py`: 20 tests, failing at collection first.
+69 tests across the five 23e files pass.
+
+**Development run** (2026-12-02, about 12 s, read-only Neon transaction).
+Seasons queried: results 2021, 2022 and 2023; closing files 2022 and 2023.
+No 2024 result or closing row was read. 3,573 scored development matches
+(the joined rows with a close: 1,821 in 2022-23, 1,752 in 2023-24).
+
+Grid (rating alone, mean three-way log loss): best 0.98378 at `k` 0.02,
+carry 1.0, promoted offset 0.30, `rho` -0.10; worst 1.00729 at `k` 0.08,
+carry 0.6, offset 0.00, `rho` 0.00. The full 108-row table is reproducible
+with `--develop`. The pick sits at a corner of the grid (slowest learning,
+full carry, largest promoted penalty, strongest draw adjustment), so the
+grid did not bracket the best rating. That is a development observation
+only; the grid is frozen for this version.
+
+```
+Pick: k 0.02, carry 1.0, promoted offset 0.3, rho -0.1
+Fit (n 3573): market weight a 1.1930 (SE 0.1005), model weight b -0.1114 (SE 0.1028)
+Development gate b - 2 SE = -0.3171: failed, verdict 'no candidate'; the holdout is never read
+IN-SAMPLE: the weights were fitted on these matches, so the losses below are not a verdict.
+Context (never decisive): mean three-way log loss
+  all                      3573  close 0.9643  rating 0.9838  blend 0.9633  blend-close -0.0010
+  eng.1                     760  close 0.9309  rating 0.9581  blend 0.9285  blend-close -0.0023
+  esp.1                     755  close 0.9650  rating 0.9833  blend 0.9633  blend-close -0.0017
+  fra.1                     686  close 0.9893  rating 1.0063  blend 0.9899  blend-close +0.0006
+  ger.1                     612  close 0.9702  rating 0.9873  blend 0.9707  blend-close +0.0005
+  ita.1                     760  close 0.9696  rating 0.9868  blend 0.9681  blend-close -0.0015
+  first five weeks          468  close 0.9601  rating 0.9883  blend 0.9583  blend-close -0.0018
+  Brier: close 0.5733, rating 0.5867, blend 0.5728
+  calibration (mean predicted vs actual rate):
+    home  actual 0.4444; close 0.4408, rating 0.4350, blend 0.4492
+    draw  actual 0.2536; close 0.2500, rating 0.2548, blend 0.2421
+    away  actual 0.3020; close 0.3092, rating 0.3102, blend 0.3086
+  flat-stake ROI at the close, blend edge > 0: 2179 bets, ROI +1.23%
+```
+
+**Read.** The development gate failed: the rating's fitted weight is
+`b = -0.1114` (SE 0.1028), so `b - 2 SE = -0.3171`. **Verdict: `no
+candidate`.** The 2024-25 holdout is never read and Step 6 is skipped. The
+blend's small in-sample gain over the close (-0.0010 log loss) comes from
+`a = 1.193`, which sharpens the close itself, not from the rating, which
+carries no information beyond Pinnacle's closing price here. The rating
+alone is 0.0195 worse than the close. Everything above is in-sample and
+context only.
+
+**Frozen** in `soccer_rating_backtest.py`: `SOCCER_RATING_PARAMS`,
+`SOCCER_POOL_WEIGHTS = (1.1930, -0.1114)`, `SOCCER_POOL_FIT_N = 3573`,
+`SOCCER_DEVELOPMENT_GATE_PASSED = False`; `HOLDOUT_SPENT` stays `None`
+because the holdout was not read. `--score` now refuses with "no candidate".
+Freeze commit: _awaiting approval_.
+
