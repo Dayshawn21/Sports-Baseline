@@ -5,9 +5,12 @@ from dataclasses import dataclass
 from datetime import datetime
 
 
+THREE_WAY_MONEYLINE = "moneyline_3way"
+
+
 @dataclass(frozen=True)
 class GameMarket:
-    """One de-vigged two-way market, oriented to the stored home team (`first_side`)."""
+    """One de-vigged market, oriented to the stored home team (`first_side`); a three-way moneyline adds the draw."""
     market: str
     line: float | None
     first_side: str
@@ -17,6 +20,16 @@ class GameMarket:
     first_market_prob: float
     second_market_prob: float
     raw_market: dict[str, object]
+    draw_odds: int | None = None
+    draw_market_prob: float | None = None
+
+    def __post_init__(self) -> None:
+        has_draw = self.draw_odds is not None and self.draw_market_prob is not None
+        if self.market == THREE_WAY_MONEYLINE:
+            if not has_draw or self.line is not None:
+                raise ValueError("a three-way moneyline needs both draw fields and no line")
+        elif self.draw_odds is not None or self.draw_market_prob is not None:
+            raise ValueError(f"{self.market} has no draw outcome")
 
 
 def event_start(value: object) -> datetime | None:

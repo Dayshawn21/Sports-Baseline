@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Optional, TypeVar
 
 # The odds job refreshes hourly, so a healthy line is under an hour old. Six
@@ -51,17 +51,30 @@ def prob_to_american(p: float) -> int:
     return int(round(100 * (1 - p) / p))
 
 
+def devig_n_way(raw: Sequence[float]) -> tuple[float, ...]:
+    """Remove vig proportionally from a market with two or more outcomes, in input order."""
+    if len(raw) < 2:
+        raise ValueError(f"a market needs at least two outcomes, got {len(raw)}")
+    total = sum(raw)
+    if total <= 0:
+        return tuple(1.0 / len(raw) for _ in raw)
+    return tuple(p / total for p in raw)
+
+
+def overround_n_way(raw: Sequence[float]) -> float:
+    """Return market overround as a fraction (e.g. 0.05 = 5%)."""
+    return sum(raw) - 1.0
+
+
 def devig_two_way(p1_raw: float, p2_raw: float) -> tuple[float, float]:
     """Remove vig from two-way market — normalize raw probs to sum to 1."""
-    total = p1_raw + p2_raw
-    if total <= 0:
-        return 0.5, 0.5
-    return p1_raw / total, p2_raw / total
+    p1, p2 = devig_n_way((p1_raw, p2_raw))
+    return p1, p2
 
 
 def overround(p1_raw: float, p2_raw: float) -> float:
     """Return market overround as a fraction (e.g. 0.05 = 5%)."""
-    return (p1_raw + p2_raw) - 1.0
+    return overround_n_way((p1_raw, p2_raw))
 
 
 # FanDuel's alternate lines carry almost no margin at the extremes (20.5 at -50000
@@ -80,6 +93,11 @@ def near_even_rungs(rungs: list[_Rung], prices: Callable[[_Rung], tuple[float, f
 def implied_prob_from_american(p1_odds: int, p2_odds: int) -> tuple[float, float]:
     """Get no-vig probabilities from a two-way American odds pair."""
     return devig_two_way(american_to_prob(p1_odds), american_to_prob(p2_odds))
+
+
+def implied_probs_from_american(odds: Sequence[int]) -> tuple[float, ...]:
+    """No-vig probabilities, in input order, from a market's American prices."""
+    return devig_n_way([american_to_prob(price) for price in odds])
 
 
 def american_to_decimal(odds: int) -> float:

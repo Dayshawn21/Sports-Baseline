@@ -37,10 +37,12 @@ async def insert_snapshot(
     row = await db.execute(text("""
         INSERT INTO sport_game_odds (
             sport, game_id, provider, book, market, line, first_side, second_side,
-            first_odds, second_odds, first_market_prob, second_market_prob, raw_json, fetched_at
+            first_odds, second_odds, first_market_prob, second_market_prob,
+            draw_odds, draw_market_prob, raw_json, fetched_at
         )
         SELECT :sport, g.id, :provider, :book, :market, :line, :first_side, :second_side,
                :first_odds, :second_odds, :first_market_prob, :second_market_prob,
+               :draw_odds, :draw_market_prob,
                CAST(:raw_json AS jsonb), statement_timestamp()
         FROM sport_games g
         WHERE g.id = :game_id AND g.sport = :sport
@@ -53,6 +55,7 @@ async def insert_snapshot(
         "first_side": market.first_side, "second_side": market.second_side,
         "first_odds": market.first_odds, "second_odds": market.second_odds,
         "first_market_prob": market.first_market_prob, "second_market_prob": market.second_market_prob,
+        "draw_odds": market.draw_odds, "draw_market_prob": market.draw_market_prob,
         "raw_json": json.dumps(raw, allow_nan=False),
     })
     return row.scalar_one_or_none()

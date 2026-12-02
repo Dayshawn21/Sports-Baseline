@@ -209,7 +209,7 @@ works, not because the loop produced them.
   - [x] 45e. **NHL slate and game page** - NHL in `SPORTS`, `SPORT_PAGES` and `SPORT_STATUS`; the table-first slate and a game page with the market, line movement and gray line-only prop rows; no projection, edge or signal color
   - [x] 45f. **NHL injuries and starting goalies** - ESPN injury and probable-goalie (`Expected`/`Confirmed`) snapshots before puck drop, linked to NHL players by name and team, shown on the slate and game page; display only, never a model input until a later item tests it on stored snapshots
 - [ ] 21. **WNBA support** - extend NBA coverage to the WNBA
-- [ ] 22. **Three-way market support** - handle draws in de-vigging, the ensemble, and the schema, which soccer requires and tennis never needed
+- [x] 22. **Three-way market support** - handle draws in de-vigging, the ensemble, and the schema, which soccer requires and tennis never needed
 - [ ] 23. **Soccer support** - ingest, model, and surface soccer on top of three-way market support
 
 > **Why this order.** Item 17 is seam work, not a sport. Almost every backend

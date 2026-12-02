@@ -48,6 +48,7 @@ def test_every_sport_writes_through_the_same_eligibility_guard(sport: str, game_
         "game_types": list(game_types), "market": "spread", "line": -3.5,
         "first_side": "home", "second_side": "away", "first_odds": -110, "second_odds": -110,
         "first_market_prob": 0.5, "second_market_prob": 0.5,
+        "draw_odds": None, "draw_market_prob": None,
         "raw_json": json.dumps({"key": "spreads"}, allow_nan=False),
     }
     sql = session.statement
@@ -58,6 +59,17 @@ def test_every_sport_writes_through_the_same_eligibility_guard(sport: str, game_
     assert "g.start_utc > statement_timestamp()" in sql
     assert "CAST(:raw_json AS jsonb), statement_timestamp()" in sql
     assert "UPDATE" not in sql and "DELETE" not in sql
+
+
+def test_a_three_way_moneyline_writes_its_draw_columns() -> None:
+    session = _RecordingSession()
+    three_way = GameMarket("moneyline_3way", None, "home", "away", 150, 190, 0.382, 0.329, {"key": "h2h"}, 230, 0.289)
+    asyncio.run(insert_snapshot(
+        cast(AsyncSession, session), "nhl", 7, "the_odds_api_us", "draftkings", three_way, game_types=("REG",),
+    ))
+    assert (session.params["draw_odds"], session.params["draw_market_prob"]) == (230, 0.289)
+    assert (session.params["market"], session.params["line"]) == ("moneyline_3way", None)
+    assert ":draw_odds, :draw_market_prob" in session.statement
 
 
 def test_a_game_no_longer_eligible_returns_none() -> None:
