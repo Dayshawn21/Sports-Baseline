@@ -263,18 +263,18 @@ forward, never on the 2025 holdout again.
 **Suggested fix:** Type the factories as `Callable[[], Coroutine[object, object, dict[str, int]]]` (or `Awaitable[dict[str, int]]`) and drop the `Any` import. No current requirement is lost.
 **Resolution:**
 
-### F-98 [P3] open - The real-run store gate in `espn_soccer.run()` has no test
+### F-98 [P3] fixed - The real-run store gate in `espn_soccer.run()` has no test
 
 **File:** api/app/ingest/espn_soccer.py:260-261; api/tests/test_espn_soccer.py:212-226
 **Found:** 2026-12-02 by /audit independent (scope: current; lenses: quality, security, performance, tests)
 **Why it matters:** The spec's safety rule for 23b is that a real run with any failed league writes nothing, because a missing league could hold week 1. That rule is the single line `if not dry_run and not result.failed: await store_season(...)`. The tests cover `fetch_season` recording a failed league and `format_summary` printing "stored nothing", and they cover `run()` input refusals, but no test drives `run()` itself past the fetch, so inverting or dropping that condition (or storing on a dry run) would still pass the suite. The behavior was exercised by the Step 4 and Step 5 runs, not by a unit test.
 **Suggested fix:** Add two tests that monkeypatch `store_season` and `fetch_season` (or pass a mock transport) and assert `run(..., dry_run=False)` stores only when `failed` is empty, and that `dry_run=True` never stores. No current requirement is lost.
-**Resolution:**
+**Resolution:** Fixed 2026-12-02 by /fix (`fix/soccer-run-store-gate-tests-and-command-order`): three tests in `api/tests/test_espn_soccer.py` drive `run()` with `fetch_season` and `store_season` monkeypatched (no network, no database): a real run with no failed league stores the season once, a real run with a failed league stores nothing, and a dry run never stores, with or without a failure. Mutation run: inverting the gate (`if dry_run or not result.failed`) failed 2 tests, dropping the dry-run check failed 1, dropping the failure check failed 1; the unmodified code passes all 29 tests in the file. No product change. Awaiting re-review.
 
-### F-99 [P3] open - The soccer command entries split the NHL group in `AGENTS.md` and `docs/commands.md`
+### F-99 [P3] fixed - The soccer command entries split the NHL group in `AGENTS.md` and `docs/commands.md`
 
 **File:** AGENTS.md:168; docs/commands.md:201
 **Found:** 2026-12-02 by /audit independent (scope: current; lenses: quality, security, performance, tests)
 **Why it matters:** Both Ingest lists are grouped by sport. The new soccer line sits between `NHL schedule + box scores` and `NHL props`, so the NHL commands are no longer contiguous and a reader scanning for NHL or soccer commands can miss one. Documentation only; no behavior is affected.
 **Suggested fix:** Move the soccer entry after the last NHL command in both files (in `AGENTS.md`, after the NHL projection backtest entry; in `docs/commands.md`, after the last NHL entry). No current requirement is lost.
-**Resolution:**
+**Resolution:** Fixed 2026-12-02 by /fix (`fix/soccer-run-store-gate-tests-and-command-order`): the soccer entry moved unchanged to after the last NHL entry in both files (`AGENTS.md` after the NHL projection backtest, `docs/commands.md` after the NHL opposing-goalie arms), just before the data freshness check; the removed and added lines are identical (3 in `AGENTS.md`, 16 in `docs/commands.md`). Awaiting re-review.

@@ -5,6 +5,7 @@ import httpx
 import pytest
 
 from app.core.soccer_season import SOCCER_COMPETITIONS
+from app.ingest import espn_soccer
 from app.ingest.espn_soccer import (
     Scoreboard,
     SeasonFetch,
@@ -235,3 +236,33 @@ def test_summary_counts_statuses_per_league_and_names_a_failure() -> None:
     assert format_summary(_fetch_season(), 2026, SOCCER_COMPETITIONS, dry_run=True)[0] == (
         "Soccer would load 10 matches for the 2026 season"
     )
+
+
+def _run_with(monkeypatch: pytest.MonkeyPatch, failed: dict[str, str], dry_run: bool) -> list[list[SoccerMatch]]:
+    games = [_match("a", date(2026, 8, 15))]
+    stored: list[list[SoccerMatch]] = []
+
+    async def fake_fetch(client: httpx.AsyncClient, season: int, competitions: object, pace: float) -> SeasonFetch:
+        return SeasonFetch(games=list(games), failed=dict(failed))
+
+    async def fake_store(rows: list[SoccerMatch]) -> None:
+        stored.append(list(rows))
+
+    monkeypatch.setattr(espn_soccer, "fetch_season", fake_fetch)
+    monkeypatch.setattr(espn_soccer, "store_season", fake_store)
+    asyncio.run(run(2026, SOCCER_COMPETITIONS, dry_run, today=date(2026, 12, 2), pace=0))
+    return stored
+
+
+def test_a_real_run_with_every_league_loaded_stores_the_season_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    stored = _run_with(monkeypatch, failed={}, dry_run=False)
+    assert [[game.event_id for game in rows] for rows in stored] == [["a"]]
+
+
+def test_a_real_run_with_a_failed_league_stores_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert _run_with(monkeypatch, failed={"ger.1": "http_404"}, dry_run=False) == []
+
+
+@pytest.mark.parametrize("failed", [{}, {"ger.1": "http_404"}])
+def test_a_dry_run_never_stores(monkeypatch: pytest.MonkeyPatch, failed: dict[str, str]) -> None:
+    assert _run_with(monkeypatch, failed=failed, dry_run=True) == []

@@ -165,9 +165,6 @@ one:** it holds quotas, schedules, dry-run behavior and verification limits.
 - NBA game odds: `python -m app.ingest.nba_odds [--days-ahead 2] [--min-credits 100] [--dry-run]`
   (3 The Odds API credits a run, dry run included)
 - NHL schedule + box scores: `python -m app.ingest.nhl_api [--season 2025] [--days-back 3] [--dry-run]`
-- Soccer fixtures and results (23b): `python -m app.ingest.espn_soccer [--season 2026] [--competition eng.1] [--dry-run]`
-  (ESPN, five leagues; about 60 calls a run at one a second; `--competition`
-  is dry-run only; needs migration `0060`)
 - NHL props: `python -m app.ingest.prizepicks_nhl [--dry-run] [--relink]`
 - NHL frozen predictions (56c4): `python -m app.ingest.nhl_prop_predictions [--dry-run]`
   (freezes the current week's pre-puck-drop projection and P(over) into
@@ -182,6 +179,9 @@ one:** it holds quotas, schedules, dry-run behavior and verification limits.
   `opp_goalie_b05` and `opp_goalie_b10` (67a, rule in `2a74cfbf`) picked
   `beta = 0` in every market on 2024-25, so `opp_goalie` has no holdout candidate
   and the 2025-26 holdout was not read for it
+- Soccer fixtures and results (23b): `python -m app.ingest.espn_soccer [--season 2026] [--competition eng.1] [--dry-run]`
+  (ESPN, five leagues; about 60 calls a run at one a second; `--competition`
+  is dry-run only; needs migration `0060`)
 - Data freshness check (73): `python -m app.ingest.data_freshness [--markdown]`
   (read-only; exits 1 when an active sport's feed is older than its allowed
   age; `data-freshness.yml` runs it daily at 14:00 UTC and the failed run is
