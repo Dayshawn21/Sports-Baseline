@@ -283,8 +283,36 @@ per command; read this file before running, scheduling or changing one.
   `soccer-ingest.yml` runs daily at 08:15 UTC, year-round; it registers
   only after a push. ESPN never closed five played La Liga 2022-23 matches
   (11 to 15 February 2023), so they stay `scheduled`.
+- Soccer three-way odds (23c): `python -m app.ingest.pinnodds_soccer
+  [--days-ahead 14] [--dry-run]`. Pinnacle's full-time home, draw and away
+  price from pinnodds' prematch board, de-vigged, into `sport_game_odds` as
+  `moneyline_3way` (provider `pinnodds`, book `pinnacle`) for every scheduled
+  league match in the window.
+  - **Quota:** one request a run, the dry run included; it makes none when no
+    game is in the window. The trial key (`PINNODDS_API_KEY`) allows 100 a day,
+    100 an hour and 20 a minute, shared with the tennis probe, and sends no
+    remaining-count header. `soccer-odds.yml` runs every 6 hours at :35, so 4
+    a day; it registers only after a push and needs the `PINNODDS_API_KEY`
+    repository secret.
+  - **No retry.** A 429 writes nothing and exits 75 (the job fails, so it
+    shows in Actions); any other failure is reduced to a category
+    (`http_<code>`, `network_error`, `invalid_json`, `invalid_payload`),
+    writes nothing and exits 1.
+  - **Matching:** names through `app/core/soccer_names.py` (ESPN,
+    football-data.co.uk and pinnodds spellings), same league, same home and
+    away, kick-off within 6 hours. An unmapped name is logged and counted;
+    add the spelling to the map with a test. A reversed fixture is never
+    stored flipped.
+  - **Window:** 14 days by default, because Pinnacle prices the next round
+    about two weeks out; a shorter window stops writes across an
+    international break and trips the freshness check.
+  - **Terms:** pinnodds forbids passing on the raw feed or bulk data. Store
+    per-match prices only; no export, raw-odds endpoint or Ask Lineform tool
+    returns them.
+  - Migration `0061` is applied; the first real run stored 58 matches
+    (2026-12-02).
 - Data freshness check (73): `python -m app.ingest.data_freshness [--markdown]`.
-  Reads the newest write time of 21 feeds (tennis, NBA, NHL, NFL and soccer games,
+  Reads the newest write time of 22 feeds (tennis, NBA, NHL, NFL and soccer games,
   odds, prop lines, injuries and context, and the stored report snapshots)
   inside a `SET TRANSACTION READ ONLY` session and compares each with its
   allowed age in `FEEDS` (`app/core/data_freshness.py`). It writes nothing and

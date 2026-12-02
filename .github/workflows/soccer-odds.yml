@@ -1,0 +1,41 @@
+name: Soccer Odds
+
+# Pinnacle three-way prices from pinnodds, every 6 hours: one request a run,
+# 4 a day against the trial key's 100, shared with tennis. A 429 exits 75 and
+# fails the job, so a rate-limited run shows in Actions; it is never retried.
+on:
+  schedule:
+    - cron: "35 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DATABASE_URL: ${{ secrets.DATABASE_URL }}
+  PINNODDS_API_KEY: ${{ secrets.PINNODDS_API_KEY }}
+
+jobs:
+  ingest:
+    name: Soccer Odds
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: api/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          cd api
+          pip install -r requirements.txt
+
+      - name: Snapshot soccer three-way odds
+        run: |
+          cd api
+          python -m app.ingest.pinnodds_soccer

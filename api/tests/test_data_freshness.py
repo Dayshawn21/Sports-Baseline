@@ -96,6 +96,16 @@ def test_every_feed_has_exactly_one_query_and_a_unique_name():
     assert {rule.sport for rule in FEEDS} == {"tennis", "nba", "nhl", "nfl", "soccer"}
 
 
+def test_soccer_odds_feed_reads_soccer_rows_within_three_missed_runs():
+    from app.core.data_freshness import FEEDS
+    from app.repositories.data_freshness import FEED_QUERIES
+
+    rule = next(rule for rule in FEEDS if rule.name == "soccer odds")
+    assert (rule.sport, rule.max_age) == ("soccer", timedelta(hours=20))
+    assert "sport_game_odds" in FEED_QUERIES["soccer odds"]
+    assert "'soccer'" in FEED_QUERIES["soccer odds"]
+
+
 def test_format_age():
     from app.ingest.data_freshness import format_age
 

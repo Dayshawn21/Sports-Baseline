@@ -49,6 +49,8 @@ FEEDS: tuple[FeedRule, ...] = (
     FeedRule("nfl line grading snapshot", "nfl", timedelta(days=9)),
     # No run history yet (23b): one daily run, given the 36 hours the other daily games feeds use.
     FeedRule("soccer games", "soccer", _hours(36)),
+    # No run history yet (23c): runs every 6 hours, so 20 hours is three missed runs.
+    FeedRule("soccer odds", "soccer", _hours(20)),
 )
 
 # A sport counts as active with a game this close to now, either side, so off-seasons stay quiet.

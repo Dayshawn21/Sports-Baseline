@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import bindparam, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -72,3 +73,27 @@ async def upsert_games(db: AsyncSession, games: Sequence[SoccerMatch], team_ids:
         {"ids": sorted({game.event_id for game in games})},
     )
     return {source_id: row_id for source_id, row_id in rows.all()}
+
+
+async def get_upcoming_games(
+    db: AsyncSession, days_ahead: int = 7, *, now: datetime | None = None,
+) -> list[dict[str, object]]:
+    """Scheduled soccer league games in a rolling, aware UTC odds window (23c)."""
+    reference = now if now is not None else datetime.now(timezone.utc)
+    if reference.utcoffset() is None:
+        raise ValueError("now must be timezone-aware")
+    if isinstance(days_ahead, bool) or not isinstance(days_ahead, int) or not 1 <= days_ahead <= 14:
+        raise ValueError("days_ahead must be an integer from 1 to 14")
+    reference = reference.astimezone(timezone.utc)
+    rows = await db.execute(text("""
+        SELECT g.id AS game_id, g.competition, g.start_utc,
+               home.team_code AS home_team, away.team_code AS away_team
+        FROM sport_games g
+        JOIN sport_teams home ON home.sport = 'soccer' AND home.id = g.home_team_id
+        JOIN sport_teams away ON away.sport = 'soccer' AND away.id = g.away_team_id
+        WHERE g.sport = 'soccer' AND g.game_type = 'REG'
+          AND g.status = 'scheduled'
+          AND g.start_utc > :now AND g.start_utc <= :until
+        ORDER BY g.start_utc, g.id
+    """), {"now": reference, "until": reference + timedelta(days=days_ahead)})
+    return [dict(row) for row in rows.mappings()]

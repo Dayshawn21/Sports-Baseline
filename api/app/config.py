@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     live_odds_bookmakers: str = "DraftKings,FanDuel"
     api_sports_nfl_key: str = ""
     livetennis_api_key: str = ""
+    # Trial key, 100 requests a day shared by soccer odds and the tennis probe.
+    pinnodds_api_key: str = ""
     livetennis_tier: str = "free"  # free | basic | pro | ultra
     # Future PrizePicks live-prop ingest safety floor. The provider is rate-limited,
     # so callers must retain cached snapshots between polls.

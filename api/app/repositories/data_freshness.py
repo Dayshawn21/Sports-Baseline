@@ -41,6 +41,7 @@ FEED_QUERIES: dict[str, str] = {
     "nfl ranking snapshot": _report("nfl_model_ranking_"),
     "nfl line grading snapshot": _report("nfl_line_grading"),
     "soccer games": _team("sport_games", "updated_at", "soccer"),
+    "soccer odds": _team("sport_game_odds", "fetched_at", "soccer"),
 }
 
 

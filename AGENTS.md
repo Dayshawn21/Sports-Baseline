@@ -182,6 +182,9 @@ one:** it holds quotas, schedules, dry-run behavior and verification limits.
 - Soccer fixtures and results (23b): `python -m app.ingest.espn_soccer [--season 2026] [--competition eng.1] [--dry-run]`
   (ESPN, five leagues; about 60 calls a run at one a second; `--competition`
   is dry-run only; needs migration `0060`)
+- Soccer three-way odds (23c): `python -m app.ingest.pinnodds_soccer [--days-ahead 14] [--dry-run]`
+  (pinnodds, one request a run, dry run included, never retried; the 100-a-day
+  trial key is shared with tennis; a 429 exits 75; needs migration `0061`)
 - Data freshness check (73): `python -m app.ingest.data_freshness [--markdown]`
   (read-only; exits 1 when an active sport's feed is older than its allowed
   age; `data-freshness.yml` runs it daily at 14:00 UTC and the failed run is
