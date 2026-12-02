@@ -1,6 +1,6 @@
 # Lineform - Project Overview
 
-<!-- blueprint:source-hash 38b57249e1178ff6d0d37a60b54a047c7afda17b9c690bcde3ea1113be884db9 -->
+<!-- blueprint:source-hash 4b1927858d0c0f520a0b03bd59e6004c33ac98778c726b2b62a559cf38d2c236 -->
 
 > A single-owner sports betting intelligence app (formerly SportApp V2): it ingests
 > tennis, NFL, NBA and NHL schedules, odds, stats and PrizePicks props, models
@@ -85,7 +85,7 @@ admin surface.
 - [ ] 23 **soccer**, top five European leagues: 23a sourcing, 23b schedule and
   results, 23c pinnodds three-way odds, 23d slate and match page, 23e
   team-strength backtest (`no candidate`, stays gray), 23f PrizePicks props
-  (not started).
+  (in progress), 23g MLS (`usa.1`) as a sixth competition (not started).
 
 **Lineform redesign**
 

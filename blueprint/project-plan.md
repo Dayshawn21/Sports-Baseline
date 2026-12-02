@@ -260,7 +260,9 @@ data, so pages show per-match prices and derived probabilities only, and the
 owner asks pinnodds before the public demo shows soccer prices. Pinnacle
 closing history comes from football-data.co.uk for 2022-23 to 2024-25 in
 full and the first half of 2025-26, then from pinnodds' closing endpoint
-from 2026-11-18.
+from 2026-11-18. MLS (`usa.1`) joins as a sixth competition under 23g, added by the
+owner on 2026-12-02 after 23a first left it out; its season is the
+calendar year.
 
 ## 5. Tech - What stack are we using?
 
