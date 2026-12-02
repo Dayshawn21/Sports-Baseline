@@ -259,3 +259,28 @@ export function nhlSlateCommandRows(games: readonly TeamCommandGameInput[]): Sla
     })]
   })
 }
+
+interface SoccerCommandMatchInput {
+  gameId: number
+  homeTeamName: string
+  awayTeamName: string
+  commandContext?: string
+}
+
+/** Soccer match and team targets open the match page; teams are found by name, since the stored code is an ESPN id. */
+export function soccerSlateCommandRows(games: readonly SoccerCommandMatchInput[]): SlateCommandRow[] {
+  const aliases = (name: string) => [name, name.normalize('NFD').replace(/\p{M}/gu, '')]
+  return games.flatMap(game => {
+    if (!validId(game.gameId) || !Number.isSafeInteger(game.gameId)) return []
+    const path = `/soccer/match/${game.gameId}`
+    const terms = [...aliases(game.homeTeamName), ...aliases(game.awayTeamName)]
+    return [slateCommandRow({
+      key: `soccer-${game.gameId}`, path, searchTerms: terms,
+      targets: [
+        { key: `match-${game.gameId}`, kind: 'game', label: `${game.homeTeamName} v ${game.awayTeamName}`, context: game.commandContext ?? 'Soccer match', path, searchTerms: terms },
+        { key: `home-${game.gameId}`, kind: 'team', label: game.homeTeamName, context: 'Home', path, searchTerms: aliases(game.homeTeamName) },
+        { key: `away-${game.gameId}`, kind: 'team', label: game.awayTeamName, context: 'Away', path, searchTerms: aliases(game.awayTeamName) },
+      ],
+    })]
+  })
+}

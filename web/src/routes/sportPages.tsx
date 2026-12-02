@@ -22,6 +22,8 @@ const NhlGamePage = lazy(() => import('~/pages/NhlGamePage'))
 const NhlPlayerPage = lazy(() => import('~/pages/NhlPlayerPage'))
 const NhlPropBoardPage = lazy(() => import('~/pages/NhlPropBoardPage'))
 const NhlModelPage = lazy(() => import('~/pages/NhlModelPage'))
+const SoccerSlatePage = lazy(() => import('~/pages/SoccerSlatePage'))
+const SoccerMatchPage = lazy(() => import('~/pages/SoccerMatchPage'))
 
 /** A detail page path sits under its sport's prefix, so the nav highlights the sport. */
 interface SportRoute {
@@ -82,6 +84,10 @@ export const SPORT_PAGES: { [S in Sport]: SportPages<S> } = {
       { path: '/nhl/player/:playerId', element: <NhlPlayerPage /> },
     ],
   },
+  soccer: {
+    slate: SoccerSlatePage,
+    details: [{ path: '/soccer/match/:matchId', element: <SoccerMatchPage /> }],
+  },
 }
 
 type AnySportPages = { slate: ComponentType, props?: ComponentType, model?: ComponentType, details: SportRoute[] }
@@ -101,8 +107,9 @@ export function sportRoutes(): SportRoute[] {
       const Page = pages[view]!
       return { path, element: <Page /> }
     })
-    const legacy = sport.views.props
-      ? [{ path: `/${sport.code}/board`, element: <LegacyBoardRedirect to={sport.views.props} /> }]
+    const paths: SportViewPaths = sport.views
+    const legacy = paths.props
+      ? [{ path: `/${sport.code}/board`, element: <LegacyBoardRedirect to={paths.props} /> }]
       : []
     return [...views, ...legacy, ...pages.details]
   })

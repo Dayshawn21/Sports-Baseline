@@ -29,7 +29,7 @@ export function startLabel(startMs: number, now: number): string {
   return ctDayKey(startMs) === ctDayKey(now) ? clock : `${WEEKDAY.format(startMs)} ${clock}`
 }
 
-const PLURAL: Record<Sport, string> = { nfl: 'games', nba: 'games', nhl: 'games', tennis: 'matches' }
+const PLURAL: Record<Sport, string> = { nfl: 'games', nba: 'games', nhl: 'games', tennis: 'matches', soccer: 'matches' }
 
 function emptyText(sport: Sport): string {
   if (sport === 'tennis') return 'No priced matches'

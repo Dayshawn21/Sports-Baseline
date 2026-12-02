@@ -36,4 +36,10 @@ export const SPORT_STATUS: Record<SportCode, SportStatus> = {
     reference: 'Projections, gaps to the line and those over probabilities, beside stored full-game book prices, per-book market win probability and line movement. A goalie line shows a projection only for an Expected or Confirmed starter.',
     status: 'Projections are frozen before puck drop and graded by a forward ranking check that is still accruing, so every gap stays gray. Goalie and injury reports are ESPN snapshots that may miss late changes, and an empty injury report does not establish availability.',
   },
+  soccer: {
+    model: 'None yet. A team-strength model will be backtested against closing prices before anything is shown.',
+    picks: 'None.',
+    reference: 'Premier League, LaLiga, Bundesliga, Serie A and Ligue 1 matches with each team\'s win-draw-loss record in its league, and Pinnacle\'s home, draw and away price with the margin removed, beside that match\'s own price movement.',
+    status: 'Scores are the 90-minute result, which is what the three-way price settles on. Prices are hidden on the public demo until the data provider agrees to their display.',
+  },
 }

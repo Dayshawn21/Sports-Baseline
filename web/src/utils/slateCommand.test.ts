@@ -13,6 +13,7 @@ import {
   commandGameContext,
   nbaSlateCommandRows,
   nhlSlateCommandRows,
+  soccerSlateCommandRows,
   nflSlateCommandRows,
   slateCommandRow,
   tennisSlateCommandRows,
@@ -38,6 +39,7 @@ describe('slateCommandPlaceholder', () => {
     expect(slateCommandPlaceholder('/nfl', true)).toBe('Jump to a game or player...')
     expect(slateCommandPlaceholder('/nba', true)).toBe('Jump to a game or player...')
     expect(slateCommandPlaceholder('/nhl', true)).toBe('Search teams or games...')
+    expect(slateCommandPlaceholder('/soccer', true)).toBe('Search teams or matches...')
   })
 
   it('offers another event off the slate, and says when search is loading', () => {
@@ -309,5 +311,20 @@ describe('slateCommandReducer', () => {
     const active = { routeKey: '/nfl', query: 'JAX', scope: scope('2026-6') }
     expect(slateCommandReducer(active, { type: 'register', routeKey: '/nfl', scope: scope('2026-7') }).query).toBe('')
     expect(slateCommandReducer(active, { type: 'register', routeKey: '/nfl', scope: null })).toMatchObject({ query: '', scope: null })
+  })
+})
+
+describe('soccerSlateCommandRows', () => {
+  const games = [
+    { gameId: 21, homeTeamName: 'Atlético Madrid', awayTeamName: 'Sevilla' },
+    { gameId: 22, homeTeamName: 'Real Madrid', awayTeamName: 'Girona' },
+  ]
+
+  it('finds matches by team name, accents or not, and opens the match page', () => {
+    const rows = soccerSlateCommandRows(games)
+    expect(matchingSlateCommandRows(rows, 'madrid').map(row => row.path)).toEqual(['/soccer/match/21', '/soccer/match/22'])
+    expect(firstSlateCommandPath(rows, 'atletico')).toBe('/soccer/match/21')
+    expect(rows[0].targets.map(target => target.label)).toEqual(['Atlético Madrid v Sevilla', 'Atlético Madrid', 'Sevilla'])
+    expect(soccerSlateCommandRows([{ ...games[0], gameId: 0 }])).toEqual([])
   })
 })

@@ -20,7 +20,7 @@ describe('SLATE_LEGENDS', () => {
 
   it('opens with "no picks" for every sport How it works lists with none', () => {
     const noPicks = SPORTS.map(sport => sport.code).filter(code => SPORT_STATUS[code].picks === 'None.')
-    expect(noPicks).toEqual(['nfl', 'nba', 'nhl'])
+    expect(noPicks).toEqual(['nfl', 'nba', 'nhl', 'soccer'])
     for (const code of noPicks) expect(SLATE_LEGENDS[code].pick[0]).toMatch(/^No .*picks/)
   })
 

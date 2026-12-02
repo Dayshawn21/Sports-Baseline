@@ -1,13 +1,14 @@
 import type { SlateCommandRow, SlateCommandScope, SlateCommandTarget } from '~/types/slateCommand'
 import { type Sport, sportForPath, sportViewForPath } from '~/utils/sportNav'
 
-const EVENT_NOUN: Record<Sport, string> = { tennis: 'match', nfl: 'game', nba: 'game', nhl: 'game' }
+const EVENT_NOUN: Record<Sport, string> = { tennis: 'match', nfl: 'game', nba: 'game', nhl: 'game', soccer: 'match' }
 
-/** The search field's hint, in the page's own noun: a tennis "match", a team sport's "game". NHL search has no players. */
+/** The search field's hint, in the page's own noun: a tennis "match", a team sport's "game". NHL and soccer search have no players. */
 export function slateCommandPlaceholder(pathname: string, ready: boolean): string {
   if (!ready) return 'Slate search loading...'
   const sport = sportForPath(pathname)
   if (sport === 'nhl') return 'Search teams or games...'
+  if (sport === 'soccer') return 'Search teams or matches...'
   const noun = sport === null ? 'game' : EVENT_NOUN[sport]
   return sportViewForPath(pathname) === 'slate' ? `Jump to a ${noun} or player...` : `Jump to another ${noun} or player...`
 }

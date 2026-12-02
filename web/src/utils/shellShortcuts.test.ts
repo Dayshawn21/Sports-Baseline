@@ -12,7 +12,9 @@ describe('shellShortcutTarget', () => {
     expect(shellShortcutTarget(press('1'), nflProps)).toBe('/tennis/props')
     expect(shellShortcutTarget(press('3'), nflProps)).toBe('/nba/props')
     expect(shellShortcutTarget(press('4'), nflProps)).toBe('/nhl/props')
-    expect(shellShortcutTarget(press('5'), nflProps)).toBeNull()
+    // Soccer has a slate only, so its key lands there whatever the view.
+    expect(shellShortcutTarget(press('5'), nflProps)).toBe('/soccer')
+    expect(shellShortcutTarget(press('6'), nflProps)).toBeNull()
   })
 
   it('does nothing for the sport already open, and keeps the view from its game pages', () => {
@@ -25,8 +27,9 @@ describe('shellShortcutTarget', () => {
   it('cycles sports with brackets, wrapping at both ends', () => {
     expect(shellShortcutTarget(press(']'), nflProps)).toBe('/nba/props')
     expect(shellShortcutTarget(press('['), nflProps)).toBe('/tennis/props')
-    expect(shellShortcutTarget(press('['), shellNav('/tennis/model', false))).toBe('/nhl/model')
-    expect(shellShortcutTarget(press(']'), shellNav('/nhl', false))).toBe('/tennis')
+    expect(shellShortcutTarget(press('['), shellNav('/tennis/model', false))).toBe('/soccer')
+    expect(shellShortcutTarget(press(']'), shellNav('/nhl', false))).toBe('/soccer')
+    expect(shellShortcutTarget(press(']'), shellNav('/soccer', false))).toBe('/tennis')
   })
 
   it('has no sport to cycle from outside a sport', () => {

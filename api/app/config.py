@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     # Off by default; production also refuses it without ANTHROPIC_API_KEY.
     ask_enabled: bool = False
+    # pinnodds' terms forbid passing on its feed: production hides soccer prices
+    # until the owner has its written OK (23a, 23d). Never commit it as true.
+    soccer_prices_public: bool = False
     ask_model: str = "claude-haiku-5-5"
     # Bounded so a typo in the environment cannot make one question expensive.
     ask_max_tokens: int = Field(2048, ge=256, le=4096)

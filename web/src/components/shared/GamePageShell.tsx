@@ -6,7 +6,10 @@ import '~/pages/nfl-slate.css'
 import '~/pages/nfl-game.css'
 import './game-page.css'
 
-export type GameSport = 'nfl' | 'nba' | 'nhl'
+export type GameSport = 'nfl' | 'nba' | 'nhl' | 'soccer'
+
+const SPORT_LABEL: Record<GameSport, string> = { nfl: 'NFL', nba: 'NBA', nhl: 'NHL', soccer: 'Soccer' }
+const EVENT_NOUN: Record<GameSport, string> = { nfl: 'game', nba: 'game', nhl: 'game', soccer: 'match' }
 
 interface CrumbProps {
   sport: GameSport
@@ -15,7 +18,7 @@ interface CrumbProps {
 }
 
 function GameCrumb({ sport, to }: CrumbProps) {
-  return <Link className="game-crumb" to={to ?? `/${sport}`}>← {sport.toUpperCase()} slate</Link>
+  return <Link className="game-crumb" to={to ?? `/${sport}`}>← {SPORT_LABEL[sport]} slate</Link>
 }
 
 function shellClass(sport: GameSport): string {
@@ -32,7 +35,8 @@ interface ShellProps extends CrumbProps {
   notice?: ReactNode
   tabsKey: number
   matchup: ReactNode
-  props: ReactNode
+  /** Omitted for a sport with no props (soccer): the matchup content then shows without tabs. */
+  props?: ReactNode
 }
 
 /** The frame every game page shares: Back crumb, hero head with one meta line, then Player Props and Matchup tabs. */
@@ -45,8 +49,8 @@ export function GamePageShell({ sport, to, title, hero, meta, notice, tabsKey, m
       <p className="game-head__meta">{meta.join(' · ')}</p>
     </header>
     {notice}
-    <Tabs key={tabsKey} className="nfl-game-tabs lf-pill-tabs" defaultActiveKey="props" destroyOnHidden aria-label="Game sections" animated={false}
-      items={[{ key: 'matchup', label: 'Matchup', children: matchup }, { key: 'props', label: 'Player props', children: props }]} />
+    {props === undefined ? matchup : <Tabs key={tabsKey} className="nfl-game-tabs lf-pill-tabs" defaultActiveKey="props" destroyOnHidden aria-label="Game sections" animated={false}
+      items={[{ key: 'matchup', label: 'Matchup', children: matchup }, { key: 'props', label: 'Player props', children: props }]} />}
   </div></div>
 }
 
@@ -54,11 +58,11 @@ export function GamePageShell({ sport, to, title, hero, meta, notice, tabsKey, m
 export function GamePageState({ sport, children }: { sport: GameSport, children: ReactNode }) {
   return <div className={shellClass(sport)}><div className="page-container is-wide">
     <GameCrumb sport={sport} />
-    <PageHead title={`${sport.toUpperCase()} game`} />
+    <PageHead title={`${SPORT_LABEL[sport]} ${EVENT_NOUN[sport]}`} />
     {children}
   </div></div>
 }
 
 export function GameNotFound({ sport, reason }: { sport: GameSport, reason: string }) {
-  return <GamePageState sport={sport}><p className="nfl-game-empty is-page">Game not found. {reason}</p></GamePageState>
+  return <GamePageState sport={sport}><p className="nfl-game-empty is-page">{EVENT_NOUN[sport] === 'match' ? 'Match' : 'Game'} not found. {reason}</p></GamePageState>
 }

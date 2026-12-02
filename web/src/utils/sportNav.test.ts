@@ -113,6 +113,7 @@ describe('shellNav', () => {
     const nfl = shellNav('/nfl/props', false)
     expect(nfl.sports.map(sport => [sport.label, sport.path, sport.active])).toEqual([
       ['Tennis', '/tennis/props', false], ['NFL', '/nfl/props', true], ['NBA', '/nba/props', false], ['NHL', '/nhl/props', false],
+      ['Soccer', '/soccer', false],
     ])
     expect(nfl.views).toEqual([
       { view: 'slate', label: 'Slate', path: '/nfl', active: false },
@@ -125,8 +126,8 @@ describe('shellNav', () => {
 
   it('keeps the view when switching sport, the active sport included', () => {
     const paths = (nav: ReturnType<typeof shellNav>) => Object.fromEntries(nav.sports.map(sport => [sport.code, sport.path]))
-    expect(paths(shellNav('/nba/model', false))).toEqual({ tennis: '/tennis/model', nfl: '/nfl/model', nba: '/nba/model', nhl: '/nhl/model' })
-    expect(paths(shellNav('/nfl', false))).toEqual({ tennis: '/tennis', nfl: '/nfl', nba: '/nba', nhl: '/nhl' })
+    expect(paths(shellNav('/nba/model', false))).toEqual({ tennis: '/tennis/model', nfl: '/nfl/model', nba: '/nba/model', nhl: '/nhl/model', soccer: '/soccer' })
+    expect(paths(shellNav('/nfl', false))).toEqual({ tennis: '/tennis', nfl: '/nfl', nba: '/nba', nhl: '/nhl', soccer: '/soccer' })
   })
 
   it('carries the last view from Home and detail pages, defaulting to the slate', () => {
@@ -274,5 +275,19 @@ describe('phoneMenuItems', () => {
 
   it("leads with the sport's Model record, which the tab bar gives to Watchlist", () => {
     expect(phoneMenuItems(false, '/nba/model')[0]).toEqual({ key: '/nba/model', label: 'Model record' })
+  })
+})
+
+describe('Soccer', () => {
+  it('has a slate and match pages only, with Games as its one sport section', () => {
+    const nav = shellNav('/soccer/match/184298', false)
+    expect(nav.sports.filter(sport => sport.active).map(sport => sport.code)).toEqual(['soccer'])
+    expect(nav.views.map(view => view.view)).toEqual(['slate'])
+    expect(nav.sections.map(section => [section.key, section.active])).toEqual([
+      ['today', false], ['slate', true], ['watchlist', false],
+    ])
+    expect(documentTitle('/soccer')).toBe('Soccer slate · Lineform')
+    expect(documentTitle('/soccer/match/184298')).toBe('Soccer match · Lineform')
+    expect(documentTitle('/soccer/game/1')).toBe('Lineform')
   })
 })

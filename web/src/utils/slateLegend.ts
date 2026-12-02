@@ -51,6 +51,19 @@ export const SLATE_LEGENDS: Record<Sport, SlateLegendContent> = {
       'Goalies and injuries are ESPN reports, which may miss late changes.',
     ],
   },
+  soccer: {
+    parts: [
+      { label: 'Prices', text: 'Pinnacle, home/draw/away' },
+      { label: 'Records', text: 'W-D-L in the league' },
+      { label: 'Scores', text: '90 minutes' },
+    ],
+    pick: [
+      'No soccer picks.',
+      'Each outcome shows its win probability with the bookmaker\'s margin removed (de-vig), above the stored American price.',
+      'A record counts the team\'s league matches this season before the match date.',
+      'Scores are the 90-minute result, which is what the three-way price settles on.',
+    ],
+  },
 }
 
 /** Tennis names the active prop source, which an admin can switch. */

@@ -1,7 +1,7 @@
 import type { PropRankingRecord, PropRankingSlice } from '~/types/propRanking'
 import type { ModelPropTiersResponse } from '~/types/tennis'
 import type { HomeStatus } from '~/utils/home'
-import { SPORTS, type Sport } from '~/utils/sportNav'
+import { SPORTS, type SportViewPaths } from '~/utils/sportNav'
 import { fmtPct } from '~/utils/odds'
 
 export interface BoardRecordTally {
@@ -40,8 +40,13 @@ export const NO_GRADED_PICKS = 'No graded picks yet'
 
 export const TENNIS_CHECK_NOT_RUN = 'Forward check not run yet'
 
-function modelPath(sport: Sport): string {
-  return SPORTS.find(entry => entry.code === sport)!.views.model
+/** The sports with a Model record page; soccer has none yet. */
+type ModelSport = Extract<typeof SPORTS[number], { views: { model: string } }>['code']
+
+function modelPath(sport: ModelSport): string {
+  const views: SportViewPaths = SPORTS.find(entry => entry.code === sport)!.views
+  // ModelSport admits only sports whose views name a model page.
+  return views.model!
 }
 
 function tally(slices: readonly PropRankingSlice[]): BoardRecordTally | null {
@@ -52,7 +57,7 @@ function tally(slices: readonly PropRankingSlice[]): BoardRecordTally | null {
   return { wins, losses: picks - wins, hitRate: wins / picks, baseline }
 }
 
-function emptyRecord(sport: Sport, status: HomeStatus): BoardRecord {
+function emptyRecord(sport: ModelSport, status: HomeStatus): BoardRecord {
   return { status, graded: null, note: null, liveSlices: 0, adoptedSlices: 0, setAside: [], modelPath: modelPath(sport) }
 }
 

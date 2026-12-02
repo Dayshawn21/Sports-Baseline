@@ -15,7 +15,7 @@ CLIENT_IP_HEADER = "cf-connecting-ip"
 # The slates build one date at a time behind a five-date cache, so a client cycling
 # dates in the default bucket would keep evicting today's entry (F-45).
 HEAVY_PREFIXES = ("/nfl/model/", "/tennis/model/", "/nba/model/", "/nhl/model/")
-HEAVY_PATHS = frozenset({"/nfl/slate", "/nba/slate", "/nba/slate/gaps", "/nhl/slate", "/admin/session", "/ask"})
+HEAVY_PATHS = frozenset({"/nfl/slate", "/nba/slate", "/nba/slate/gaps", "/nhl/slate", "/soccer/slate", "/admin/session", "/ask"})
 # Platform health probes poll often and cost nothing.
 EXEMPT_PATHS = frozenset({"/health"})
 

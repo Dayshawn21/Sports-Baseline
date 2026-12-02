@@ -1,0 +1,15 @@
+/* The soccer slate on the NFL table's classes (23d). Widths fit "Sun 12:00 PM CT", two full club names with
+   records under each, "Premier League" and "44.0%" over "+120". Every price stays muted: reference only. */
+.nfl-slate-table.soccer-slate-table col.is-game { width: 340px; }
+.nfl-slate-table.soccer-slate-table col.is-competition { width: 132px; }
+.nfl-slate-table.soccer-slate-table col.is-home,
+.nfl-slate-table.soccer-slate-table col.is-draw,
+.nfl-slate-table.soccer-slate-table col.is-away { width: 96px; }
+.soccer-slate-table .soccer-slate-table__price { color: var(--text-muted); }
+.soccer-slate-filter { margin: 0 0 12px; }
+
+@media (max-width: 1352px) {
+  .soccer-slate-table .soccer-slate-table__league { order: 4; }
+  .soccer-slate-table .soccer-slate-table__price { order: 4; }
+  .soccer-slate-table .soccer-slate-table__price small { display: inline; margin-left: 4px; }
+}

@@ -214,7 +214,7 @@ works, not because the loop produced them.
   - [x] 23a. **Soccer data sourcing** - pick the leagues and free fixture, result and team-stat sources; probe pinnodds soccer (the chosen odds source) for markets, period rules and daily request cost against the 100-a-day trial key shared with the tennis probe; pick a historical closing-odds source for backtests; probe PrizePicks soccer; fix the league, id, season and extra-time decisions; document before any ingest is written
   - [x] 23b. **Soccer schedule and results ingest** - seed `soccer` in `sports`; teams and matches with final scores into `sport_*` for 23a's leagues; backfill a development, a holdout and a prior season, plus a daily refresh
   - [x] 23c. **Soccer three-way odds** - pinnodds home/draw/away moneyline (and total if 23a keeps one) into `sport_game_odds` as `moneyline_3way`, de-vigged, within the shared pinnodds daily limit; display terms from 23a respected
-  - [ ] 23d. **Soccer slate and match page** - soccer in `SPORTS`, `SPORT_PAGES` and `SPORT_STATUS`; the table-first slate and a match page with the market and line movement; no model, edge or signal color
+  - [x] 23d. **Soccer slate and match page** - soccer in `SPORTS`, `SPORT_PAGES` and `SPORT_STATUS`; the table-first slate and a match page with the market and line movement; no model, edge or signal color
   - [ ] 23e. **Soccer team-strength backtest** - a goal-based team rating producing home/draw/away probabilities, blended with the market through `outcome_blend`, scored against 23a's historical closing odds on a held-out season under an adoption rule pre-registered before scoring; backtest only, nothing served
 
 > **Why this order.** Item 17 is seam work, not a sport. Almost every backend

@@ -21,6 +21,7 @@ export const SPORTS = [
   { code: 'nfl', label: 'NFL', prefix: '/nfl/', views: { slate: '/nfl', props: '/nfl/props', model: '/nfl/model' }, details: ['game', 'player'] },
   { code: 'nba', label: 'NBA', prefix: '/nba/', views: { slate: '/nba', props: '/nba/props', model: '/nba/model' }, details: ['game', 'player'] },
   { code: 'nhl', label: 'NHL', prefix: '/nhl/', views: { slate: '/nhl', props: '/nhl/props', model: '/nhl/model' }, details: ['game', 'player'] },
+  { code: 'soccer', label: 'Soccer', prefix: '/soccer/', views: { slate: '/soccer' }, details: ['match'] },
 ] as const satisfies readonly SportDefinition[]
 
 export type Sport = typeof SPORTS[number]['code']
