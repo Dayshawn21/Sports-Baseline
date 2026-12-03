@@ -58,7 +58,7 @@
   cursor: pointer;
 }
 
-.nfl-prop-detail__switch button:hover:not(:disabled) { color: var(--text-primary); }
+.nfl-prop-detail__switch button:hover:not(:disabled):not([aria-pressed='true']) { color: var(--text-primary); }
 .nfl-prop-detail__switch button:focus-visible { outline: 2px solid var(--text-primary); outline-offset: -2px; }
 .nfl-prop-detail__switch button[aria-pressed='true'] { background: var(--text-primary); color: var(--bg-app); font-weight: 600; }
 .nfl-prop-detail__switch button:disabled { color: var(--text-muted); cursor: not-allowed; }
