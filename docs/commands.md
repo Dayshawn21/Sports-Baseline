@@ -289,8 +289,9 @@ per command; read this file before running, scheduling or changing one.
     year. One call per month, January to December (12 calls); the 2027 Sprint
     Season stops at June (6 calls), because MLS switches to a summer-to-spring
     calendar from July 2027 and ESPN's season year for 2027-28 is unknown.
-    From 1 July 2027 an MLS run without `--season` exits 1 until a follow-up
-    sets that rule. Only `regular-season` and `sprint-season` events are kept
+    From 1 July 2027 every MLS run exits 1, an explicit `--season` and a dry
+    run included, until a follow-up sets that rule. Only `regular-season` and
+    `sprint-season` events are kept
     (an allow-list): play-offs, MLS Cup and the All-Star game are skipped,
     because play-off penalty finals (`STATUS_FINAL_PEN`) would otherwise be
     stored as `scheduled`. ESPN filed the 2026 All-Star game under
