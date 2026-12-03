@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SoccerSlateGame } from '~/types/soccer'
 import {
-  competitionLabel, filterByCompetition, parseCompetition, parseMatchId, slateCompetitions, soccerGameState, soccerRecordLabel,
+  competitionLabel, filterByCompetition, parseCompetition, parseMatchId, seasonLabel, slateCompetitions, soccerGameState, soccerRecordLabel,
   soccerSlateLine, soccerSlateRow, soccerSlateSummary,
 } from '~/utils/soccerSlate'
 
@@ -28,6 +28,19 @@ describe('competitions', () => {
   it('names the five leagues and shows an unknown slug as stored', () => {
     expect(competitionLabel('esp.1')).toBe('LaLiga')
     expect(competitionLabel('uefa.champions')).toBe('uefa.champions')
+  })
+
+  it('names MLS, accepts it from the URL and lists it after the European leagues', () => {
+    expect(competitionLabel('usa.1')).toBe('MLS')
+    expect(parseCompetition('usa.1')).toBe('usa.1')
+    const games = [game({ gameId: 1, competition: 'usa.1' }), game({ gameId: 2, competition: 'ita.1' })]
+    expect(slateCompetitions(games)).toEqual(['ita.1', 'usa.1'])
+  })
+
+  it('labels MLS seasons by calendar year and European seasons by both years', () => {
+    expect(seasonLabel('usa.1', 2026)).toBe('2026 season')
+    expect(seasonLabel('eng.1', 2026)).toBe('2026-27 season')
+    expect(seasonLabel('ita.1', 2099)).toBe('2099-00 season')
   })
 
   it('accepts only a known league from the URL', () => {

@@ -179,9 +179,11 @@ one:** it holds quotas, schedules, dry-run behavior and verification limits.
   `opp_goalie_b05` and `opp_goalie_b10` (67a, rule in `2a74cfbf`) picked
   `beta = 0` in every market on 2024-25, so `opp_goalie` has no holdout candidate
   and the 2025-26 holdout was not read for it
-- Soccer fixtures and results (23b): `python -m app.ingest.espn_soccer [--season 2026] [--competition eng.1] [--dry-run]`
-  (ESPN, five leagues; about 60 calls a run at one a second; `--competition`
-  is dry-run only; needs migration `0060`)
+- Soccer fixtures and results (23b, MLS 23g1): `python -m app.ingest.espn_soccer [--group europe|mls] [--season 2026] [--competition eng.1] [--dry-run]`
+  (ESPN; `europe` is the default five leagues, about 60 calls a run; `mls`
+  is `usa.1` alone, calendar-year seasons, 12 calls (6 for the 2027 Sprint
+  Season), and fails from 1 July 2027 until the 2027-28 rule is set; one call
+  a second; `--competition` is dry-run only; needs migration `0060`)
 - Soccer three-way odds (23c): `python -m app.ingest.pinnodds_soccer [--days-ahead 14] [--dry-run]`
   (pinnodds, one request a run, dry run included, never retried; the 100-a-day
   trial key is shared with tennis; a 429 exits 75; needs migration `0061`)

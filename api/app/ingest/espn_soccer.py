@@ -1,11 +1,11 @@
-"""Load soccer fixtures and results for the five top European leagues from ESPN (item 23b)."""
+"""Load soccer fixtures and results from ESPN: the five top European leagues (23b) and MLS (23g1)."""
 from __future__ import annotations
 
 import argparse
 import asyncio
 import sys
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from typing import TypedDict, cast
@@ -16,11 +16,13 @@ from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait
 from app.core.regular_season_week import opening_night, regular_season_week
 from app.core.soccer_season import (
     EASTERN,
+    EUROPE,
+    MLS_COMPETITIONS,
+    SEASON_GROUPS,
     SOCCER_COMPETITIONS,
-    current_soccer_season,
+    SeasonGroup,
     eastern_game_date,
     is_league_match,
-    season_months,
     soccer_status,
 )
 
@@ -114,13 +116,16 @@ def _sides(event: _Event) -> tuple[_Competitor, _Competitor] | None:
     return home, away
 
 
-def _parse_event(event: _Event, competition: str, season: int, skipped: Counter[str]) -> SoccerMatch | None:
+def _parse_event(
+    event: _Event, competition: str, season: int, skipped: Counter[str], league_match: Callable[[str | None], bool],
+    skip_all_star: bool,
+) -> SoccerMatch | None:
     event_id = str(event.get("id") or "")
     if not event_id:
         skipped["missing_id"] += 1
         return None
     event_season = event.get("season", {})
-    if not is_league_match(event_season.get("slug")):
+    if not league_match(event_season.get("slug")):
         skipped["not_league_match"] += 1
         return None
     if event_season.get("year") != season:
@@ -135,6 +140,9 @@ def _parse_event(event: _Event, competition: str, season: int, skipped: Counter[
         skipped["missing_team"] += 1
         return None
     home, away = sides
+    if skip_all_star and any("All-Star" in (side["team"].get("displayName") or "") for side in sides):
+        skipped["all_star_game"] += 1
+        return None
     status_type = event.get("status", {}).get("type", {})
     name = status_type.get("name", "")
     home_score, away_score = _score(home), _score(away)
@@ -152,11 +160,14 @@ def _parse_event(event: _Event, competition: str, season: int, skipped: Counter[
     )
 
 
-def parse_scoreboard(payload: Scoreboard, competition: str, season: int) -> tuple[list[SoccerMatch], Counter[str]]:
+def parse_scoreboard(
+    payload: Scoreboard, competition: str, season: int, league_match: Callable[[str | None], bool] = is_league_match,
+    skip_all_star: bool = False,
+) -> tuple[list[SoccerMatch], Counter[str]]:
     skipped: Counter[str] = Counter()
     matches = [
         match for event in payload.get("events", [])
-        if (match := _parse_event(event, competition, season, skipped)) is not None
+        if (match := _parse_event(event, competition, season, skipped, league_match, skip_all_star)) is not None
     ]
     return matches, skipped
 
@@ -209,17 +220,24 @@ async def _get_scoreboard(client: httpx.AsyncClient, competition: str, month: st
 
 async def fetch_season(
     client: httpx.AsyncClient, season: int, competitions: Sequence[str], pace: float = PACE_SECONDS,
+    group: SeasonGroup = EUROPE,
 ) -> SeasonFetch:
-    """One call per league per month; a failed league is recorded and the rest still load."""
+    """One call per league per month; a failed league is recorded and the rest still load.
+
+    Weeks are numbered within the group, so MLS never counts from a European opener.
+    """
     result = SeasonFetch(games=[])
     first_call = True
     for competition in competitions:
         try:
-            for month in season_months(season):
+            for month in group.months(season):
                 if not first_call:
                     await asyncio.sleep(pace)
                 first_call = False
-                matches, skipped = parse_scoreboard(await _get_scoreboard(client, competition, month), competition, season)
+                payload = await _get_scoreboard(client, competition, month)
+                matches, skipped = parse_scoreboard(
+                    payload, competition, season, group.is_league_match, group.skips_all_star_games,
+                )
                 result.games.extend(matches)
                 result.skipped.update(skipped)
         except (httpx.HTTPError, ValueError) as exc:
@@ -242,21 +260,22 @@ async def store_season(games: Sequence[SoccerMatch]) -> None:
 
 
 async def run(
-    season: int, competitions: Sequence[str] = SOCCER_COMPETITIONS, dry_run: bool = False,
-    today: date | None = None, pace: float = PACE_SECONDS,
+    season: int, competitions: Sequence[str] | None = None, dry_run: bool = False,
+    today: date | None = None, pace: float = PACE_SECONDS, group: SeasonGroup = EUROPE,
 ) -> SeasonFetch:
     today = today or datetime.now(EASTERN).date()
-    if season < FIRST_SEASON or season > current_soccer_season(today):
-        raise ValueError(f"soccer season must be between {FIRST_SEASON} and the season in progress")
-    unknown = [competition for competition in competitions if competition not in SOCCER_COMPETITIONS]
+    competitions = group.competitions if competitions is None else tuple(competitions)
+    if season < FIRST_SEASON or season > group.current_season(today):
+        raise ValueError(f"{group.name} season must be between {FIRST_SEASON} and the season in progress")
+    unknown = [competition for competition in competitions if competition not in group.competitions]
     if unknown:
-        raise ValueError(f"unknown competition: {', '.join(unknown)}")
-    # Week 1 holds the first match in any of the five leagues, so a partial
+        raise ValueError(f"unknown {group.name} competition: {', '.join(unknown)}")
+    # Week 1 holds the group's first match in any of its leagues, so a partial
     # load would number weeks from the wrong match.
-    if not dry_run and tuple(competitions) != SOCCER_COMPETITIONS:
-        raise ValueError("--competition is for dry runs; a real run loads all five leagues")
+    if not dry_run and competitions != group.competitions:
+        raise ValueError(f"--competition is for dry runs; a real run loads every {group.name} league")
     async with httpx.AsyncClient(follow_redirects=True) as client:
-        result = await fetch_season(client, season, competitions, pace)
+        result = await fetch_season(client, season, competitions, pace, group)
     if not dry_run and not result.failed:
         await store_season(result.games)
     return result
@@ -281,14 +300,23 @@ def format_summary(result: SeasonFetch, season: int, competitions: Sequence[str]
 
 async def _main() -> None:
     parser = argparse.ArgumentParser(description="Load soccer fixtures and results from ESPN")
-    parser.add_argument("--season", type=int, help="start year to load (2026 = 2026-27); default the season in progress")
-    parser.add_argument("--competition", choices=SOCCER_COMPETITIONS, action="append", help="one league (dry runs only)")
+    parser.add_argument("--group", choices=sorted(SEASON_GROUPS), default=EUROPE.name, help="europe (default) or mls")
+    parser.add_argument(
+        "--season", type=int,
+        help="ESPN season year: the start year for europe (2026 = 2026-27), the calendar year for mls; "
+        "default the season in progress",
+    )
+    parser.add_argument(
+        "--competition", choices=SOCCER_COMPETITIONS + MLS_COMPETITIONS, action="append",
+        help="one league of the group (dry runs only)",
+    )
     parser.add_argument("--dry-run", action="store_true", help="fetch and count without database writes")
     args = parser.parse_args()
-    season = args.season if args.season is not None else current_soccer_season(datetime.now(EASTERN).date())
-    competitions = tuple(args.competition) if args.competition else SOCCER_COMPETITIONS
+    group = SEASON_GROUPS[args.group]
+    competitions = tuple(args.competition) if args.competition else group.competitions
     try:
-        result = await run(season, competitions, args.dry_run)
+        season = args.season if args.season is not None else group.current_season(datetime.now(EASTERN).date())
+        result = await run(season, competitions, args.dry_run, group=group)
     except ValueError as exc:
         print(f"Soccer ingest failed: {exc}", file=sys.stderr)
         raise SystemExit(1) from None

@@ -5,12 +5,13 @@ import { countPart, dayClockCt, oddsAgeLabel, slatePeriodLine, staleOddsSince } 
 
 export { parseSlateDate, slateDateLabel } from '~/utils/slateDates'
 
-/** 23a's five leagues, in the order the filter lists them. */
-export const SOCCER_COMPETITIONS = ['eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1'] as const
+/** 23a's five leagues and MLS (23g1), in the order the filter lists them. */
+export const SOCCER_COMPETITIONS = ['eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1', 'usa.1'] as const
 export type SoccerCompetition = typeof SOCCER_COMPETITIONS[number]
 
 const COMPETITION_LABELS: Record<SoccerCompetition, string> = {
   'eng.1': 'Premier League', 'esp.1': 'LaLiga', 'ger.1': 'Bundesliga', 'ita.1': 'Serie A', 'fra.1': 'Ligue 1',
+  'usa.1': 'MLS',
 }
 
 function isCompetition(value: string): value is SoccerCompetition {
@@ -20,6 +21,11 @@ function isCompetition(value: string): value is SoccerCompetition {
 /** The league's name; an unknown slug shows as stored rather than guessed. */
 export function competitionLabel(slug: string): string {
   return isCompetition(slug) ? COMPETITION_LABELS[slug] : slug
+}
+
+/** `season` is ESPN's season year: the calendar year for MLS, the start year for the European leagues. */
+export function seasonLabel(competition: string, season: number): string {
+  return competition === 'usa.1' ? `${season} season` : `${season}-${String(season + 1).slice(2)} season`
 }
 
 /** A `?league=` value the filter knows, else null (all leagues). */

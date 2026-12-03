@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime
 import httpx
 import pytest
 
-from app.core.soccer_season import SOCCER_COMPETITIONS
+from app.core.soccer_season import MLS, MLS_COMPETITIONS, SOCCER_COMPETITIONS, is_mls_league_match
 from app.ingest import espn_soccer
 from app.ingest.espn_soccer import (
     Scoreboard,
@@ -242,7 +242,9 @@ def _run_with(monkeypatch: pytest.MonkeyPatch, failed: dict[str, str], dry_run: 
     games = [_match("a", date(2026, 8, 15))]
     stored: list[list[SoccerMatch]] = []
 
-    async def fake_fetch(client: httpx.AsyncClient, season: int, competitions: object, pace: float) -> SeasonFetch:
+    async def fake_fetch(
+        client: httpx.AsyncClient, season: int, competitions: object, pace: float, group: object,
+    ) -> SeasonFetch:
         return SeasonFetch(games=list(games), failed=dict(failed))
 
     async def fake_store(rows: list[SoccerMatch]) -> None:
@@ -266,3 +268,121 @@ def test_a_real_run_with_a_failed_league_stores_nothing(monkeypatch: pytest.Monk
 @pytest.mark.parametrize("failed", [{}, {"ger.1": "http_404"}])
 def test_a_dry_run_never_stores(monkeypatch: pytest.MonkeyPatch, failed: dict[str, str]) -> None:
     assert _run_with(monkeypatch, failed=failed, dry_run=True) == []
+
+
+def _parse_mls(*events: dict[str, object], season: int = 2025) -> tuple[list[SoccerMatch], dict[str, int]]:
+    payload: Scoreboard = {"events": list(events)}  # type: ignore[typeddict-item]
+    matches, skipped = parse_scoreboard(payload, "usa.1", season, is_mls_league_match, skip_all_star=True)
+    return matches, dict(skipped)
+
+
+def test_mls_keeps_regular_and_sprint_season_matches_only() -> None:
+    matches, skipped = _parse_mls(
+        _event(event_id="reg", season=2025, slug="regular-season"),
+        _event(event_id="pen", season=2025, slug="western-conference-playoffs---round-one", status="STATUS_FINAL_PEN"),
+        _event(event_id="cup", season=2025, slug="mls-cup"),
+        _event(event_id="star", season=2025, slug="all-star-game"),
+    )
+    assert [match.event_id for match in matches] == ["reg"]
+    assert skipped == {"not_league_match": 3}
+    (sprint,), _ = _parse_mls(
+        _event(event_id="spr", season=2027, slug="sprint-season", status="STATUS_SCHEDULED", completed=False),
+        season=2027,
+    )
+    assert (sprint.competition, sprint.season, sprint.status) == ("usa.1", 2027, "scheduled")
+
+
+def _mls_client(seen: list[str]) -> httpx.AsyncClient:
+    def handler(request: httpx.Request) -> httpx.Response:
+        month = request.url.params["dates"]
+        seen.append(f"{request.url.path.split('/')[-2]} {month}")
+        if month != "202502":
+            return httpx.Response(200, json={"events": []})
+        return httpx.Response(200, json={"events": [
+            _event(event_id="m1", kickoff="2025-02-22T21:45Z", season=2025, slug="regular-season"),
+            _event(event_id="m2", kickoff="2025-03-01T21:45Z", season=2025, slug="regular-season"),
+        ]})
+    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+
+def _fetch_mls(season: int) -> tuple[SeasonFetch, list[str]]:
+    seen: list[str] = []
+
+    async def go() -> SeasonFetch:
+        async with _mls_client(seen) as client:
+            return await fetch_season(client, season, MLS_COMPETITIONS, pace=0, group=MLS)
+    return asyncio.run(go()), seen
+
+
+def test_mls_season_fetch_reads_the_calendar_year_and_numbers_weeks_from_the_mls_opener() -> None:
+    result, seen = _fetch_mls(2025)
+    assert seen == [f"usa.1 2025{month:02d}" for month in range(1, 13)]
+    assert {game.event_id: game.week for game in result.games} == {"m1": 1, "m2": 2}
+
+
+def test_the_2027_sprint_season_fetch_stops_at_june() -> None:
+    _, seen = _fetch_mls(2027)
+    assert seen[-1] == "usa.1 202706"
+    assert len(seen) == 6
+
+
+@pytest.mark.parametrize(
+    ("season", "competitions", "dry_run", "today"),
+    [
+        (2027, MLS_COMPETITIONS, True, date(2026, 12, 2)),
+        (2020, MLS_COMPETITIONS, True, date(2026, 12, 2)),
+        (2026, ("eng.1",), True, date(2026, 12, 2)),
+        (2027, MLS_COMPETITIONS, False, date(2027, 7, 1)),
+    ],
+)
+def test_invalid_mls_inputs_fail_before_any_http_or_database_call(
+    season: int, competitions: tuple[str, ...], dry_run: bool, today: date,
+) -> None:
+    with pytest.raises(ValueError):
+        asyncio.run(run(season, competitions, dry_run, today=today, pace=0, group=MLS))
+
+
+def test_a_real_mls_run_stores_its_season(monkeypatch: pytest.MonkeyPatch) -> None:
+    stored: list[list[SoccerMatch]] = []
+    groups: list[object] = []
+
+    async def fake_fetch(
+        client: httpx.AsyncClient, season: int, competitions: object, pace: float, group: object,
+    ) -> SeasonFetch:
+        groups.append(group)
+        return SeasonFetch(games=[_match("m", date(2026, 3, 1), "usa.1")])
+
+    async def fake_store(rows: list[SoccerMatch]) -> None:
+        stored.append(list(rows))
+
+    monkeypatch.setattr(espn_soccer, "fetch_season", fake_fetch)
+    monkeypatch.setattr(espn_soccer, "store_season", fake_store)
+    asyncio.run(run(2026, dry_run=False, today=date(2026, 12, 2), pace=0, group=MLS))
+    assert groups == [MLS]
+    assert [[game.competition for game in rows] for rows in stored] == [["usa.1"]]
+
+
+def test_an_all_star_game_listed_as_regular_season_is_skipped() -> None:
+    matches, skipped = _parse_mls(
+        _event(
+            event_id="star", season=2026, slug="regular-season",
+            home=("9817", "MLS All-Stars", "1"), away=("20279", "Liga MX All-Stars", "1"),
+        ),
+        season=2026,
+    )
+    assert matches == []
+    assert skipped == {"all_star_game": 1}
+
+
+def test_the_all_star_name_check_never_runs_for_the_european_leagues() -> None:
+    (match,), skipped = _parse(_event(home=("1", "Liga All-Stars", "1"), away=("359", "Arsenal", "0")))
+    assert match.home_team_name == "Liga All-Stars"
+    assert skipped == {}
+
+
+def test_an_mls_team_with_a_null_name_is_stored_not_a_crash() -> None:
+    event = _event(event_id="nul", season=2025, slug="regular-season")
+    event["competitions"][0]["competitors"][0]["team"]["displayName"] = None  # type: ignore[index]
+    matches, skipped = _parse_mls(event)
+    assert [match.event_id for match in matches] == ["nul"]
+    assert skipped == {}

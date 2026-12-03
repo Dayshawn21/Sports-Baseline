@@ -3,10 +3,17 @@ from datetime import UTC, date, datetime
 import pytest
 
 from app.core.soccer_season import (
+    EUROPE,
+    LAST_MLS_SEASON,
+    MLS,
+    MLS_COMPETITIONS,
     SOCCER_COMPETITIONS,
+    current_mls_season,
     current_soccer_season,
     eastern_game_date,
     is_league_match,
+    is_mls_league_match,
+    mls_season_months,
     season_months,
     soccer_status,
 )
@@ -100,3 +107,61 @@ def test_any_other_status_is_unknown_even_when_completed(name: str) -> None:
 )
 def test_league_match_excludes_play_offs(slug: str | None, expected: bool) -> None:
     assert is_league_match(slug) is expected
+
+
+def test_mls_is_its_own_group_apart_from_the_european_five() -> None:
+    assert MLS_COMPETITIONS == ("usa.1",)
+    assert not set(MLS_COMPETITIONS) & set(SOCCER_COMPETITIONS)
+
+
+@pytest.mark.parametrize(
+    ("today", "season"),
+    [
+        (date(2026, 12, 2), 2026),
+        (date(2026, 12, 31), 2026),
+        (date(2027, 1, 1), 2027),
+        (date(2027, 6, 30), 2027),
+    ],
+)
+def test_current_mls_season_is_the_calendar_year(today: date, season: int) -> None:
+    assert current_mls_season(today) == season
+
+
+@pytest.mark.parametrize("today", [date(2027, 7, 1), date(2028, 2, 1)])
+def test_current_mls_season_refuses_the_unset_2027_28_rule(today: date) -> None:
+    with pytest.raises(ValueError, match="2027-28"):
+        current_mls_season(today)
+
+
+def test_mls_season_months_run_january_through_december() -> None:
+    months = mls_season_months(2025)
+    assert months == [f"2025{month:02d}" for month in range(1, 13)]
+
+
+def test_the_2027_sprint_season_months_stop_at_june() -> None:
+    assert mls_season_months(LAST_MLS_SEASON) == [f"2027{month:02d}" for month in range(1, 7)]
+
+
+def test_mls_season_months_refuse_a_season_past_the_last_known_rule() -> None:
+    with pytest.raises(ValueError):
+        mls_season_months(LAST_MLS_SEASON + 1)
+
+
+@pytest.mark.parametrize(
+    ("slug", "expected"),
+    [
+        ("regular-season", True),
+        ("sprint-season", True),
+        ("eastern-conference-playoffs---round-one", False),
+        ("mls-cup", False),
+        ("all-star-game", False),
+        (None, False),
+    ],
+)
+def test_mls_league_match_is_an_allow_list(slug: str | None, expected: bool) -> None:
+    assert is_mls_league_match(slug) is expected
+
+
+def test_only_mls_skips_all_star_games_by_team_name() -> None:
+    assert MLS.skips_all_star_games
+    assert not EUROPE.skips_all_star_games

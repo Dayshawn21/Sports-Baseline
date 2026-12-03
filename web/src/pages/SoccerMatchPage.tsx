@@ -12,7 +12,7 @@ import { useSoccerMatch, useSoccerSlate } from '~/hooks/useSoccer'
 import { gameStartLabel } from '~/utils/gameState'
 import { isNotFound } from '~/utils/httpError'
 import { soccerSlateCommandRows } from '~/utils/slateCommandRows'
-import { competitionLabel, parseMatchId, soccerGameState } from '~/utils/soccerSlate'
+import { competitionLabel, parseMatchId, seasonLabel, soccerGameState } from '~/utils/soccerSlate'
 import './soccer-match.css'
 
 export default function SoccerMatchPage() {
@@ -30,7 +30,7 @@ export default function SoccerMatchPage() {
   const now = new Date()
   const { state, label } = soccerGameState(match.status, match.startUtc, now)
   return <GamePageShell sport="soccer" to={`/soccer?date=${match.gameDate}`} title={`${match.homeTeamName} v ${match.awayTeamName}`} tabsKey={match.gameId}
-    meta={[competitionLabel(match.competition), `${match.season}-${String(match.season + 1).slice(2)} season`, gameStartLabel(match.startUtc), label]}
+    meta={[competitionLabel(match.competition), seasonLabel(match.competition, match.season), gameStartLabel(match.startUtc), label]}
     hero={<SoccerMatchHero match={match} state={state} label={label} />}
     matchup={<div className="nfl-game-main">
       <SoccerMatchMarket match={match} />

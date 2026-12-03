@@ -283,6 +283,20 @@ per command; read this file before running, scheduling or changing one.
   `soccer-ingest.yml` runs daily at 08:15 UTC, year-round; it registers
   only after a push. ESPN never closed five played La Liga 2022-23 matches
   (11 to 15 February 2023), so they stay `scheduled`.
+  - **MLS (23g1):** `--group mls` loads ESPN `usa.1` alone, with its own
+    season rule and its own week 1. `season` is ESPN's `season.year`, the
+    calendar year for MLS (2026 = the 2026 season), and `--season` takes that
+    year. One call per month, January to December (12 calls); the 2027 Sprint
+    Season stops at June (6 calls), because MLS switches to a summer-to-spring
+    calendar from July 2027 and ESPN's season year for 2027-28 is unknown.
+    From 1 July 2027 an MLS run without `--season` exits 1 until a follow-up
+    sets that rule. Only `regular-season` and `sprint-season` events are kept
+    (an allow-list): play-offs, MLS Cup and the All-Star game are skipped,
+    because play-off penalty finals (`STATUS_FINAL_PEN`) would otherwise be
+    stored as `scheduled`. ESPN filed the 2026 All-Star game under
+    `regular-season`, so MLS runs also skip any event with an `All-Star` team
+    name (`all_star_game` in the summary); European runs do not. `soccer-ingest.yml` runs it as a second step after
+    the European one.
 - Soccer three-way odds (23c): `python -m app.ingest.pinnodds_soccer
   [--days-ahead 14] [--dry-run]`. Pinnacle's full-time home, draw and away
   price from pinnodds' prematch board, de-vigged, into `sport_game_odds` as

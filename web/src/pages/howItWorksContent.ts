@@ -39,7 +39,7 @@ export const SPORT_STATUS: Record<SportCode, SportStatus> = {
   soccer: {
     model: 'None yet. A team-strength model will be backtested against closing prices before anything is shown.',
     picks: 'None.',
-    reference: 'Premier League, LaLiga, Bundesliga, Serie A and Ligue 1 matches with each team\'s win-draw-loss record in its league, and Pinnacle\'s home, draw and away price with the margin removed, beside that match\'s own price movement.',
+    reference: 'Premier League, LaLiga, Bundesliga, Serie A, Ligue 1 and MLS regular-season matches with each team\'s win-draw-loss record in its league, and, for the five European leagues, Pinnacle\'s home, draw and away price with the margin removed, beside that match\'s own price movement.',
     status: 'Scores are the 90-minute result, which is what the three-way price settles on. Prices are hidden on the public demo until the data provider agrees to their display.',
   },
 }

@@ -26,7 +26,7 @@ export interface SoccerRecord {
 
 export interface SoccerSlateGame {
   gameId: number
-  /** ESPN league slug: eng.1, esp.1, ger.1, ita.1, fra.1. */
+  /** ESPN league slug: eng.1, esp.1, ger.1, ita.1, fra.1, usa.1 (MLS). */
   competition: string
   season: number
   week: number | null

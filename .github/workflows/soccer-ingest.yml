@@ -3,7 +3,7 @@ name: Soccer Ingest
 # Daily, after the European evening matches. Year-round, because the leagues
 # publish next season's fixtures in June and July. One run reloads the whole
 # season in progress from ESPN (about 60 calls, one a second), so a postponed
-# match is re-dated wherever it lands.
+# match is re-dated wherever it lands. MLS (23g1) is its own step, 12 calls.
 on:
   schedule:
     - cron: "15 8 * * *"
@@ -39,3 +39,10 @@ jobs:
         run: |
           cd api
           python -m app.ingest.espn_soccer
+
+      # Fails from 1 July 2027, by design, until the MLS 2027-28 season rule is set (23g1).
+      - name: Load MLS fixtures and results
+        if: ${{ !cancelled() }}
+        run: |
+          cd api
+          python -m app.ingest.espn_soccer --group mls
