@@ -72,3 +72,8 @@ services:
       - path: /*
         name: Referrer-Policy
         value: strict-origin-when-cross-origin
+      # connect-src names the API origin, so it changes with VITE_API_BASE_URL.
+      # Ant Design injects its styles at runtime, hence 'unsafe-inline' for styles only.
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://a.espncdn.com; font-src 'self'; connect-src 'self' https://sportapp-api-ftsf.onrender.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
