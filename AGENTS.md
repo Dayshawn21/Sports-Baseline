@@ -197,8 +197,8 @@ one:** it holds quotas, schedules, dry-run behavior and verification limits.
   its own pre-registration
 - Data freshness check (73): `python -m app.ingest.data_freshness [--markdown]`
   (read-only; exits 1 when an active sport's feed is older than its allowed
-  age; `data-freshness.yml` runs it daily at 14:00 UTC and the failed run is
-  the alert)
+  age; `data-freshness.yml` runs it daily at 14:00 UTC, with backups at 18:07
+  and 22:07, and the failed run is the alert)
 
 ### Ask Lineform (`api/`, 47)
 

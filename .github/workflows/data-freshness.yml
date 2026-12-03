@@ -2,9 +2,13 @@ name: Data Freshness Check
 
 # Daily, after the morning ingests. A failed run is the alert: GitHub emails the
 # owner. Read-only: the check opens a read-only transaction and spends no API quota.
+# GitHub skips many scheduled runs in this repo, so 18:07 and 22:07 are backups;
+# a stale feed can then send up to three alert emails a day.
 on:
   schedule:
     - cron: "0 14 * * *"
+    - cron: "7 18 * * *"
+    - cron: "7 22 * * *"
   workflow_dispatch:
 
 permissions:

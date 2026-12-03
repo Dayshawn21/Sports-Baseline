@@ -280,9 +280,10 @@ per command; read this file before running, scheduling or changing one.
   `abandoned` keep no score, and an unknown ESPN status is stored as
   `scheduled` without a score and counted. Migration `0060` is applied;
   2021-22 through 2026-27 are backfilled (10,660 matches, 2026-12-02).
-  `soccer-ingest.yml` runs daily at 08:15 UTC, year-round; it registers
-  only after a push. ESPN never closed five played La Liga 2022-23 matches
-  (11 to 15 February 2023), so they stay `scheduled`.
+  `soccer-ingest.yml` runs daily at 08:15 UTC, year-round, with backup
+  slots at 14:15 and 20:15 because GitHub skips many scheduled runs; it
+  registers only after a push. ESPN never closed five played La Liga
+  2022-23 matches (11 to 15 February 2023), so they stay `scheduled`.
   - **MLS (23g1):** `--group mls` loads ESPN `usa.1` alone, with its own
     season rule and its own week 1. `season` is ESPN's `season.year`, the
     calendar year for MLS (2026 = the 2026 season), and `--season` takes that
@@ -359,8 +360,9 @@ per command; read this file before running, scheduling or changing one.
     missing. A database error also exits non-zero.
   - **Active sports:** a sport counts only with a game or match starting within
     72 h either side of now, so off-seasons and tennis's December gap stay quiet.
-  - **Schedule:** `data-freshness.yml` runs at 14:00 UTC daily and writes the
-    `--markdown` table to the run summary. The failed run's email is the alert.
+  - **Schedule:** `data-freshness.yml` runs at 14:00 UTC daily, with backup
+    slots at 18:07 and 22:07 because GitHub skips many scheduled runs, and
+    writes the `--markdown` table to the run summary. The failed run's email is the alert.
   - **Allowed ages** are 1.25 x the longest gap between writes from 2026-11-17
     to 12-01, rounded up to an even hour. GitHub starts schedules late and
     skips some, so ages built from the cron gaps failed on healthy feeds. For

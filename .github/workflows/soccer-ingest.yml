@@ -4,13 +4,22 @@ name: Soccer Ingest
 # publish next season's fixtures in June and July. One run reloads the whole
 # season in progress from ESPN (about 60 calls, one a second), so a postponed
 # match is re-dated wherever it lands. MLS (23g1) is its own step, 12 calls.
+# GitHub skips many scheduled runs in this repo and starts the rest hours late,
+# so 14:15 and 20:15 are backups. A run reloads the same season, so an extra
+# one rewrites the same rows.
 on:
   schedule:
     - cron: "15 8 * * *"
+    - cron: "15 14 * * *"
+    - cron: "15 20 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: soccer-ingest
+  cancel-in-progress: false
 
 env:
   DATABASE_URL: ${{ secrets.DATABASE_URL }}
