@@ -521,3 +521,21 @@ per command; read this file before running, scheduling or changing one.
   `curl -N -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" -d "{\"question\":\"who plays in the NBA tonight?\"}"`
 - To try the drawer locally, set `ASK_ENABLED=true` in `api/app/.env` (or in
   the API process's environment) and restart the API.
+
+## Production report snapshots (Render, 37d)
+
+The API runs on Render's `0.5c-512mb` plan, so heavy reports are served from
+copies stored in `report_snapshots` (503 when one is missing). Why each one is
+there:
+
+- `/nfl/slate` (`nfl_slate_snapshot`): the stored body writes each history
+  sample once (`app/core/nfl_slate_wire.py`) and `fetchNflSlate` expands it,
+  which halved a 25 MB week. To change that shape, ship a web that reads both
+  shapes first, deploy it, and only then rewrite the stored weeks.
+- `/nfl/slate/home` (`nfl_slate_home_<week>`, same run): week 11 of 2026 was
+  2.1 MB against 14.2 MB for the full week, and the full week was the slowest
+  home call (2026-11-23).
+- `/nfl/model/ranking` and `/nba/model/ranking`: their live builds overlapped
+  and crashed the API on 2026-11-08.
+- `/nhl/model/ranking`: its live build took 8.3 s cold and 14 s beside the home
+  page's other builds on 2026-11-22.

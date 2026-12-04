@@ -40,7 +40,7 @@ testable without fixtures. Do not introduce I/O into `core/`.
 - PostgreSQL with async SQLAlchemy 2.0 over psycopg3.
 - Alembic for every schema change: `alembic revision` then `alembic upgrade head`.
   Never modify the schema out of band.
-- Migrations are numbered sequentially (`0001` through `0012`) and are never
+- Migrations are numbered sequentially (`0001`, `0002`, ...) and are never
   edited once applied.
 - `AsyncSession` is passed into repository functions, never created inside them.
 - Some indexes rely on `NULLS NOT DISTINCT`, which requires PostgreSQL 15 or newer.
