@@ -1,6 +1,6 @@
 # Lineform - Project Overview
 
-<!-- blueprint:source-hash 2d3eef0abe3185d2dc548549d1e1297bc8b66b19e7c97bd2dc54e48dd5baf03a -->
+<!-- blueprint:source-hash 4d651df9e35a886522e9cecb64198fb5739fd1bd85c89d004c7c7555aac167f0 -->
 
 > A single-owner sports betting intelligence app (formerly SportApp V2): it ingests
 > tennis, NFL, NBA and NHL schedules, odds, stats and PrizePicks props, models
