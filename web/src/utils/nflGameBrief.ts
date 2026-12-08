@@ -1,5 +1,5 @@
 import type { BriefFact, ForecastStatus, MatchBriefContent } from '~/types/matchBrief'
-import type { NflGameDetail, NflGameNotes, NflSlateGame, NflTeamContext } from '~/types/nfl'
+import type { NflGameDetail, NflGameNotes, NflQbChange, NflSlateGame, NflTeamContext } from '~/types/nfl'
 import { fmtDateCT, fmtSigned, fmtTimeCT } from '~/utils/format'
 import { isFinalStatus } from '~/utils/gameState'
 import { bookLabel } from '~/utils/matchOdds'
@@ -20,7 +20,13 @@ export function nflForecastStatus(game: NflSlateGame): ForecastStatus {
   return marketHomeProbability(game) == null ? 'none' : 'market'
 }
 
+function hasKickoff(game: NflSlateGame): boolean {
+  return game.startUtc != null && Number.isFinite(Date.parse(game.startUtc))
+}
+
 function marketHomeProbability(game: NflSlateGame): number | null {
+  // The slate caps odds at kickoff only when kickoff is known; otherwise the price may be post-game.
+  if (!hasKickoff(game)) return null
   if (game.model) return game.model.marketHomeWinProbability
   return game.odds ? devigP1(game.odds.homeMoneyline, game.odds.awayMoneyline) : null
 }
@@ -43,11 +49,16 @@ function forecastBlock(game: NflSlateGame, status: ForecastStatus): MatchBriefCo
   return { status: 'none', headline: null, detail: null }
 }
 
+function record(context: NflTeamContext): string {
+  const ties = context.games - context.wins - context.losses
+  return `${context.wins}-${context.losses}${ties > 0 ? `-${ties}` : ''}`
+}
+
 function recordFact(game: NflSlateGame, week: number): BriefFact | null {
   const { awayContext: away, homeContext: home } = game
   if (!away || !home || away.games + home.games === 0) return null
   return {
-    text: `Records before week ${week}: ${game.awayTeam} ${away.wins}-${away.losses}, ${game.homeTeam} ${home.wins}-${home.losses}`,
+    text: `Records before week ${week}: ${game.awayTeam} ${record(away)}, ${game.homeTeam} ${record(home)}`,
     asOf: null,
   }
 }
@@ -102,8 +113,13 @@ function injuryFact(game: NflSlateGame, notes: NflGameNotes | undefined): BriefF
   const storedAt = new Date(latest).toISOString()
   const out = (team: string) => notes.injuries.filter(entry => entry.team === team && entry.injuryStatus?.toLowerCase() === 'out').length
   const plural = (count: number) => `${count} player${count === 1 ? '' : 's'}`
+  // A team with no entries may have filed no report, so it is left out rather than read as none out.
+  const listed = [game.awayTeam, game.homeTeam]
+    .filter(team => notes.injuries.some(entry => entry.team === team))
+    .map(team => `${team} with ${plural(out(team))} out`)
+  if (listed.length === 0) return null
   return {
-    text: `Injury reports list ${game.awayTeam} with ${plural(out(game.awayTeam))} out, ${game.homeTeam} with ${plural(out(game.homeTeam))} out`,
+    text: `Injury report${listed.length > 1 ? 's list' : ' lists'} ${listed.join(', ')}`,
     asOf: `report stored ${fmtDateCT(storedAt)} ${fmtTimeCT(storedAt)}`,
   }
 }
@@ -126,12 +142,27 @@ function isFinal(detail: NflGameDetail, notes: NflGameNotes | undefined): boolea
   return isFinalStatus(detail.status) && notes?.awayScore != null && notes.homeScore != null
 }
 
+/** The stored evidence behind a QB flag, with its week; it may predate this game, so it is never called a change. */
+function qbEvidence(change: NflQbChange): string | null {
+  const { team, usualStarter, injuryStatus, injuryWeek, lastGameQb, lastGameWeek, previousQb1 } = change
+  for (const reason of change.reasons) {
+    if (reason === 'injured' && injuryStatus !== null && injuryWeek !== null) {
+      return `${team}'s usual starter, ${usualStarter}, was listed ${injuryStatus.toLowerCase()} in week ${injuryWeek}.`
+    }
+    if (reason === 'backup_started' && lastGameQb !== null && lastGameWeek !== null) {
+      return `${lastGameQb} led ${team} in pass attempts in week ${lastGameWeek}.`
+    }
+    if (reason === 'depth_chart' && previousQb1 !== null) {
+      return `${usualStarter} replaced ${previousQb1} as ${team}'s QB1 on the latest depth chart.`
+    }
+  }
+  return null
+}
+
 export function nflBriefCaveat(detail: NflGameDetail, status: ForecastStatus, notes?: NflGameNotes): string {
   if (status === 'model') {
-    const change = qbChanges(notes)[0]
-    return change
-      ? `The model is built from past scores and does not adjust for ${change.team}'s quarterback change.`
-      : NFL_GAME_MODEL_CAVEAT
+    const evidence = qbChanges(notes).map(qbEvidence).find(text => text !== null)
+    return evidence ? `${evidence} The model does not adjust for QB availability.` : NFL_GAME_MODEL_CAVEAT
   }
   if (status === 'market') return 'No model line for this game. This is the book price with the margin removed, not a Lineform prediction.'
   return isFinal(detail, notes)
@@ -159,7 +190,7 @@ export function nflGameBrief(detail: NflGameDetail, game: NflSlateGame, notes?: 
     facts: shown.map(item => item.fact),
     caveat: nflBriefCaveat(detail, status, notes),
     sources: [...new Set([...priceSource, ...shown.map(item => item.source)])],
-    oddsBooks: game.odds ? [bookLabel(game.odds.book)] : [],
+    oddsBooks: game.odds && hasKickoff(game) ? [bookLabel(game.odds.book)] : [],
     // Neither the model line nor the stored price carries a timestamp; facts date themselves.
     updated: null,
     trackRecord: { path: NFL_TRACK_RECORD_PATH, label: 'NFL Track Record' },

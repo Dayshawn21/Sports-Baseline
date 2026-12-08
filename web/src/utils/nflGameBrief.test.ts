@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { NflGameDetail, NflGameNotes, NflNoteInjury, NflSlateGame, NflTeamStat, NflTeamStats } from '~/types/nfl'
+import type { NflGameDetail, NflGameNotes, NflNoteInjury, NflQbChange, NflSlateGame, NflTeamStat, NflTeamStats } from '~/types/nfl'
 import { NFL_GAME_MODEL_CAVEAT } from '~/utils/nflGameModel'
 import { nflBriefCaveat, nflBriefFacts, nflForecastStatus, nflGameBrief } from '~/utils/nflGameBrief'
 
@@ -64,6 +64,11 @@ describe('nflForecastStatus', () => {
     expect(nflForecastStatus(game({ model: null }))).toBe('market')
   })
 
+  it('is none when kickoff is unknown, since the stored price may be from after the game', () => {
+    expect(nflForecastStatus(game({ model: null, startUtc: null }))).toBe('none')
+    expect(nflForecastStatus(game({ model: null, startUtc: 'not a time' }))).toBe('none')
+  })
+
   it('is none with neither, or with a moneyline missing a side', () => {
     expect(nflForecastStatus(game({ model: null, odds: null }))).toBe('none')
     expect(nflForecastStatus(game({ model: null, odds: { ...game().odds!, awayMoneyline: null } }))).toBe('none')
@@ -78,6 +83,12 @@ describe('nflGameBrief', () => {
     expect(brief.trackRecord).toEqual({ path: '/nfl/model', label: 'NFL Track Record' })
     expect(brief.matchup).toEqual({ sides: ['BUF', 'KC'], joiner: '@', context: 'Week 14', result: null })
     expect(brief.updated).toBeNull()
+  })
+
+  it('keeps the ELO forecast but drops the market price when kickoff is unknown', () => {
+    const brief = nflGameBrief({ ...DETAIL, startUtc: null }, game({ startUtc: null }))
+    expect(brief.forecast).toEqual({ status: 'model', headline: 'KC 64.2%', detail: 'Pre-game team-strength ELO, not a pick · no market price' })
+    expect(brief.oddsBooks).toEqual([])
   })
 
   it('reads the market from the away side when the model favors the away team', () => {
@@ -149,6 +160,19 @@ describe('nflBriefFacts', () => {
     expect(nflBriefFacts(game({ ...NO_CONTEXT, startUtc: null, weather: bare.weather }), 14, notes({ injuries: [injury('BUF', 'Out')] }))).toEqual([])
   })
 
+  it('adds ties to a record when a team has any', () => {
+    const tied = game({ ...NO_CONTEXT, homeContext: { ...game().homeContext!, games: 12, wins: 8, losses: 3 } })
+    const withAway = { ...tied, awayContext: game().awayContext }
+    expect(nflBriefFacts(withAway, 14)[0].text).toBe('Records before week 14: BUF 9-3, KC 8-3-1')
+  })
+
+  it('counts only teams that appear in the report, never a silent opponent as none out', () => {
+    const bare = game({ ...NO_CONTEXT, weather: { ...game().weather, venueType: 'dome' } })
+    expect(nflBriefFacts(bare, 14, notes({ injuries: [injury('BUF', 'Out')] }))).toEqual([{
+      text: 'Injury report lists BUF with 1 player out', asOf: 'report stored Sat, Dec 5 2:00 PM CT',
+    }])
+  })
+
   it('skips the margin before three games', () => {
     const early = game({ homeContext: { ...game().homeContext!, games: 2 } })
     expect(nflBriefFacts(early, 3)[1].text).toMatch(/^Kickoff forecast/)
@@ -156,10 +180,23 @@ describe('nflBriefFacts', () => {
 })
 
 describe('nflBriefCaveat', () => {
-  it('names a QB change the model does not adjust for, else the standing model caveat', () => {
-    const change = { team: 'KC', usualStarter: 'A', reasons: ['injured' as const], injuryStatus: 'Out', injuryWeek: 14, lastGameQb: null, lastGameWeek: null, previousQb1: null }
-    expect(nflBriefCaveat(DETAIL, 'model', notes({ homeQbChange: change })))
-      .toBe("The model is built from past scores and does not adjust for KC's quarterback change.")
+  const qb = (overrides: Partial<NflQbChange>): NflQbChange => ({
+    team: 'KC', usualStarter: 'A', reasons: [], injuryStatus: null, injuryWeek: null,
+    lastGameQb: null, lastGameWeek: null, previousQb1: null, ...overrides,
+  })
+  const noAdjust = ' The model does not adjust for QB availability.'
+
+  it('states the QB evidence with its week rather than calling it a change for this game', () => {
+    expect(nflBriefCaveat(DETAIL, 'model', notes({ homeQbChange: qb({ reasons: ['injured'], injuryStatus: 'Doubtful', injuryWeek: 13 }) })))
+      .toBe(`KC's usual starter, A, was listed doubtful in week 13.${noAdjust}`)
+    expect(nflBriefCaveat(DETAIL, 'model', notes({ awayQbChange: qb({ team: 'BUF', reasons: ['backup_started'], lastGameQb: 'B', lastGameWeek: 13 }) })))
+      .toBe(`B led BUF in pass attempts in week 13.${noAdjust}`)
+    expect(nflBriefCaveat(DETAIL, 'model', notes({ homeQbChange: qb({ reasons: ['depth_chart'], previousQb1: 'C' }) })))
+      .toBe(`A replaced C as KC's QB1 on the latest depth chart.${noAdjust}`)
+  })
+
+  it('falls back to the standing model caveat without QB evidence', () => {
+    expect(nflBriefCaveat(DETAIL, 'model', notes({ homeQbChange: qb({ reasons: ['injured'] }) }))).toBe(NFL_GAME_MODEL_CAVEAT)
     expect(nflBriefCaveat(DETAIL, 'model')).toBe(NFL_GAME_MODEL_CAVEAT)
   })
 
