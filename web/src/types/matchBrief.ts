@@ -5,6 +5,8 @@ export type ForecastStatus = 'model' | 'market' | 'none'
 export interface MatchBriefContent {
   matchup: {
     sides: [string, string]
+    /** Word between the sides: "vs" by default, "@" for away-at-home games. */
+    joiner?: string
     context: string
     /** Final result line for a completed match, else null. */
     result: string | null
