@@ -3,6 +3,7 @@ import { Tabs } from 'antd'
 import { Link, useParams } from 'react-router-dom'
 import ErrorState from '~/components/shared/ErrorState'
 import LoadingState from '~/components/shared/LoadingState'
+import MatchBrief from '~/components/shared/MatchBrief'
 import PageHead from '~/components/shared/PageHead'
 import MatchHeader from '~/components/tennis/match/MatchHeader'
 import MatchComponents from '~/components/tennis/match/MatchComponents'
@@ -19,6 +20,7 @@ import { useMatchView } from '~/hooks/useMatchView'
 import { useRegisterDetailTitle } from '~/components/shared/DocumentTitleProvider'
 import { isNotFound } from '~/utils/httpError'
 import { parseMatchId } from '~/utils/tennisMatch'
+import { tennisMatchBrief } from '~/utils/tennisMatchBrief'
 import type { MatchDetail } from '~/types/tennis'
 import './tennis-match.css'
 
@@ -77,6 +79,7 @@ export default function TennisMatchPage() {
     <div className="page-shell tennis-match"><div className="page-container is-wide">
       <BackLink />
       <MatchHeader detail={data} />
+      <MatchBrief brief={tennisMatchBrief(data)} />
       <MatchSections key={data.matchId} detail={data} />
     </div></div>
   )
