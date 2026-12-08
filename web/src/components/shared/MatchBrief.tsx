@@ -36,7 +36,7 @@ export default function MatchBrief({ brief }: { brief: MatchBriefContent }) {
         <span>{brief.sources.length > 0 ? `Source: ${brief.sources.join(' · ')}` : 'Source unavailable'}</span>
         {brief.oddsBooks.length > 0 && <span>Books with odds: {brief.oddsBooks.join(', ')}</span>}
         {brief.updated && <span>{brief.updated.label} {brief.updated.value}</span>}
-        <Link to={brief.trackRecord.path}>{brief.trackRecord.label} →</Link>
+        {brief.trackRecord && <Link to={brief.trackRecord.path}>{brief.trackRecord.label} →</Link>}
       </p>
     </section>
   )
