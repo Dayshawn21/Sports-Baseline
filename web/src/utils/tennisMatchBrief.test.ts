@@ -102,7 +102,7 @@ describe('tennisMatchBrief forecast', () => {
 
   it('links the Tennis Track Record and labels the forecast time as the forecast time', () => {
     const brief = tennisMatchBrief(detail())
-    expect(brief.trackRecord.path).toBe('/tennis/model')
+    expect(brief.trackRecord?.path).toBe('/tennis/model')
     expect(brief.updated).toEqual({ label: 'Forecast made', value: 'Nov 4, 2026, 7:30 PM CT' })
     expect(brief.sources).toEqual(['Lineform model', 'TennisAbstract ratings and stats'])
   })

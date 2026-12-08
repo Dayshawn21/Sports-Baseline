@@ -26,7 +26,8 @@ export interface MatchBriefContent {
   oddsBooks: string[]
   /** When the headline number was made; research facts carry their own dates. */
   updated: { label: string; value: string } | null
-  trackRecord: { path: string; label: string }
+  /** Null for a sport with no model to track. */
+  trackRecord: { path: string; label: string } | null
 }
 
 export interface BriefFact {

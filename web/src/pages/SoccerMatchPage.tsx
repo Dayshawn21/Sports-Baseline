@@ -7,11 +7,13 @@ import { useRegisterDetailTitle } from '~/components/shared/DocumentTitleProvide
 import ErrorState from '~/components/shared/ErrorState'
 import { GameNotFound, GamePageShell, GamePageState } from '~/components/shared/GamePageShell'
 import LoadingState from '~/components/shared/LoadingState'
+import MatchBrief from '~/components/shared/MatchBrief'
 import { useRegisterSlateCommand } from '~/components/shared/SlateCommandProvider'
 import { useSoccerMatch, useSoccerSlate } from '~/hooks/useSoccer'
 import { gameStartLabel } from '~/utils/gameState'
 import { isNotFound } from '~/utils/httpError'
 import { soccerSlateCommandRows } from '~/utils/slateCommandRows'
+import { soccerMatchBrief } from '~/utils/soccerMatchBrief'
 import { competitionLabel, parseMatchId, seasonLabel, soccerGameState } from '~/utils/soccerSlate'
 import './soccer-match.css'
 
@@ -32,6 +34,7 @@ export default function SoccerMatchPage() {
   return <GamePageShell sport="soccer" to={`/soccer?date=${match.gameDate}`} title={`${match.homeTeamName} v ${match.awayTeamName}`} tabsKey={match.gameId}
     meta={[competitionLabel(match.competition), seasonLabel(match.competition, match.season), gameStartLabel(match.startUtc), label]}
     hero={<SoccerMatchHero match={match} state={state} label={label} />}
+    notice={<MatchBrief brief={soccerMatchBrief(match)} />}
     matchup={<div className="nfl-game-main">
       <SoccerMatchMarket match={match} />
       <SoccerPriceMovement match={match} now={now} />

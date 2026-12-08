@@ -143,7 +143,7 @@ describe('nhlGameBrief', () => {
     expect(brief.sources).toEqual(['DraftKings moneyline', 'ESPN goalie report', 'Stored NHL results'])
     expect(brief.oddsBooks).toEqual(['DraftKings', 'FanDuel'])
     expect(brief.updated).toEqual({ label: 'Price fetched', value: 'Dec 6, 2026, 12:13 PM CT' })
-    expect(brief.trackRecord.path).toBe('/nhl/model')
+    expect(brief.trackRecord?.path).toBe('/nhl/model')
     expect(brief.matchup).toEqual({
       sides: ['San Jose Sharks', 'Pittsburgh Penguins'], joiner: '@', context: 'Regular season', result: null,
     })
