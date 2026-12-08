@@ -12,6 +12,7 @@ import ErrorState from '~/components/shared/ErrorState'
 import { GameHero } from '~/components/shared/GameHero'
 import { GameNotFound, GamePageShell, GamePageState } from '~/components/shared/GamePageShell'
 import LoadingState from '~/components/shared/LoadingState'
+import MatchBrief from '~/components/shared/MatchBrief'
 import { useNflGame, useNflGameNotes, useNflSlate } from '~/hooks/useNfl'
 import { useRegisterDetailTitle } from '~/components/shared/DocumentTitleProvider'
 import { useRegisterSlateCommand } from '~/components/shared/SlateCommandProvider'
@@ -19,6 +20,7 @@ import type { NflSlateGame, NflTeamContext } from '~/types/nfl'
 import { gameStartLabel, gameState } from '~/utils/gameState'
 import { isNotFound } from '~/utils/httpError'
 import { conditionsLabel, parseGameId, recordLabel } from '~/utils/nflGame'
+import { nflGameBrief } from '~/utils/nflGameBrief'
 import { kickoffWindows } from '~/utils/nflSlate'
 import { nflSlateCommandRows } from '~/utils/slateCommandRows'
 import './nfl-slate.css'
@@ -59,7 +61,11 @@ export default function NflGamePage() {
     hero={<GameHero sport="nfl" state={state} startUtc={data.startUtc} detail={venueLine(game)}
       away={{ code: data.awayTeam, record: heroRecord(game?.awayContext), score: gameNotes?.awayScore ?? null }}
       home={{ code: data.homeTeam, record: heroRecord(game?.homeContext), score: gameNotes?.homeScore ?? null }} />}
-    notice={<NflDataGuide />}
+    notice={<>
+      {/* Waits for the slate: it carries the model, so an earlier brief would wrongly read "No forecast". */}
+      {game && <MatchBrief brief={nflGameBrief(data, game, gameNotes)} />}
+      <NflDataGuide />
+    </>}
     matchup={<div className="nfl-game-layout">
       <div className="nfl-game-main">
         {slate.isLoading && <LoadingState message="Loading market..." />}
