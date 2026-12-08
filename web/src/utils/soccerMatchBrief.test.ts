@@ -23,6 +23,8 @@ function match(overrides: Partial<SoccerMatchDetail> = {}): SoccerMatchDetail {
 
 const HIDDEN = { market: null, pricesShown: false, priceHistory: [] }
 const FINAL = { status: 'final', homeScore: 2, awayScore: 1 }
+const BEFORE = new Date('2026-12-06T12:00:00Z')
+const AFTER = new Date('2026-12-07T09:00:00Z')
 
 describe('soccerForecastStatus', () => {
   it('is a market estimate for a shown price stored before a known kick-off', () => {
@@ -39,36 +41,43 @@ describe('soccerForecastStatus', () => {
 
 describe('soccerBriefFacts', () => {
   it('gives league records with points, then the largest pre-kick-off price move', () => {
-    expect(soccerBriefFacts(match(FINAL))).toEqual([
+    expect(soccerBriefFacts(match(FINAL), AFTER)).toEqual([
       { text: 'League records before Dec 6, 2026 (W-D-L): Arsenal 9-2-1 (29 pts), Chelsea 6-3-3 (21 pts)', asOf: null },
       { text: 'Pinnacle moved Arsenal from 45.2% to 49.3% before kick-off', asOf: 'first price Dec 4, 2026, 9:00 AM CT' },
     ])
   })
 
-  it('says so far while the match is not finished', () => {
-    expect(soccerBriefFacts(match())[1].text).toBe('Pinnacle moved Arsenal from 45.2% to 49.3% so far')
+  it('says so far before kick-off, and before kick-off once it has passed even without a result', () => {
+    expect(soccerBriefFacts(match(), BEFORE)[1].text).toBe('Pinnacle moved Arsenal from 45.2% to 49.3% so far')
+    expect(soccerBriefFacts(match(), new Date(KICKOFF))[1].text).toBe('Pinnacle moved Arsenal from 45.2% to 49.3% before kick-off')
+    expect(soccerBriefFacts(match({ status: 'scheduled' }), AFTER)[1].text).toBe('Pinnacle moved Arsenal from 45.2% to 49.3% before kick-off')
+  })
+
+  it('keeps an exact half-point move despite floating-point error', () => {
+    const half = match({ priceHistory: [step('2026-12-04T15:00:00Z', 0.5, 0.2, 0.3), step('2026-12-06T13:00:00Z', 0.497, 0.205, 0.298)] })
+    expect(soccerBriefFacts(half, AFTER)[1].text).toBe('Pinnacle moved the draw from 20.0% to 20.5% before kick-off')
   })
 
   it('names the draw when it moved most', () => {
     const drawMove = match({ ...FINAL, priceHistory: [step('2026-12-04T15:00:00Z', 0.45, 0.22, 0.33), step('2026-12-06T13:00:00Z', 0.45, 0.28, 0.27)] })
-    expect(soccerBriefFacts(drawMove)[1].text).toBe('Pinnacle moved the draw from 22.0% to 28.0% before kick-off')
+    expect(soccerBriefFacts(drawMove, AFTER)[1].text).toBe('Pinnacle moved the draw from 22.0% to 28.0% before kick-off')
   })
 
   it('skips a move under half a point, a single price, and any history while prices are hidden', () => {
     const flat = match({ priceHistory: [step('2026-12-04T15:00:00Z', 0.49, 0.26, 0.25), step('2026-12-06T13:00:00Z', 0.494, 0.258, 0.248)] })
-    expect(soccerBriefFacts(flat)).toHaveLength(1)
-    expect(soccerBriefFacts(match({ priceHistory: [match().priceHistory[0]] }))).toHaveLength(1)
-    expect(soccerBriefFacts(match({ pricesShown: false, market: null }))).toHaveLength(1)
+    expect(soccerBriefFacts(flat, AFTER)).toHaveLength(1)
+    expect(soccerBriefFacts(match({ priceHistory: [match().priceHistory[0]] }), AFTER)).toHaveLength(1)
+    expect(soccerBriefFacts(match({ pricesShown: false, market: null }), AFTER)).toHaveLength(1)
   })
 
   it('ignores a price step stored at or after kick-off', () => {
     const late = match({ priceHistory: [step('2026-12-04T15:00:00Z', 0.452, 0.271, 0.277), step(KICKOFF, 0.6, 0.2, 0.2)] })
-    expect(soccerBriefFacts(late)).toHaveLength(1)
+    expect(soccerBriefFacts(late, AFTER)).toHaveLength(1)
   })
 
   it('skips records before either team has played', () => {
     const opening = match({ ...FINAL, homeRecord: { wins: 0, draws: 0, losses: 0 }, awayRecord: { wins: 0, draws: 0, losses: 0 } })
-    expect(soccerBriefFacts(opening).map(fact => fact.text)).toEqual(['Pinnacle moved Arsenal from 45.2% to 49.3% before kick-off'])
+    expect(soccerBriefFacts(opening, AFTER).map(fact => fact.text)).toEqual(['Pinnacle moved Arsenal from 45.2% to 49.3% before kick-off'])
   })
 })
 
@@ -80,7 +89,9 @@ describe('soccerBriefCaveat', () => {
   })
 
   it('explains hidden prices before anything else', () => {
-    expect(soccerBriefCaveat(match(HIDDEN), 'none')).toBe('Prices are stored but not shown on the public demo yet, so there is no estimate here.')
+    const hidden = 'The public demo hides soccer prices, so no market estimate is shown.'
+    expect(soccerBriefCaveat(match(HIDDEN), 'none')).toBe(hidden)
+    expect(soccerBriefCaveat(match({ ...HIDDEN, status: 'final', homeScore: 1, awayScore: 0 }), 'none')).toBe(hidden)
   })
 
   it('separates a finished match from an upcoming one when no price was stored', () => {
@@ -95,7 +106,7 @@ describe('soccerBriefCaveat', () => {
 
 describe('soccerMatchBrief', () => {
   it('leads with the most likely outcome, lists the other two, and never claims a model', () => {
-    const brief = soccerMatchBrief(match())
+    const brief = soccerMatchBrief(match(), AFTER)
     expect(brief.forecast).toEqual({
       status: 'market', headline: 'Arsenal 49.3%', detail: 'Draw 26.2% · Chelsea 24.5% · de-vigged Pinnacle 90-minute price, not a model prediction',
     })
@@ -108,11 +119,11 @@ describe('soccerMatchBrief', () => {
 
   it('can lead with the draw', () => {
     const drawish = match({ market: { ...match().market!, homeProbability: 0.3, drawProbability: 0.4, awayProbability: 0.3 } })
-    expect(soccerMatchBrief(drawish).forecast.headline).toBe('Draw 40.0%')
+    expect(soccerMatchBrief(drawish, AFTER).forecast.headline).toBe('Draw 40.0%')
   })
 
   it('shows no number and no book while prices are hidden, but keeps the records', () => {
-    const brief = soccerMatchBrief(match(HIDDEN))
+    const brief = soccerMatchBrief(match(HIDDEN), AFTER)
     expect(brief.forecast).toEqual({ status: 'none', headline: null, detail: null })
     expect(brief.oddsBooks).toEqual([])
     expect(brief.sources).toEqual(['Stored league results'])
@@ -121,8 +132,8 @@ describe('soccerMatchBrief', () => {
   })
 
   it('shows the full-time score, including a draw', () => {
-    expect(soccerMatchBrief(match({ status: 'final', homeScore: 2, awayScore: 1 })).matchup.result).toBe('Full time Arsenal 2, Chelsea 1 · Arsenal won')
-    expect(soccerMatchBrief(match({ status: 'final', homeScore: 1, awayScore: 1 })).matchup.result).toBe('Full time Arsenal 1, Chelsea 1 · Draw')
-    expect(soccerMatchBrief(match({ status: 'postponed' })).matchup.result).toBeNull()
+    expect(soccerMatchBrief(match({ status: 'final', homeScore: 2, awayScore: 1 }), AFTER).matchup.result).toBe('Full time Arsenal 2, Chelsea 1 · Arsenal won')
+    expect(soccerMatchBrief(match({ status: 'final', homeScore: 1, awayScore: 1 }), AFTER).matchup.result).toBe('Full time Arsenal 1, Chelsea 1 · Draw')
+    expect(soccerMatchBrief(match({ status: 'postponed' }), AFTER).matchup.result).toBeNull()
   })
 })
