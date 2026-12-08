@@ -35,10 +35,12 @@ import sys
 from typing import Any, Iterable, Optional, TypedDict
 
 import httpx
+from tenacity import AsyncRetrying, retry_if_not_exception_type, stop_after_attempt, wait_incrementing
 
 from app.core.tennis_format import infer_best_of_or_none
 from app.core.tennis_surface_overrides import apply_surface_override
 
+from app.ingest.http_retry import log_retry, wait_retry_after
 from app.ingest.log_config import configure_ingest_logging
 
 logger = logging.getLogger("livetennis_ingest")
@@ -48,6 +50,7 @@ BASE_URL = "https://api.livetennisapi.com/api/public/v1"
 PAGE_LIMIT = 200          # API maximum
 MAX_PAGES = 25            # safety valve against a bad `has_more`
 REQUEST_TIMEOUT = 30
+REQUEST_ATTEMPTS = 3
 
 # Provider tour vocabulary → our `tour` column. Anything absent is skipped,
 # which is how juniors/itf stay out (matching the old KEEP_TOURS filter).
@@ -157,9 +160,14 @@ async def _get(client: httpx.AsyncClient, path: str, params: Optional[dict] = No
     """Retry temporary limits; stop paid requests after explicit daily exhaustion."""
     if isinstance(client, LiveTennisClient) and client.daily_quota_detail and path != "/usage":
         raise DailyQuotaExhausted(client.daily_quota_detail)
-    last_error: Exception | None = None
-    for attempt in range(1, 4):
-        try:
+    async for attempt in AsyncRetrying(
+        stop=stop_after_attempt(REQUEST_ATTEMPTS),
+        wait=wait_retry_after(wait_incrementing(start=2, increment=2)),
+        retry=retry_if_not_exception_type((TierBlocked, FatalStatus, DailyQuotaExhausted)),
+        before_sleep=log_retry(logger, path, REQUEST_ATTEMPTS),
+        reraise=True,
+    ):
+        with attempt:
             r = await client.get(f"{BASE_URL}{path}", params=params, timeout=REQUEST_TIMEOUT)
 
             detail = _daily_quota_detail(r)
@@ -169,13 +177,8 @@ async def _get(client: httpx.AsyncClient, path: str, params: Optional[dict] = No
                 logger.warning("%s: daily quota exhausted; stopping provider requests. %s", path, detail)
                 raise DailyQuotaExhausted(detail)
 
-            if r.status_code == 429 and attempt < 3:
-                # Prefer the server's own backoff hint when it sends one.
-                retry_after = r.headers.get("Retry-After")
-                wait_s = float(retry_after) if retry_after and retry_after.isdigit() else 2 * attempt
-                logger.warning("%s: HTTP 429, retrying in %ss (attempt %d/3)", path, wait_s, attempt)
-                await asyncio.sleep(wait_s)
-                continue
+            if r.status_code == 429 and attempt.retry_state.attempt_number < REQUEST_ATTEMPTS:
+                r.raise_for_status()
 
             if r.status_code == 403:
                 _log_tier_hint(403, path, r.text)
@@ -191,15 +194,7 @@ async def _get(client: httpx.AsyncClient, path: str, params: Optional[dict] = No
 
             r.raise_for_status()
             return r.json()
-        except (TierBlocked, FatalStatus, DailyQuotaExhausted):
-            raise
-        except Exception as e:
-            last_error = e
-            if attempt < 3:
-                await asyncio.sleep(2 * attempt)
-                continue
-            raise
-    raise last_error or RuntimeError(f"Failed to GET {path}")
+    raise RuntimeError("unreachable")
 
 
 def _unwrap(payload: Any) -> list[dict]:

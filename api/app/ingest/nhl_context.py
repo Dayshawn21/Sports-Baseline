@@ -7,22 +7,24 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
-from email.utils import parsedate_to_datetime
 from time import monotonic
 
 import httpx
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
+from tenacity import AsyncRetrying, RetryCallState, retry_if_exception_type, stop_after_attempt
 
 from app.core.nhl_context import EASTERN, NhlGoalieFeed, NhlInjuryFeed, parse_goalie_feed, parse_injury_feed
 from app.core.nhl_context_resolution import (
     index_context_players, resolve_context_event, resolve_context_goalie, resolve_context_injury,
 )
+from app.ingest.http_retry import InvalidRetryAfter, retry_after_seconds
 from app.repositories import nhl_context as repo
 
 BASE_URL = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl"
 MAX_RETRY_WAIT = 30
 FETCH_DEADLINE = 90
+FETCH_ATTEMPTS = 3
 
 
 def _now() -> datetime:
@@ -33,16 +35,8 @@ class FetchFailure(Exception):
     """Only safe category strings belong here; never include upstream bodies."""
 
 
-def retry_after_seconds(value: str, now: datetime) -> float:
-    try:
-        if value.strip().isdigit():
-            return float(value.strip())
-        parsed = parsedate_to_datetime(value)
-        if parsed.utcoffset() is None:
-            raise ValueError("naive Retry-After")
-        return max(0.0, (parsed - now).total_seconds())
-    except (ValueError, TypeError, OverflowError) as exc:
-        raise FetchFailure("invalid_retry_after") from exc
+class _TransientFailure(FetchFailure):
+    """A failure the fetcher retries; once attempts run out it surfaces as its category."""
 
 
 class EspnContextFetcher:
@@ -65,13 +59,23 @@ class EspnContextFetcher:
             return
         try:
             delay = retry_after_seconds(header, _now())
-        except FetchFailure:
+        except InvalidRetryAfter as exc:
             self.blocked = True
-            raise
+            raise FetchFailure("invalid_retry_after") from exc
         if delay > MAX_RETRY_WAIT:
             self.blocked = True
             raise FetchFailure("retry_after_exceeds_bound")
         self.cooldown_until = monotonic() + delay
+
+    def _retry_wait(self, state: RetryCallState) -> float:
+        remaining = self.cooldown_until - monotonic()
+        return remaining if remaining > 0 else float(2 ** (state.attempt_number - 1))
+
+    def _spend_cooldown(self, _state: RetryCallState) -> None:
+        # Tenacity asks for the wait before deciding to stop, so the cooldown is
+        # cleared only here, once a retry really sleeps it. One left by the last
+        # attempt stays set and _wait holds the next request in this run.
+        self.cooldown_until = 0.0
 
     async def get(self, path: str, params: dict[str, str] | None = None) -> tuple[object, datetime]:
         try:
@@ -81,28 +85,31 @@ class EspnContextFetcher:
             raise FetchFailure("fetch_deadline") from exc
 
     async def _get(self, path: str, params: dict[str, str] | None) -> tuple[object, datetime]:
-        for attempt in range(3):
-            await self._wait()
-            try:
-                async with asyncio.timeout(32):
-                    response = await self.client.get(f"{BASE_URL}/{path}", params=params, timeout=30)
-                fetched_at = _now()
-            except (httpx.TransportError, TimeoutError) as exc:
-                if attempt == 2:
-                    raise FetchFailure("transport_error") from exc
-                await asyncio.sleep(2 ** attempt)
-                continue
-            if response.status_code == 429 or response.status_code >= 500:
-                self._cooldown(response)
-                if attempt == 2:
-                    raise FetchFailure(f"http_{response.status_code}")
-                if "Retry-After" not in response.headers:
-                    await asyncio.sleep(2 ** attempt)
-                continue
-            if not response.is_success:
-                raise FetchFailure(f"http_{response.status_code}")
-            return response.json(), fetched_at
+        async for attempt in AsyncRetrying(
+            stop=stop_after_attempt(FETCH_ATTEMPTS),
+            wait=self._retry_wait,
+            retry=retry_if_exception_type(_TransientFailure),
+            before_sleep=self._spend_cooldown,
+            reraise=True,
+        ):
+            with attempt:
+                return await self._attempt(path, params)
         raise RuntimeError("unreachable")
+
+    async def _attempt(self, path: str, params: dict[str, str] | None) -> tuple[object, datetime]:
+        await self._wait()
+        try:
+            async with asyncio.timeout(32):
+                response = await self.client.get(f"{BASE_URL}/{path}", params=params, timeout=30)
+            fetched_at = _now()
+        except (httpx.TransportError, TimeoutError) as exc:
+            raise _TransientFailure("transport_error") from exc
+        if response.status_code == 429 or response.status_code >= 500:
+            self._cooldown(response)
+            raise _TransientFailure(f"http_{response.status_code}")
+        if not response.is_success:
+            raise FetchFailure(f"http_{response.status_code}")
+        return response.json(), fetched_at
 
 
 @dataclass(frozen=True)

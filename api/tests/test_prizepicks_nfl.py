@@ -1,11 +1,13 @@
 import asyncio
+import sys
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 
 import httpx
 import pytest
+from tenacity import RetryCallState
 
-from app.ingest.prizepicks import (
-    RATE_LIMIT_MAX_WAIT_S, _parse_projections, retry_after_seconds,
-)
+from app.ingest.prizepicks import RATE_LIMIT_MAX_WAIT_S, RATE_LIMIT_WAIT, _parse_projections
 from app.ingest.prizepicks_nfl import (
     PrizePicksRateLimited, board_nfl_leagues, is_full_game_nfl_league, market_for_prizepicks_stat, run,
     unmapped_stat_counts,
@@ -16,6 +18,18 @@ from app.nfl.markets import NFL_PROPS, NflLineOnlyMarket, NflPropMarket, NflProp
 
 def _response(headers: dict[str, str] | None = None) -> httpx.Response:
     return httpx.Response(429, headers=headers or {})
+
+
+def _rate_limit_wait(headers: dict[str, str] | None = None, attempt: int = 1) -> float:
+    request = httpx.Request("GET", "http://t")
+    response = httpx.Response(429, headers=headers or {}, request=request)
+    state = RetryCallState(retry_object=None, fn=None, args=(), kwargs={})  # type: ignore[arg-type]
+    state.attempt_number = attempt
+    try:
+        raise httpx.HTTPStatusError("429", request=request, response=response)
+    except httpx.HTTPStatusError:
+        state.set_exception(sys.exc_info())  # type: ignore[arg-type]
+    return RATE_LIMIT_WAIT(state)
 
 
 def test_prizepicks_nfl_mapping_excludes_noisy_markets() -> None:
@@ -153,21 +167,26 @@ def test_non_nfl_and_unknown_nfl_leagues_are_not_ingested() -> None:
 
 
 def test_retry_after_header_wins_over_exponential_backoff() -> None:
-    assert retry_after_seconds(_response({"Retry-After": "30"}), attempt=1) == 30.0
+    assert _rate_limit_wait({"Retry-After": "30"}) == 30.0
+
+
+def test_retry_after_http_date_is_honored() -> None:
+    soon = format_datetime(datetime.now(timezone.utc) + timedelta(seconds=30), usegmt=True)
+    assert 25.0 < _rate_limit_wait({"Retry-After": soon}) <= 30.0
 
 
 def test_retry_after_falls_back_to_exponential_backoff() -> None:
-    assert retry_after_seconds(_response(), attempt=1) == 5.0
-    assert retry_after_seconds(_response(), attempt=3) == 20.0
+    assert _rate_limit_wait(attempt=1) == 5.0
+    assert _rate_limit_wait(attempt=3) == 20.0
 
 
 def test_retry_after_zero_still_waits_instead_of_busy_looping() -> None:
-    assert retry_after_seconds(_response({"Retry-After": "0"}), attempt=1) == 1.0
+    assert _rate_limit_wait({"Retry-After": "0"}) == 1.0
 
 
 def test_retry_after_is_capped_and_survives_a_garbage_header() -> None:
-    assert retry_after_seconds(_response({"Retry-After": "99999"}), attempt=1) == RATE_LIMIT_MAX_WAIT_S
-    assert retry_after_seconds(_response({"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}), attempt=2) == 10.0
+    assert _rate_limit_wait({"Retry-After": "99999"}) == RATE_LIMIT_MAX_WAIT_S
+    assert _rate_limit_wait({"Retry-After": "soon"}, attempt=2) == 10.0
 
 
 def test_run_raises_a_clear_error_when_every_league_is_throttled(monkeypatch) -> None:

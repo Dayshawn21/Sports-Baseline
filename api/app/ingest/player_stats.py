@@ -46,8 +46,10 @@ from datetime import date, datetime, timedelta
 from typing import Optional
 
 import requests
+from tenacity import Retrying, retry_if_exception_type, stop_after_attempt, wait_incrementing
 
 from app.core.ta_slug import ta_slug
+from app.ingest.http_retry import log_retry, wait_retry_after
 from app.ingest.log_config import configure_ingest_logging
 
 logger = logging.getLogger("player_stats_ingest")
@@ -56,6 +58,8 @@ TA_JS_BASE = "https://www.tennisabstract.com/jsmatches"
 TA_ATP_PAGE = "https://www.tennisabstract.com/cgi-bin/player-classic.cgi"
 TA_WTA_PAGE = "https://www.tennisabstract.com/cgi-bin/wplayer-classic.cgi"
 STAT_PERIOD = "last_52w"
+RATE_LIMIT_ATTEMPTS = 3
+RATE_LIMIT_MAX_WAIT_S = 60.0
 WINDOW_DAYS = 365
 MIN_MATCHES = 3
 RECENCY_WINDOWS: dict[str, int] = {
@@ -140,28 +144,38 @@ def _newest_date(rows: list) -> str:
     return max((str(r[I_DATE]) for r in rows if r and len(r) > I_DATE), default="")
 
 
+def _get_page(url: str, name: str) -> requests.Response:
+    """GET one page, retrying only TennisAbstract's 429s."""
+    for attempt in Retrying(
+        stop=stop_after_attempt(RATE_LIMIT_ATTEMPTS),
+        wait=wait_retry_after(wait_incrementing(start=10, increment=10), maximum=RATE_LIMIT_MAX_WAIT_S),
+        retry=retry_if_exception_type(requests.HTTPError),
+        before_sleep=log_retry(logger, f"Rate limited for {name}", RATE_LIMIT_ATTEMPTS),
+        reraise=True,
+    ):
+        with attempt:
+            resp = _session.get(url, timeout=30)
+            if resp.status_code == 429:
+                raise requests.HTTPError("HTTP 429", response=resp)
+            return resp
+    raise RuntimeError("unreachable")
+
+
 def _fetch_one(url: str, name: str, slug: str) -> Optional[list]:
     """Fetch one source. Returns parsed rows, or None if unusable."""
-    for attempt in range(3):
-        try:
-            resp = _session.get(url, timeout=30)
-        except requests.RequestException as e:
-            logger.warning("Request failed for %s: %s", name, e)
-            return None
-        if resp.status_code == 404:
-            logger.debug("Not found: %s", url)
-            return None
-        if resp.status_code == 429:
-            wait = 10 * (attempt + 1)
-            logger.warning("Rate limited for %s — waiting %ds (attempt %d/3)", name, wait, attempt + 1)
-            time.sleep(wait)
-            continue
-        if resp.status_code != 200:
-            logger.warning("HTTP %d for %s", resp.status_code, url)
-            return None
-        break
-    else:
-        logger.warning("Gave up on %s after 3 rate-limit retries", name)
+    try:
+        resp = _get_page(url, name)
+    except requests.HTTPError:
+        logger.warning("Gave up on %s after %d rate-limit retries", name, RATE_LIMIT_ATTEMPTS)
+        return None
+    except requests.RequestException as e:
+        logger.warning("Request failed for %s: %s", name, e)
+        return None
+    if resp.status_code == 404:
+        logger.debug("Not found: %s", url)
+        return None
+    if resp.status_code != 200:
+        logger.warning("HTTP %d for %s", resp.status_code, url)
         return None
 
     if not _identity_ok(resp.text, slug):

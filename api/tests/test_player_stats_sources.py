@@ -13,6 +13,7 @@ import json
 from datetime import date, timedelta
 
 import pytest
+import requests
 
 from app.ingest import player_stats as ps
 
@@ -167,3 +168,41 @@ def test_empty_match_array_is_not_treated_as_data(fetched):
     rows = ps._fetch_matches("Nobody", tour="CHALLENGER", today=TODAY)
 
     assert rows is not None and len(rows) == 7
+
+
+# =============================================================================
+# Rate limits
+# =============================================================================
+
+def _throttled(retry_after: str | None = None) -> requests.Response:
+    resp = requests.Response()
+    resp.status_code = 429
+    if retry_after is not None:
+        resp.headers["Retry-After"] = retry_after
+    return resp
+
+
+def test_rate_limit_waits_what_retry_after_asks(monkeypatch):
+    responses = iter([_throttled("7"), _Resp(_page("Lois Boisson", [_recent()] * 3))])
+    sleeps: list[float] = []
+    monkeypatch.setattr(ps._session, "get", lambda url, **kwargs: next(responses))
+    monkeypatch.setattr(ps.time, "sleep", sleeps.append)
+
+    assert ps._fetch_one("https://ta.test/p", "Lois Boisson", "LoisBoisson")
+    assert sleeps == [7.0]
+
+
+def test_rate_limit_gives_up_after_three_attempts_without_a_final_sleep(monkeypatch):
+    calls: list[str] = []
+    sleeps: list[float] = []
+
+    def get(url, **kwargs):
+        calls.append(url)
+        return _throttled()
+
+    monkeypatch.setattr(ps._session, "get", get)
+    monkeypatch.setattr(ps.time, "sleep", sleeps.append)
+
+    assert ps._fetch_one("https://ta.test/p", "Lois Boisson", "LoisBoisson") is None
+    assert len(calls) == 3
+    assert sleeps == [10.0, 20.0]

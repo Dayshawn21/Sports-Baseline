@@ -21,7 +21,9 @@ import sys
 from typing import Optional
 
 import httpx
+from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential
 
+from app.ingest.http_retry import log_retry, wait_retry_after
 from app.ingest.log_config import configure_ingest_logging
 
 logger = logging.getLogger("prizepicks_ingest")
@@ -44,6 +46,20 @@ class PrizePicksRateLimited(RuntimeError):
 # PrizePicks API helpers
 # =============================================================================
 
+RATE_LIMIT_ATTEMPTS = 5
+RATE_LIMIT_MAX_WAIT_S = 120.0
+# Some PrizePicks leagues answer 429 with "Retry-After: 0", which would otherwise
+# spend the whole retry budget in a tight loop.
+RATE_LIMIT_MIN_WAIT_S = 1.0
+# PrizePicks throttles hard enough that a 2s/4s ramp exhausted all retries inside
+# a window it never intended to reopen that fast, so the fallback starts at 5s.
+RATE_LIMIT_WAIT = wait_retry_after(
+    wait_exponential(multiplier=5, max=RATE_LIMIT_MAX_WAIT_S),
+    minimum=RATE_LIMIT_MIN_WAIT_S,
+    maximum=RATE_LIMIT_MAX_WAIT_S,
+)
+
+
 async def _fetch_leagues(client: httpx.AsyncClient) -> list[dict]:
     """Fetch the league catalog, retrying throttled responses.
 
@@ -51,79 +67,48 @@ async def _fetch_leagues(client: httpx.AsyncClient) -> list[dict]:
     which silently turns a rate-limited run into an apparently empty one.
     """
     try:
-        for attempt in range(1, RATE_LIMIT_ATTEMPTS + 1):
-            r = await client.get(f"{PRIZEPICKS_BASE}/leagues", headers=HEADERS, timeout=15)
-            if r.status_code == 429:
-                if attempt == RATE_LIMIT_ATTEMPTS:
-                    raise PrizePicksRateLimited(
-                        "PrizePicks rate-limited the league catalog request. "
-                        "No lines were stored; retry after the provider window clears."
-                    )
-                wait_s = retry_after_seconds(r, attempt)
-                logger.warning(
-                    "  leagues: HTTP 429, retrying in %ss (attempt %d/%d)",
-                    wait_s, attempt, RATE_LIMIT_ATTEMPTS,
-                )
-                await asyncio.sleep(wait_s)
-                continue
-            r.raise_for_status()
-            return r.json().get("data") or []
-    except PrizePicksRateLimited:
-        raise
+        async for attempt in AsyncRetrying(
+            stop=stop_after_attempt(RATE_LIMIT_ATTEMPTS),
+            wait=RATE_LIMIT_WAIT,
+            retry=retry_if_exception(_is_throttled),
+            before_sleep=log_retry(logger, "  leagues", RATE_LIMIT_ATTEMPTS),
+            reraise=True,
+        ):
+            with attempt:
+                r = await client.get(f"{PRIZEPICKS_BASE}/leagues", headers=HEADERS, timeout=15)
+                r.raise_for_status()
+                return r.json().get("data") or []
     except Exception as e:
+        if _is_throttled(e):
+            raise PrizePicksRateLimited(
+                "PrizePicks rate-limited the league catalog request. "
+                "No lines were stored; retry after the provider window clears."
+            ) from e
         logger.warning("Could not fetch leagues: %s", e)
     return []
 
 
-RATE_LIMIT_ATTEMPTS = 5
-RATE_LIMIT_MAX_WAIT_S = 120.0
-# Some PrizePicks leagues answer 429 with "Retry-After: 0", which would otherwise
-# spend the whole retry budget in a tight loop.
-RATE_LIMIT_MIN_WAIT_S = 1.0
-
-
-def retry_after_seconds(response: httpx.Response, attempt: int) -> float:
-    """Wait before the next 429 retry, preferring the provider's own instruction.
-
-    PrizePicks throttles hard enough that the previous 2s/4s ramp exhausted all
-    retries inside a window it never intended to reopen that fast.
-    """
-    header = (response.headers.get("Retry-After") or "").strip()
-    if header:
-        try:
-            return min(max(float(header), RATE_LIMIT_MIN_WAIT_S), RATE_LIMIT_MAX_WAIT_S)
-        except ValueError:
-            pass
-    return min(5.0 * (2 ** (attempt - 1)), RATE_LIMIT_MAX_WAIT_S)
+def _is_throttled(exc: BaseException) -> bool:
+    return isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429
 
 
 async def _fetch_projections(client: httpx.AsyncClient, league_id: int) -> dict:
-    last_error: Exception | None = None
-    for attempt in range(1, RATE_LIMIT_ATTEMPTS + 1):
-        try:
+    async for attempt in AsyncRetrying(
+        stop=stop_after_attempt(RATE_LIMIT_ATTEMPTS),
+        wait=RATE_LIMIT_WAIT,
+        before_sleep=log_retry(logger, f"  league {league_id}", RATE_LIMIT_ATTEMPTS),
+        reraise=True,
+    ):
+        with attempt:
             r = await client.get(
                 f"{PRIZEPICKS_BASE}/projections",
                 params={"league_id": league_id, "per_page": 250, "single_stat": "True"},
                 headers=HEADERS,
                 timeout=20,
             )
-            if r.status_code == 429 and attempt < RATE_LIMIT_ATTEMPTS:
-                wait_s = retry_after_seconds(r, attempt)
-                logger.warning(
-                    "  league %d: HTTP 429, retrying in %ss (attempt %d/%d)",
-                    league_id, wait_s, attempt, RATE_LIMIT_ATTEMPTS,
-                )
-                await asyncio.sleep(wait_s)
-                continue
             r.raise_for_status()
             return r.json()
-        except Exception as e:
-            last_error = e
-            if attempt < RATE_LIMIT_ATTEMPTS:
-                await asyncio.sleep(min(5.0 * (2 ** (attempt - 1)), RATE_LIMIT_MAX_WAIT_S))
-                continue
-            raise
-    raise last_error or RuntimeError(f"Failed to fetch projections for league {league_id}")
+    raise RuntimeError("unreachable")
 
 
 def _parse_projections(raw: dict, league_id: int) -> list[dict]:
