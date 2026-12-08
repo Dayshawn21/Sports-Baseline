@@ -83,7 +83,7 @@ forward, never on the 2025 holdout again.
 - The last two are on commits without the `eol=lf` rule (`2ce4cf00`, `c0728da0`). Their `tennis_elo_identities.csv` differs from `master`, so a merge rewrites it as LF, but their `tennis_elo_local_overrides.csv` is byte-identical to `master` in git and still CRLF on disk (11 CR bytes each), so a merge leaves it CRLF: the exact case this finding describes.
 - To close: after either checkout next merges `master`, delete its `tennis_elo_local_overrides.csv` and run `git checkout -- api/app/ingest/data/tennis_elo_local_overrides.csv`, or remove the leftover worktree. Not done here, since both checkouts belong to other work.
 
-### F-43 [P2] fixed - Prop board caches key the default date and the same explicit date separately, so returning to today rebuilds the board
+### F-43 [P2] closed - Prop board caches key the default date and the same explicit date separately, so returning to today rebuilds the board
 
 **File:** api/app/services/nba/prop_board_cache.py:41; api/app/services/nhl/prop_board_cache.py:38
 **Found:** 2026-11-13 by /audit (scope: NBA and NHL prop pages; lens: performance)
@@ -91,9 +91,9 @@ forward, never on the 2025 holdout again.
 - `_BOARDS.get((requested, today), ...)` keys on the raw request, so `/nba/props` and `/nba/props?date=2026-11-13` are two builds of one body. Measured on production: default warm at 0.18 s while explicit today took 1.14 s (NBA) and 0.52 s (NHL) on first hit.
 - The previous/next date links always carry an explicit date, so stepping away and back to today pays a cold build. The web query keys (`['nba', 'prop-board', null]` vs the date) also miss each other, so the client refetches too.
 **Suggested fix:** resolve the requested date to the board date first (one `get_game_dates` read, or a short memo of it) and key the cache on the resolved date. Optionally seed the dated web query key from the default response.
-**Resolution:** Fixed on `fix/prop-board-cache` (2026-11-13): both board caches key on the resolved date, and the default date is memoized per `today` for 5 minutes. Unit-tested; not yet re-reviewed or measured on production.
+**Resolution:** Fixed on `fix/prop-board-cache` (2026-11-13): both board caches key on the resolved date, and the default date is memoized per `today` for 5 minutes. Unit-tested; not yet re-reviewed or measured on production. Re-reviewed 2026-12-07 by /audit (scope: `serial_build_cache.py` and both `prop_board_cache.py`; lens: performance): both caches key `_BOARDS` on `(resolved date, today)` and memoize the default date per `today` in `_DEFAULT_DATES`, so the default and the explicit date share one entry; no new defect. Production 2026-12-07 23:5x UTC, after a cold default request: the explicit date was warm at 0.25 s (NBA) and 0.19 s (NHL), against 1.14 s and 0.52 s when found. Closed.
 
-### F-44 [P2] fixed - Every prop board date is rebuilt on request each 5 minutes, and the first visitor pays 1-2 s
+### F-44 [P2] closed - Every prop board date is rebuilt on request each 5 minutes, and the first visitor pays 1-2 s
 
 **File:** api/app/services/nba/prop_board_cache.py:19; api/app/services/nhl/prop_board_cache.py:18; api/app/services/serial_build_cache.py:46
 **Found:** 2026-11-13 by /audit (scope: NBA and NHL prop pages; lens: performance)
@@ -101,7 +101,7 @@ forward, never on the 2025 holdout again.
 - `SerialBuildCache` drops an entry at its 5-minute TTL and rebuilds inside the request. Uncached dates on production: NBA 0.99 s and 1.95 s TTFB, NHL 1.03 s, against 0.15-0.3 s warm. The NBA build runs eight sequential reads (`prop_board.py:23-36`).
 - Builds share one lock, so a cold NBA board also queues any other date's request behind it. This is the most likely source of the "a little slow" loads, since it hits whoever arrives first after each expiry.
 **Suggested fix:** serve the stale body while one background rebuild runs (stale-while-revalidate) in `SerialBuildCache`, so only a process's very first request waits. A longer TTL is a cheaper partial fix, since lines ingest on a schedule rather than continuously.
-**Resolution:** Fixed on `fix/prop-board-cache` (2026-11-13): `SerialBuildCache` gained an opt-in `max_stale_seconds`. Both board caches serve an expired body for up to 30 minutes while one background rebuild runs on its own session. A process's first build, and any after 30 idle minutes, still runs inline. Unit-tested; not yet re-reviewed or measured on production.
+**Resolution:** Fixed on `fix/prop-board-cache` (2026-11-13): `SerialBuildCache` gained an opt-in `max_stale_seconds`. Both board caches serve an expired body for up to 30 minutes while one background rebuild runs on its own session. A process's first build, and any after 30 idle minutes, still runs inline. Unit-tested; not yet re-reviewed or measured on production. Re-reviewed 2026-12-07 by /audit (same scope and lens): an expired value inside the 30-minute window is returned at once and one background task per key rebuilds it on its own `SessionLocal` session; a failed rebuild keeps the stale body and waits out the failure TTL; a cached failure is never served stale; `test_serial_build_cache.py` and both board-cache tests pass (18). No new defect. Not shown on production: the post-expiry timing (2026-12-08 00:02 UTC) was dominated by the client network (Google `generate_204` took 1.45 s), so it neither confirms nor refutes the stale serve. Residual by design: refreshes still share the one build lock with cold builds of other dates, kept for the 512 MB memory limit. Closed.
 
 ### F-47 [P3] open - The NBA slate digest waits for the board, then re-renders the page
 
