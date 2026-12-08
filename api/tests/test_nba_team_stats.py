@@ -69,8 +69,8 @@ def test_incomplete_stat_excludes_both_sides_only_for_that_metric(invalid: int |
         assert stats[team].completed_games == 2
         assert stats[team].stats["points"].for_.games == 2
         assert stats[team].stats["blocks"].for_.games == stats[team].stats["blocks"].allowed.games == 1
-    assert stats["BOS"].stats["blocks"].for_ == TeamStatRate(0.0, 2, 1, 2)
-    assert stats["NY"].stats["blocks"].allowed == TeamStatRate(0.0, 1, 1, 2)
+    assert stats["BOS"].stats["blocks"].for_ == TeamStatRate(0.0, 2, 1, 2, 0)
+    assert stats["NY"].stats["blocks"].allowed == TeamStatRate(0.0, 1, 1, 2, 0)
 
 
 @pytest.mark.parametrize("malformation", [
@@ -109,7 +109,7 @@ def test_missing_boxes_count_as_partial_coverage_without_zero_filling() -> None:
     game = _game()
     stats = team_stats([game, replace(game, sides=())], 2026, BEFORE)
     assert stats["BOS"].completed_games == 2
-    assert stats["BOS"].stats["points"].for_ == TeamStatRate(100.0, 1, 1, 2)
+    assert stats["BOS"].stats["points"].for_ == TeamStatRate(100.0, 1, 1, 2, 100)
 
 
 def test_league_ranks_include_teams_outside_target_matchup_with_competition_ties() -> None:
@@ -130,8 +130,9 @@ def test_ranks_tie_at_display_precision_and_population_is_metric_specific() -> N
         _side("LAL", "GS", blocks=None), _side("GS", "LAL", 90),
     )))
     stats = team_stats(games, 2026, BEFORE)
-    for team in ("BOS", "NY"):
-        assert stats[team].stats["blocks"].for_ == TeamStatRate(0.0, 1, 30, 2)
+    # 1 block in 30 games shows as 0.0 and ties NY's 0.0, but the totals keep the difference.
+    assert stats["BOS"].stats["blocks"].for_ == TeamStatRate(0.0, 1, 30, 2, 1)
+    assert stats["NY"].stats["blocks"].for_ == TeamStatRate(0.0, 1, 30, 2, 0)
     assert stats["LAL"].stats["blocks"].for_ == TeamStatRate(None, None, 0, 2)
     assert stats["LAL"].stats["points"].for_.ranked_teams == 4
 
@@ -148,3 +149,10 @@ def test_empty_history_and_reversed_input_order_are_deterministic() -> None:
     assert len(team_stats([], 2026, BEFORE)) == 30
     games = [_game(), _game("GS", "LAL", 115, 110)]
     assert team_stats(games, 2026, BEFORE) == team_stats(reversed(games), 2026, BEFORE)
+
+
+def test_rates_carry_unrounded_totals_so_a_margin_rounds_once() -> None:
+    games = [_game("BOS", "NY", 111, 110), _game("BOS", "LAL", 110, 109), _game("BOS", "CHI", 110, 110)]
+    stats = team_stats(games, 2026, BEFORE)["BOS"].stats["points"]
+    assert (stats.for_.per_game, stats.allowed.per_game) == (110.3, 109.7)
+    assert (stats.for_.total, stats.allowed.total) == (331, 329)

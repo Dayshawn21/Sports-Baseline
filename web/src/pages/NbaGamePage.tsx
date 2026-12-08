@@ -9,12 +9,14 @@ import ErrorState from '~/components/shared/ErrorState'
 import { GameHero } from '~/components/shared/GameHero'
 import { GameNotFound, GamePageShell, GamePageState } from '~/components/shared/GamePageShell'
 import LoadingState from '~/components/shared/LoadingState'
+import MatchBrief from '~/components/shared/MatchBrief'
 import { useNbaGame, useNbaSlate, useNbaSlateGaps } from '~/hooks/useNba'
 import { useRegisterDetailTitle } from '~/components/shared/DocumentTitleProvider'
 import { useRegisterSlateCommand } from '~/components/shared/SlateCommandProvider'
 import { gameStartLabel, gameState } from '~/utils/gameState'
 import { isNotFound } from '~/utils/httpError'
 import { parseGameId } from '~/utils/nbaGame'
+import { nbaGameBrief } from '~/utils/nbaGameBrief'
 import { nbaSlateCard } from '~/utils/nbaSlate'
 import { nbaSlateCommandRows } from '~/utils/slateCommandRows'
 import type { NbaGameDetail } from '~/types/nba'
@@ -38,9 +40,11 @@ export default function NbaGamePage() {
   if (detail.isLoading) return <GamePageState sport="nba"><LoadingState message="Loading game..." /></GamePageState>
   if (detail.isError || !detail.data || !card) return <GamePageState sport="nba"><ErrorState error={detail.error} onRetry={() => void detail.refetch()} /></GamePageState>
   const data = detail.data
-  const state = gameState(data.status, data.startUtc, new Date())
+  const now = new Date()
+  const state = gameState(data.status, data.startUtc, now)
   return <GamePageShell sport="nba" to={`/nba?date=${data.gameDate}`} title={`${data.awayTeam} @ ${data.homeTeam}`} tabsKey={gameId}
     meta={[`${data.season} season`, GAME_TYPE_LABELS[data.gameType], gameStartLabel(data.startUtc), state.label]}
+    notice={<MatchBrief brief={nbaGameBrief(data, now)} />}
     hero={<GameHero sport="nba" state={state} startUtc={data.startUtc}
       away={{ code: data.awayTeam, record: card.away.record, score: card.away.score }}
       home={{ code: data.homeTeam, record: card.home.record, score: card.home.score }} />}

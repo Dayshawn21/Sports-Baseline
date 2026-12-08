@@ -120,6 +120,8 @@ export interface NbaTeamStatRate {
   rank: number | null
   games: number
   rankedTeams: number
+  /** Unrounded season total; optional because stored snapshots predate it. */
+  total?: number | null
 }
 
 export interface NbaTeamSeasonStats {

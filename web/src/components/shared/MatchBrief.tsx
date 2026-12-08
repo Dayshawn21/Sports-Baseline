@@ -14,7 +14,7 @@ export default function MatchBrief({ brief }: { brief: MatchBriefContent }) {
     <section className="match-brief" aria-label="Match brief">
       <div className="match-brief__top">
         <div className="match-brief__matchup">
-          <p className="match-brief__sides">{matchup.sides[0]} <span>vs</span> {matchup.sides[1]}</p>
+          <p className="match-brief__sides">{matchup.sides[0]} <span>{matchup.joiner ?? 'vs'}</span> {matchup.sides[1]}</p>
           <p className="match-brief__context">{matchup.context}</p>
           {matchup.result && <p className="match-brief__result">{matchup.result}</p>}
         </div>
@@ -34,7 +34,7 @@ export default function MatchBrief({ brief }: { brief: MatchBriefContent }) {
       <p className="match-brief__caveat"><strong>Caveat</strong> {brief.caveat}</p>
       <p className="match-brief__meta">
         <span>{brief.sources.length > 0 ? `Source: ${brief.sources.join(' · ')}` : 'Source unavailable'}</span>
-        {brief.oddsBooks.length > 0 && <span>Books with match odds: {brief.oddsBooks.join(', ')}</span>}
+        {brief.oddsBooks.length > 0 && <span>Books with odds: {brief.oddsBooks.join(', ')}</span>}
         {brief.updated && <span>{brief.updated.label} {brief.updated.value}</span>}
         <Link to={brief.trackRecord.path}>{brief.trackRecord.label} →</Link>
       </p>

@@ -19,6 +19,7 @@ class NbaTeamStatRateSchema(_CamelModel):
     rank: int | None
     games: int
     ranked_teams: int
+    total: int | None = None
 
 
 class NbaTeamStatPairSchema(_CamelModel):
