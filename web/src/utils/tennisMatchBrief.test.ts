@@ -84,14 +84,15 @@ describe('tennisMatchBrief forecast', () => {
     expect(brief.forecast.status).toBe('market')
     expect(brief.forecast.headline).toBe('Shelton 55.0%')
     expect(brief.forecast.detail).toContain('not a model prediction')
-    expect(brief.sources.some(source => source.startsWith('Lineform'))).toBe(false)
+    expect(brief.sources).toEqual(['De-vigged moneyline price', 'TennisAbstract ratings and stats'])
+    expect(brief.updated?.label).toBe('Market estimate stored')
   })
 
   it('keeps the research when there is no forecast', () => {
     const brief = tennisMatchBrief(detail({ prediction: null, predictionGeneratedAt: null }))
     expect(brief.forecast).toEqual({ status: 'none', headline: null, detail: null })
     expect(brief.facts).toHaveLength(2)
-    expect(brief.updatedAt).toBe('Nov 4, 2026, 9:00 AM CT')
+    expect(brief.updated).toBeNull()
   })
 
   it('shows the result of a finished match', () => {
@@ -99,20 +100,39 @@ describe('tennisMatchBrief forecast', () => {
     expect(tennisMatchBrief(detail({ status: 'scheduled', winnerSide: null })).matchup.result).toBeNull()
   })
 
-  it('links the Tennis Track Record and dates the forecast', () => {
+  it('links the Tennis Track Record and labels the forecast time as the forecast time', () => {
     const brief = tennisMatchBrief(detail())
     expect(brief.trackRecord.path).toBe('/tennis/model')
-    expect(brief.updatedAt).toBe('Nov 4, 2026, 7:30 PM CT')
-    expect(brief.sources).toEqual(['Lineform model', 'TennisAbstract ratings and stats', 'DraftKings odds'])
+    expect(brief.updated).toEqual({ label: 'Forecast made', value: 'Nov 4, 2026, 7:30 PM CT' })
+    expect(brief.sources).toEqual(['Lineform model', 'TennisAbstract ratings and stats'])
+  })
+
+  it('lists books as books with match odds, not as the source of the forecast', () => {
+    const books = [{ book: 'draftkings', fetchedAt: '2026-11-04T15:00:00Z' }, { book: 'fanduel', fetchedAt: '2026-11-05T01:50:00Z' }]
+    const brief = tennisMatchBrief(detail({ research: { ...research, odds: books } }))
+    expect(brief.oddsBooks).toEqual(['DraftKings', 'FanDuel'])
+    expect(brief.sources.some(source => /DraftKings|FanDuel/.test(source))).toBe(false)
+  })
+
+  it('dates research facts by their own snapshots, not by an older forecast', () => {
+    const later = { ...research, players: research.players.map(item => ({ ...item, eloAsOfDate: '2026-11-20' })) }
+    const brief = tennisMatchBrief(detail({ research: later }))
+    expect(brief.updated?.value).toBe('Nov 4, 2026, 7:30 PM CT')
+    expect(brief.facts[0].asOf).toBe('ELO as of Nov 20, 2026')
   })
 })
 
 describe('tennisBriefFacts', () => {
   it('takes the surface ELO gap and the head-to-head first', () => {
     expect(tennisBriefFacts(detail())).toEqual([
-      'Shelton is 26 points higher on hard ELO (1994 vs 1968) than Mensik',
-      'Shelton leads the head-to-head 2-1 (1-1 on hard)',
+      { text: 'Shelton is 26 points higher on hard ELO (1994 vs 1968) than Mensik', asOf: 'ELO as of Nov 1, 2026' },
+      { text: 'Shelton leads the head-to-head 2-1 (1-1 on hard)', asOf: null },
     ])
+  })
+
+  it('names both ELO dates when the players were rated on different days', () => {
+    const split = { ...research, players: [{ ...research.players[0], eloAsOfDate: '2026-10-20' }, research.players[1]] }
+    expect(tennisBriefFacts(detail({ research: split }))[0].asOf).toBe('ELO as of Oct 20, 2026 and Nov 1, 2026')
   })
 
   it('moves on to surface form and rest when earlier facts are missing', () => {
@@ -121,8 +141,8 @@ describe('tennisBriefFacts', () => {
       h2h: { p1Wins: 0, p2Wins: 0, surfaceP1Wins: null, surfaceP2Wins: null },
     })
     expect(tennisBriefFacts(noElo)).toEqual([
-      'Last 52 weeks on hard: Mensik won 62% of matches, Shelton 58%',
-      'Days since last match: Mensik 2, Shelton 6',
+      { text: 'Last 52 weeks on hard: Mensik won 62% of matches, Shelton 58%', asOf: 'stats refreshed Nov 3, 2026, 4:00 AM CT' },
+      { text: 'Days since last match: Mensik 2, Shelton 6', asOf: null },
     ])
   })
 
@@ -131,7 +151,16 @@ describe('tennisBriefFacts', () => {
       research: null, p1: { ...detail().p1, elo: null, eloSurface: null },
       h2h: { p1Wins: 0, p2Wins: 0, surfaceP1Wins: null, surfaceP2Wins: null },
     })
-    expect(tennisBriefFacts(bare)).toEqual(['No previous meeting on record'])
+    expect(tennisBriefFacts(bare)).toEqual([{ text: 'No previous meeting on record', asOf: null }])
+  })
+
+  it('does not claim no meeting when a meeting is stored under a 0-0 aggregate', () => {
+    const meeting = { matchDate: '2025-03-01', tournament: 'Miami', round: 'R32', surface: 'Hard', score: '6-3 6-4', winnerSide: 'p2' as const }
+    const bare = detail({
+      research: null, p1: { ...detail().p1, elo: null, eloSurface: null },
+      h2h: { p1Wins: 0, p2Wins: 0, surfaceP1Wins: null, surfaceP2Wins: null }, meetings: [meeting],
+    })
+    expect(tennisBriefFacts(bare)).toEqual([])
   })
 })
 

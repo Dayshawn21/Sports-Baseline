@@ -16,10 +16,19 @@ export interface MatchBriefContent {
     detail: string | null
   }
   /** At most two, each backed by stored data. */
-  facts: string[]
+  facts: BriefFact[]
   caveat: string
+  /** Where the headline number and the facts come from. */
   sources: string[]
-  /** Already formatted for display; null when no timestamp is stored. */
-  updatedAt: string | null
+  /** Books that posted any odds for the match; not a claim that they priced the headline. */
+  oddsBooks: string[]
+  /** When the headline number was made; research facts carry their own dates. */
+  updated: { label: string; value: string } | null
   trackRecord: { path: string; label: string }
+}
+
+export interface BriefFact {
+  text: string
+  /** The date of the snapshot behind the fact, already formatted; null when the fact is a fixed record. */
+  asOf: string | null
 }

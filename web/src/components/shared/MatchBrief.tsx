@@ -26,13 +26,16 @@ export default function MatchBrief({ brief }: { brief: MatchBriefContent }) {
       </div>
       {brief.facts.length > 0 && (
         <ul className="match-brief__facts" aria-label="Key facts">
-          {brief.facts.map(fact => <li key={fact}>{fact}</li>)}
+          {brief.facts.map(fact => <li key={fact.text}>
+            {fact.text}{fact.asOf && <span className="match-brief__asof"> · {fact.asOf}</span>}
+          </li>)}
         </ul>
       )}
       <p className="match-brief__caveat"><strong>Caveat</strong> {brief.caveat}</p>
       <p className="match-brief__meta">
         <span>{brief.sources.length > 0 ? `Source: ${brief.sources.join(' · ')}` : 'Source unavailable'}</span>
-        <span>{brief.updatedAt ? `Updated ${brief.updatedAt}` : 'Update time unavailable'}</span>
+        {brief.oddsBooks.length > 0 && <span>Books with match odds: {brief.oddsBooks.join(', ')}</span>}
+        {brief.updated && <span>{brief.updated.label} {brief.updated.value}</span>}
         <Link to={brief.trackRecord.path}>{brief.trackRecord.label} →</Link>
       </p>
     </section>
