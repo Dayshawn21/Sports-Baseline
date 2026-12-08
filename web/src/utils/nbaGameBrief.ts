@@ -13,15 +13,15 @@ const MIN_MARGIN_GAMES = 3
 
 /**
  * NBA's model projects player props only, so a game number is never a model forecast.
- * The ingest skips started games; a price stamped at or after tip-off is still refused.
+ * A price counts only when it was stored before a known tip-off; without a tip time
+ * there is no way to tell a closing price from an in-game one.
  */
 export function nbaForecastStatus(game: NbaGameDetail): ForecastStatus {
   const moneyline = game.moneyline
-  if (!moneyline) return 'none'
+  if (!moneyline || !game.startUtc) return 'none'
   const fetched = Date.parse(moneyline.fetchedAt)
-  const tip = game.startUtc ? Date.parse(game.startUtc) : NaN
-  if (!Number.isFinite(fetched)) return 'none'
-  return Number.isFinite(tip) && fetched >= tip ? 'none' : 'market'
+  const tip = Date.parse(game.startUtc)
+  return Number.isFinite(fetched) && Number.isFinite(tip) && fetched < tip ? 'market' : 'none'
 }
 
 function forecastBlock(game: NbaGameDetail, status: ForecastStatus): MatchBriefContent['forecast'] {
@@ -44,11 +44,12 @@ function recordFact(game: NbaGameDetail): BriefFact | null {
   }
 }
 
+/** From season totals: per-game rates arrive rounded, and their difference can be 0.1 off. */
 function margin(team: NbaTeamSeasonStats): number | null {
   const { for: scored, allowed } = team.stats.points
   const full = scored.games === team.completedGames && allowed.games === team.completedGames
-  if (!full || team.completedGames < MIN_MARGIN_GAMES || scored.perGame == null || allowed.perGame == null) return null
-  return scored.perGame - allowed.perGame
+  if (!full || team.completedGames < MIN_MARGIN_GAMES || scored.total == null || allowed.total == null) return null
+  return (scored.total - allowed.total) / team.completedGames
 }
 
 function signed(value: number): string {

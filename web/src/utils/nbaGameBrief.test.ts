@@ -6,14 +6,15 @@ const FETCHED = '2026-11-20T18:00:00Z'
 const TIP = '2026-11-21T00:30:00Z'
 const NOW = new Date('2026-11-20T20:00:00Z')
 
-function rate(perGame: number | null, games: number) {
-  return { perGame, rank: 1, games, rankedTeams: 30 }
+function rate(total: number | null, games: number) {
+  return { perGame: total == null || games === 0 ? null : Math.round(total / games * 10) / 10, total, rank: 1, games, rankedTeams: 30 }
 }
 
+/** `scored` and `allowed` are per-game averages; the rates carry their season totals. */
 function team(code: string, scored: number, allowed: number, games = 15): NbaTeamSeasonStats {
   const stats = Object.fromEntries((['points', 'rebounds', 'assists', 'threes_made', 'blocks'] as NbaTeamStat[])
-    .map(key => [key, { for: rate(10, games), allowed: rate(10, games) }])) as NbaTeamSeasonStats['stats']
-  stats.points = { for: rate(scored, games), allowed: rate(allowed, games) }
+    .map(key => [key, { for: rate(10 * games, games), allowed: rate(10 * games, games) }])) as NbaTeamSeasonStats['stats']
+  stats.points = { for: rate(Math.round(scored * games), games), allowed: rate(Math.round(allowed * games), games) }
   return { team: code, completedGames: games, stats }
 }
 
@@ -49,6 +50,11 @@ describe('nbaForecastStatus', () => {
 
   it('is never a model forecast, since NBA has no game model', () => {
     expect(nbaGameBrief(game(), NOW).forecast.status).not.toBe('model')
+  })
+
+  it('is none when the tip time is unknown, even on a completed game with a moneyline', () => {
+    expect(nbaForecastStatus(game({ startUtc: null, status: 'completed', awayScore: 104, homeScore: 112 }))).toBe('none')
+    expect(nbaForecastStatus(game({ startUtc: 'not a time' }))).toBe('none')
   })
 
   it('is none without a moneyline, or with one stamped at or after tip-off', () => {
@@ -94,6 +100,20 @@ describe('nbaBriefFacts', () => {
     const early = game({ awayRecord: { wins: 0, losses: 0 }, homeRecord: { wins: 0, losses: 0 } })
     const facts = nbaBriefFacts(early, NOW)
     expect(facts[1]).toEqual({ text: 'ESPN lists BOS with 1 player out, DET with 2 players out', asOf: 'report Nov 20, 2026, 12:00 PM CT' })
+  })
+
+  it('computes the margin from season totals and rounds once', () => {
+    const close = team('BOS', 0, 0, 3)
+    close.stats.points = { for: rate(331, 3), allowed: rate(329, 3) }
+    expect(close.stats.points.for.perGame! - close.stats.points.allowed.perGame!).toBeCloseTo(0.6, 5)
+    const facts = nbaBriefFacts(game({ teamStats: { ...game().teamStats!, away: close } }), NOW)
+    expect(facts[1].text).toBe('Average point margin this season: BOS +0.7, DET -2.3')
+  })
+
+  it('skips the margin when totals are missing', () => {
+    const noTotals = team('BOS', 118, 110)
+    noTotals.stats.points.for.total = null
+    expect(nbaBriefFacts(game({ teamStats: { ...game().teamStats!, away: noTotals } }), NOW)[1].text).toMatch(/^ESPN/)
   })
 
   it('skips the margin on a small or partial sample', () => {

@@ -43,6 +43,8 @@ class TeamStatRate:
     rank: int | None
     games: int
     ranked_teams: int
+    # Unrounded, so a difference of two rates can be rounded once.
+    total: int | None = None
 
 
 @dataclass(frozen=True)
@@ -122,6 +124,6 @@ def _rates(samples: Mapping[str, list[int]], *, higher: bool) -> dict[str, TeamS
         ranks.setdefault(values[team], position)
     return {
         team: TeamStatRate(values.get(team), ranks.get(values[team]) if team in values else None,
-                           len(rows), len(values))
+                           len(rows), len(values), sum(rows) if rows else None)
         for team, rows in samples.items()
     }

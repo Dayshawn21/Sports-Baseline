@@ -96,7 +96,7 @@ def test_repository_maps_grouped_sides_dnp_and_no_box_games_without_losing_cover
     assert games[0].sides[2].did_not_play
     stats = team_stats(games, 2026, BEFORE)
     assert stats["BOS"].completed_games == 2
-    assert stats["BOS"].stats["points"].for_ == TeamStatRate(100.0, 1, 1, 2)
+    assert stats["BOS"].stats["points"].for_ == TeamStatRate(100.0, 1, 1, 2, 100)
 
 
 @pytest.mark.parametrize("bad_side", [
@@ -112,7 +112,7 @@ def test_null_metric_is_paired_and_zero_remains_observed() -> None:
     stats = team_stats(_read([_row(blocks=None, threes_made=0), _row("NY", threes_made=0)]), 2026, BEFORE)
     assert stats["BOS"].stats["blocks"].for_ == TeamStatRate(None, None, 0, 0)
     assert stats["NY"].stats["blocks"].allowed == TeamStatRate(None, None, 0, 0)
-    assert stats["BOS"].stats["threes_made"].for_ == TeamStatRate(0.0, 1, 1, 2)
+    assert stats["BOS"].stats["threes_made"].for_ == TeamStatRate(0.0, 1, 1, 2, 0)
 
 
 def test_service_batches_targets_by_season_date_and_selects_game_teams(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -229,8 +229,8 @@ def test_context_wire_shape_preserves_stat_keys_and_for_alias(monkeypatch: pytes
     assert payload["home"].keys() == {"team", "completedGames", "stats"}
     assert payload["home"]["stats"].keys() == set(TEAM_STATS)
     assert payload["home"]["stats"]["threes_made"] == {
-        "for": {"perGame": 0.0, "rank": 2, "games": 1, "rankedTeams": 2},
-        "allowed": {"perGame": 10.0, "rank": 2, "games": 1, "rankedTeams": 2},
+        "for": {"perGame": 0.0, "rank": 2, "games": 1, "rankedTeams": 2, "total": 0},
+        "allowed": {"perGame": 10.0, "rank": 2, "games": 1, "rankedTeams": 2, "total": 10},
     }
     assert NbaTeamStatsContextSchema.model_validate(payload) == schema
     del payload["home"]["stats"]["blocks"]

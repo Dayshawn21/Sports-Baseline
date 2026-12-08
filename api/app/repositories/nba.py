@@ -347,17 +347,33 @@ def _team_box_games(rows: Sequence[RowMapping]) -> list[TeamBoxGame]:
 
 
 async def get_latest_market_rows(db: AsyncSession, game_ids: Sequence[int]) -> list[dict[str, object]]:
-    """Per game and market, DraftKings' latest row, else the latest lowercase book's."""
-    rows = await db.execute(text("""
-        SELECT DISTINCT ON (o.game_id, o.market)
-               o.game_id, o.market, o.book, o.line, o.first_side, o.first_odds, o.second_odds,
-               o.first_market_prob, o.fetched_at
-        FROM sport_game_odds o
-        WHERE o.sport = 'nba' AND o.provider = 'the_odds_api_us' AND o.game_id = ANY(:game_ids) AND o.book = lower(o.book)
-        ORDER BY o.game_id, o.market, (o.book = 'draftkings') DESC, o.fetched_at DESC, o.id DESC
-    """), {"game_ids": list(game_ids)})
-    keys = ("game_id", "market", "book", "line", "first_side", "first_odds", "second_odds", "first_market_prob", "fetched_at")
-    return [dict(zip(keys, row)) for row in rows.fetchall()]
+    """Per game and market, DraftKings' latest pre-tip row, else the latest lowercase book's.
+
+    The tip-off cutoff is applied before the book is chosen, so a quote stored after
+    tip-off can never hide an earlier one. A game without a tip time keeps its latest row.
+    """
+    if not game_ids:
+        return []
+    statement = text("""
+        WITH eligible AS (
+            SELECT o.id, o.game_id, o.market, o.book, o.line, o.first_side, o.first_odds, o.second_odds,
+                   o.first_market_prob, o.fetched_at
+            FROM sport_game_odds o
+            JOIN sport_games g ON g.id = o.game_id AND g.sport = 'nba'
+            WHERE o.sport = 'nba' AND o.provider = 'the_odds_api_us' AND o.game_id IN :game_ids
+              AND o.book = lower(o.book) AND (g.start_utc IS NULL OR o.fetched_at < g.start_utc)
+        ), ranked AS (
+            SELECT *, ROW_NUMBER() OVER (
+                PARTITION BY game_id, market
+                ORDER BY CASE WHEN book = 'draftkings' THEN 0 ELSE 1 END, fetched_at DESC, id DESC
+            ) AS pick
+            FROM eligible
+        )
+        SELECT game_id, market, book, line, first_side, first_odds, second_odds, first_market_prob, fetched_at
+        FROM ranked WHERE pick = 1 ORDER BY game_id, market
+    """).bindparams(bindparam("game_ids", expanding=True))
+    rows = await db.execute(statement, {"game_ids": list(game_ids)})
+    return [dict(row) for row in rows.mappings()]
 
 
 async def get_line_movement(db: AsyncSession, game_ids: Sequence[int]) -> list[dict[str, object]]:
