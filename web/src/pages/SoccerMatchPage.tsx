@@ -34,7 +34,7 @@ export default function SoccerMatchPage() {
   return <GamePageShell sport="soccer" to={`/soccer?date=${match.gameDate}`} title={`${match.homeTeamName} v ${match.awayTeamName}`} tabsKey={match.gameId}
     meta={[competitionLabel(match.competition), seasonLabel(match.competition, match.season), gameStartLabel(match.startUtc), label]}
     hero={<SoccerMatchHero match={match} state={state} label={label} />}
-    notice={<MatchBrief brief={soccerMatchBrief(match)} />}
+    notice={<MatchBrief brief={soccerMatchBrief(match, now)} />}
     matchup={<div className="nfl-game-main">
       <SoccerMatchMarket match={match} />
       <SoccerPriceMovement match={match} now={now} />
