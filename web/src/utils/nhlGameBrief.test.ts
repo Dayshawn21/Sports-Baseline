@@ -98,6 +98,18 @@ describe('nhlBriefFacts', () => {
     ])
   })
 
+  it('counts a suspension as out, and still counts a status it does not know', () => {
+    const base = game({ awayRecord: { wins: 0, losses: 0, otLosses: 0 }, homeRecord: { wins: 0, losses: 0, otLosses: 0 } })
+    const listed = game({
+      ...base,
+      context: {
+        ...NO_GOALIES(base),
+        injuries: { ...base.context.injuries, away: [injury('SJS', 'Suspension')], home: [injury('PIT', 'Questionable'), injury('PIT', 'Out')] },
+      },
+    })
+    expect(nhlBriefFacts(listed, NOW).map(fact => fact.text)).toEqual(['ESPN injury list: SJS 1 out; PIT 1 out, 1 other listed'])
+  })
+
   it('skips records before either team has played', () => {
     const opening = game({ awayRecord: { wins: 0, losses: 0, otLosses: 0 }, homeRecord: { wins: 0, losses: 0, otLosses: 0 } })
     expect(nhlBriefFacts(opening, NOW).map(fact => fact.text)).toEqual([
@@ -114,7 +126,11 @@ describe('nhlBriefCaveat', () => {
 
   it('separates a final game from an upcoming one when there is no forecast', () => {
     expect(nhlBriefCaveat(game({ status: 'completed', awayScore: 2, homeScore: 3 }), 'none')).toContain('pre-puck-drop')
-    expect(nhlBriefCaveat(game(), 'none')).toBe('No moneyline stored for this game yet.')
+    expect(nhlBriefCaveat(game({ moneyline: null }), 'none')).toBe('No moneyline stored for this game yet.')
+  })
+
+  it('never denies a stored moneyline whose pre-game timing cannot be verified', () => {
+    expect(nhlBriefCaveat(game({ startUtc: null }), 'none')).toBe('A moneyline is stored, but its pre-game timing could not be verified.')
   })
 })
 
@@ -138,6 +154,13 @@ describe('nhlGameBrief', () => {
     expect(brief.forecast).toEqual({ status: 'none', headline: null, detail: null })
     expect(brief.facts).toHaveLength(2)
     expect(brief.updated).toBeNull()
+    expect(brief.caveat).toBe('No moneyline stored for this game yet.')
+  })
+
+  it('withholds the estimate without a puck drop, but says the stored price exists', () => {
+    const brief = nhlGameBrief(game({ startUtc: null }), NOW)
+    expect(brief.forecast).toEqual({ status: 'none', headline: null, detail: null })
+    expect(brief.caveat).toBe('A moneyline is stored, but its pre-game timing could not be verified.')
   })
 
   it('shows the final score with how it ended', () => {
