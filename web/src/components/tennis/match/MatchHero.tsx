@@ -2,6 +2,7 @@ import type { MatchDetail } from '~/types/tennis'
 import { fmtAmerican, fmtPct } from '~/utils/odds'
 import { fmtStartCT } from '~/utils/format'
 import { heroSide, isFinished, sideView } from '~/utils/tennisMatch'
+import { tennisForecastStatus } from '~/utils/tennisMatchBrief'
 
 function lastName(name: string): string {
   return name.split(/\s+/).filter(Boolean).pop() ?? name
@@ -19,6 +20,7 @@ export default function MatchHero({ detail }: { detail: MatchDetail }) {
   }
 
   const view = sideView(detail, heroSide(detail))
+  const source = tennisForecastStatus(detail) === 'market' ? 'market estimate only' : 'model'
   const modelSub = detail.predictionSource === 'stored'
     ? `pre-match · ${fmtStartCT(detail.predictionGeneratedAt)}`
     : 'ensemble'
@@ -26,7 +28,7 @@ export default function MatchHero({ detail }: { detail: MatchDetail }) {
   return (
     <div className="tennis-match-hero">
       <div className="tennis-match-tile">
-        <div className="tennis-match-tile__label">{lastName(view.name)} to win · model</div>
+        <div className="tennis-match-tile__label">{lastName(view.name)} to win · {source}</div>
         <div className="tennis-match-tile__value">{fmtPct(view.modelProb)}</div>
         <div className="tennis-match-tile__sub">{modelSub}</div>
       </div>
