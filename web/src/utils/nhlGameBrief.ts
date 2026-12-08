@@ -72,13 +72,25 @@ function recordFact(game: NhlGameDetail): BriefFact | null {
   }
 }
 
-/** The ESPN feed is league-wide, so a team with no entries in a fresh report has nobody listed. */
+// Statuses meaning the player will not dress; matches OUT_INJURY_STATUSES in api/app/core/nhl_projection.py.
+const OUT_STATUSES = new Set(['out', 'injured reserve', 'suspension'])
+
+/**
+ * The ESPN feed is league-wide, so a team with no entries in a fresh report has nobody listed.
+ * A status outside the known labels is still counted, so a new ESPN label never hides a player.
+ */
 function injuryText(team: string, entries: NhlInjury[]): string {
-  const status = (entry: NhlInjury) => entry.status.toLowerCase()
-  const out = entries.filter(entry => status(entry) === 'out' || status(entry) === 'injured reserve').length
-  const dayToDay = entries.filter(entry => status(entry) === 'day-to-day').length
-  const parts = [out > 0 ? `${out} out` : null, dayToDay > 0 ? `${dayToDay} day-to-day` : null].filter(Boolean)
-  return `${team} ${parts.length > 0 ? parts.join(', ') : 'none listed'}`
+  if (entries.length === 0) return `${team} none listed`
+  const statuses = entries.map(entry => entry.status.trim().toLowerCase())
+  const out = statuses.filter(status => OUT_STATUSES.has(status)).length
+  const dayToDay = statuses.filter(status => status === 'day-to-day').length
+  const other = statuses.length - out - dayToDay
+  const parts = [
+    out > 0 ? `${out} out` : null,
+    dayToDay > 0 ? `${dayToDay} day-to-day` : null,
+    other > 0 ? `${other} other listed` : null,
+  ].filter(Boolean)
+  return `${team} ${parts.join(', ')}`
 }
 
 function injuryFact(game: NhlGameDetail, now: Date): BriefFact | null {
@@ -109,8 +121,9 @@ function isFinal(game: NhlGameDetail): boolean {
 
 export function nhlBriefCaveat(game: NhlGameDetail, status: ForecastStatus): string {
   if (status === 'market') return 'NHL has no game model yet. This is the book price with the margin removed, not a Lineform prediction.'
-  return isFinal(game)
-    ? 'No pre-puck-drop moneyline was stored for this game, so there is no estimate to compare with the result.'
+  if (isFinal(game)) return 'No pre-puck-drop moneyline was stored for this game, so there is no estimate to compare with the result.'
+  return game.moneyline
+    ? 'A moneyline is stored, but its pre-game timing could not be verified.'
     : 'No moneyline stored for this game yet.'
 }
 
