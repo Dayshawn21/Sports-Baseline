@@ -9,11 +9,13 @@ import ErrorState from '~/components/shared/ErrorState'
 import { GameHero } from '~/components/shared/GameHero'
 import { GameNotFound, GamePageShell, GamePageState } from '~/components/shared/GamePageShell'
 import LoadingState from '~/components/shared/LoadingState'
+import MatchBrief from '~/components/shared/MatchBrief'
 import { useRegisterSlateCommand } from '~/components/shared/SlateCommandProvider'
 import { useNhlGame, useNhlSlate } from '~/hooks/useNhl'
 import { gameStartLabel, gameState, withEndPeriod } from '~/utils/gameState'
 import { isNotFound } from '~/utils/httpError'
 import { parseNhlGameId } from '~/utils/nhlGame'
+import { nhlGameBrief } from '~/utils/nhlGameBrief'
 import { nhlSlateCommandRows } from '~/utils/slateCommandRows'
 import './nhl-game.css'
 
@@ -38,6 +40,7 @@ export default function NhlGamePage() {
     hero={<GameHero sport="nhl" state={state} startUtc={game.startUtc}
       away={{ code: game.awayTeam, record: null, score: final ? game.awayScore : null }}
       home={{ code: game.homeTeam, record: null, score: final ? game.homeScore : null }} />}
+    notice={<MatchBrief brief={nhlGameBrief(game, now)} />}
     matchup={<div className="nfl-game-main">
       <NhlGameMarket game={game} />
       <LineMovementChart detail={game} caveat="Before puck drop" spreadTitle="Puck line"
