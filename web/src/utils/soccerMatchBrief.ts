@@ -7,8 +7,8 @@ import { researchDate } from '~/utils/tennisResearch'
 
 const PRICE_SOURCE = 'Pinnacle via pinnodds'
 const RESULTS_SOURCE = 'Stored league results'
-/** A smaller move reads as noise next to the de-vigged price's own rounding. */
-const MIN_MOVE = 0.005
+/** In tenths of a percentage point, as shown: a smaller move reads as noise. */
+const MIN_MOVE_TENTHS = 5
 
 const PROBABILITY: Record<SoccerOutcome, keyof Pick<SoccerThreeWay, 'homeProbability' | 'drawProbability' | 'awayProbability'>> = {
   home: 'homeProbability', draw: 'drawProbability', away: 'awayProbability',
@@ -59,7 +59,17 @@ function recordFact(match: SoccerMatchDetail): BriefFact | null {
   }
 }
 
-function movementFact(match: SoccerMatchDetail): BriefFact | null {
+/** Measured on the shown tenths, so float error never drops a move that displays as half a point. */
+function moveTenths(from: number, to: number): number {
+  return Math.abs(Math.round(to * 1000) - Math.round(from * 1000))
+}
+
+function kickoffPassed(match: SoccerMatchDetail, now: Date): boolean {
+  const kickoff = match.startUtc ? Date.parse(match.startUtc) : NaN
+  return Number.isFinite(kickoff) && now.getTime() >= kickoff
+}
+
+function movementFact(match: SoccerMatchDetail, now: Date): BriefFact | null {
   if (!match.pricesShown) return null
   const steps = match.priceHistory.filter(entry => beforeKickoff(match, entry.fetchedAt))
   if (steps.length < 2) return null
@@ -67,25 +77,25 @@ function movementFact(match: SoccerMatchDetail): BriefFact | null {
   const last = steps[steps.length - 1]
   const moved = SOCCER_OUTCOMES
     .map(outcome => ({ outcome, from: first[PROBABILITY[outcome]], to: last[PROBABILITY[outcome]] }))
-    .sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from))[0]
-  if (Math.abs(moved.to - moved.from) < MIN_MOVE) return null
+    .sort((a, b) => moveTenths(b.from, b.to) - moveTenths(a.from, a.to))[0]
+  if (moveTenths(moved.from, moved.to) < MIN_MOVE_TENTHS) return null
   const name = moved.outcome === 'draw' ? 'the draw' : outcomeName(match, moved.outcome)
   return {
-    text: `Pinnacle moved ${name} from ${pct(moved.from)} to ${pct(moved.to)} ${isFinal(match) ? 'before kick-off' : 'so far'}`,
+    text: `Pinnacle moved ${name} from ${pct(moved.from)} to ${pct(moved.to)} ${kickoffPassed(match, now) ? 'before kick-off' : 'so far'}`,
     asOf: `first price ${nhlTimeLabel(first.fetchedAt, true)}`,
   }
 }
 
-function sourcedFacts(match: SoccerMatchDetail): Array<{ fact: BriefFact, source: string }> {
+function sourcedFacts(match: SoccerMatchDetail, now: Date): Array<{ fact: BriefFact, source: string }> {
   const candidates: Array<[BriefFact | null, string]> = [
     [recordFact(match), RESULTS_SOURCE],
-    [movementFact(match), PRICE_SOURCE],
+    [movementFact(match, now), PRICE_SOURCE],
   ]
   return candidates.flatMap(([fact, source]) => fact ? [{ fact, source }] : [])
 }
 
-export function soccerBriefFacts(match: SoccerMatchDetail): BriefFact[] {
-  return sourcedFacts(match).map(item => item.fact)
+export function soccerBriefFacts(match: SoccerMatchDetail, now: Date): BriefFact[] {
+  return sourcedFacts(match, now).map(item => item.fact)
 }
 
 function isFinal(match: SoccerMatchDetail): boolean {
@@ -96,7 +106,8 @@ export function soccerBriefCaveat(match: SoccerMatchDetail, status: ForecastStat
   if (status === 'market') {
     return "Lineform has no soccer match model. This is Pinnacle's 90-minute price with the margin removed, not a Lineform prediction."
   }
-  if (!match.pricesShown) return 'Prices are stored but not shown on the public demo yet, so there is no estimate here.'
+  // A global setting: the API withholds every fixture's market alike, so this cannot say whether one was stored.
+  if (!match.pricesShown) return 'The public demo hides soccer prices, so no market estimate is shown.'
   if (match.market) return 'A price is stored, but without a kick-off time it cannot be confirmed as pre-match.'
   return isFinal(match)
     ? 'No pre-kick-off price was stored for this match, so there is no estimate to compare with the result.'
@@ -111,9 +122,9 @@ function result(match: SoccerMatchDetail): string | null {
 }
 
 /** Home team first, as soccer writes a fixture. No track record link: there is no soccer model to track. */
-export function soccerMatchBrief(match: SoccerMatchDetail): MatchBriefContent {
+export function soccerMatchBrief(match: SoccerMatchDetail, now: Date): MatchBriefContent {
   const status = soccerForecastStatus(match)
-  const shown = sourcedFacts(match)
+  const shown = sourcedFacts(match, now)
   const priceSource = status === 'market' ? [PRICE_SOURCE] : []
   return {
     matchup: { sides: [match.homeTeamName, match.awayTeamName], joiner: 'v', context: competitionLabel(match.competition), result: result(match) },
