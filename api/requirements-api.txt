@@ -5,7 +5,7 @@
 fastapi==0.162.2
 starlette==1.10.0
 uvicorn[standard]==0.34.0
-python-multipart==0.0.20
+python-multipart==0.0.31
 limits==5.8.0
 
 # DB
@@ -14,21 +14,21 @@ sqlalchemy[asyncio]==2.0.36
 alembic==1.14.0
 
 # ML
-lightgbm==4.5.0
+lightgbm==4.6.0
 numpy==2.2.1
 pandas==2.2.3
-lxml==5.3.0
+lxml==6.1.0
 joblib==1.4.2
 
 # Config
 pydantic==2.10.4
 pydantic-settings==2.7.0
-python-dotenv==1.0.1
+python-dotenv==1.2.2
 
 # Scraping
 playwright==1.49.0
 httpx==0.28.1
-requests==2.32.3
+requests==2.33.0
 
 # Utilities
 tenacity==9.0.0
