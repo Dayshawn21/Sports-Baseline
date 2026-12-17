@@ -79,6 +79,16 @@ def _num(value: object, places: int) -> float | None:
     return round(float(value), places) if isinstance(value, (int, float)) else None
 
 
+def win_pcts_no_vig(home_probability: object) -> dict[str, JsonValue]:
+    """Whole-number win percents from the stored home probability, which is
+    already de-vigged (GameMarket), so the model quotes them instead of doing
+    odds math. Away is 100 minus home, so the pair always sums to 100."""
+    if not isinstance(home_probability, (int, float)):
+        return {"home_win_pct_no_vig": None, "away_win_pct_no_vig": None}
+    home = round(float(home_probability) * 100)
+    return {"home_win_pct_no_vig": home, "away_win_pct_no_vig": 100 - home}
+
+
 def _map(value: object) -> Source:
     return value if isinstance(value, Mapping) else {}
 
@@ -104,7 +114,7 @@ def trim_nba_slate(games: Sequence[Source]) -> tuple[list[Row], bool]:
             "away_record": _record(game.get("away_record")), "home_record": _record(game.get("home_record")),
             "book": moneyline.get("book") or spread.get("book") or total.get("book"),
             "home_moneyline": moneyline.get("home_odds"), "away_moneyline": moneyline.get("away_odds"),
-            "market_home_win_probability": _num(moneyline.get("home_win_probability"), 3),
+            **win_pcts_no_vig(moneyline.get("home_win_probability")),
             "home_spread": spread.get("home_line"), "total": total.get("line"),
             "prop_lines": game.get("prop_line_count"),
             "url": game_path("nba", int(str(game["game_id"]))), "signal": signal_for("nba", "fact"),
