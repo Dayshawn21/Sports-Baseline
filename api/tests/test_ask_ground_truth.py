@@ -96,3 +96,43 @@ def test_off_night_lists_next_games_instead_of_asking_fails():
     text = "No NBA games today. Tomorrow: [Knicks @ Heat](/nba/game/555)."
     result = check_tonight(text, OFF_NIGHT, NOW)
     assert result.failures == ("links game 555, which is not on 2026-12-17",)
+
+
+def test_swapped_opponents_fail_even_though_every_team_appears():
+    result = check_tonight("Lakers @ 76ers and Trail Blazers @ Celtics.", TWO_GAMES, NOW)
+    assert result.failures == ("missing game Lakers @ Celtics (101)", "missing game Trail Blazers @ 76ers (102)")
+
+
+def test_swapped_opponents_on_separate_lines_fail():
+    result = check_tonight("- Lakers vs. 76ers\n- Trail Blazers vs. Celtics", TWO_GAMES, NOW)
+    assert result.status == "fail"
+
+
+def test_a_link_labeled_with_the_wrong_opponent_fails():
+    text = "[Lakers @ 76ers](/nba/game/101) and [Trail Blazers @ Celtics](/nba/game/102)"
+    result = check_tonight(text, TWO_GAMES, NOW)
+    assert "game 101 is Lakers @ Celtics, but its link names 76ers" in result.failures
+    assert "game 102 is Trail Blazers @ 76ers, but its link names Celtics" in result.failures
+
+
+def test_vs_with_a_period_keeps_the_matchup_together():
+    text = "Lakers vs. Celtics at 7:30. Trail Blazers vs. 76ers at 10."
+    assert check_tonight(text, TWO_GAMES, NOW).status == "pass"
+
+
+def test_team_codes_name_a_game():
+    assert check_tonight("LAL @ BOS and POR @ PHI tonight.", TWO_GAMES, NOW).status == "pass"
+
+
+def test_codes_only_count_in_capitals():
+    result = check_tonight("lal @ bos, por @ phi", TWO_GAMES, NOW)
+    assert result.status == "fail"
+
+
+def test_off_night_asking_an_unrelated_question_fails():
+    result = check_tonight("No NBA games tonight. Would you like player stats?", OFF_NIGHT, NOW)
+    assert result.failures == ("off night: does not offer the next games",)
+
+
+def test_off_night_offering_the_next_slate_passes():
+    assert check_tonight("No NBA games today. Want to see the next slate?", OFF_NIGHT, NOW).status == "pass"

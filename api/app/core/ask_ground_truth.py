@@ -17,10 +17,12 @@ from zoneinfo import ZoneInfo
 
 EASTERN = ZoneInfo("America/New_York")
 GAME_LINK = re.compile(r"/nba/game/(\d+)")
+LABELED_LINK = re.compile(r"\[([^\]]*)\]\(/nba/game/(\d+)\)")
+# A matchup is read within one line, clause or sentence, so "Lakers @ 76ers and
+# Blazers @ Celtics" does not name Lakers @ Celtics. "vs." is not a sentence end.
+SEGMENT_BREAK = re.compile(r"\n|;|,|\band\b|(?<!\bvs)[.!?](?=\s|$)", re.IGNORECASE)
 NO_GAMES = re.compile(r"\bno (nba )?games\b", re.IGNORECASE)
-OFFERS_NEXT = re.compile(
-    r"\btomorrow\b|\bnext (games?|slate|night)\b|\bwant (me )?to see\b|\bwould you like\b", re.IGNORECASE,
-)
+OFFERS_NEXT = re.compile(r"\btomorrow\b|\bnext (nba )?(games?|slate|night|game ?day)\b", re.IGNORECASE)
 # A nickname is the team name after the city, except where the nickname is two words.
 TWO_WORD_NICKNAMES = ("Trail Blazers",)
 
@@ -74,11 +76,17 @@ def nickname(team_name: str) -> str:
     return team_name.rsplit(" ", 1)[-1]
 
 
-def _mentions(text: str, team_name: str) -> bool:
-    return any(
+def _mentions(text: str, team_name: str, team_code: str) -> bool:
+    """Full name or nickname in any case; the code only in capitals, so "was" is not WAS."""
+    named = any(
         re.search(rf"\b{re.escape(name)}\b", text, re.IGNORECASE)
         for name in (team_name, nickname(team_name))
     )
+    return named or re.search(rf"\b{re.escape(team_code)}\b", text) is not None
+
+
+def _teams(game: TruthGame) -> tuple[tuple[str, str], tuple[str, str]]:
+    return (game.away_name, game.away_code), (game.home_name, game.home_code)
 
 
 def _label(game: TruthGame) -> str:
@@ -86,8 +94,29 @@ def _label(game: TruthGame) -> str:
 
 
 def names_game(text: str, game: TruthGame) -> bool:
-    linked = str(game.game_id) in GAME_LINK.findall(text)
-    return linked or (_mentions(text, game.away_name) and _mentions(text, game.home_name))
+    if str(game.game_id) in GAME_LINK.findall(text):
+        return True
+    return any(
+        all(_mentions(segment, name, code) for name, code in _teams(game))
+        for segment in SEGMENT_BREAK.split(text) if segment
+    )
+
+
+def _mislabeled_links(text: str, truth: SlateTruth) -> list[str]:
+    """A link to tonight's game whose text names a team from another of tonight's games."""
+    by_id = {str(game.game_id): game for game in truth.games}
+    failures = []
+    for label, game_id in LABELED_LINK.findall(text):
+        game = by_id.get(game_id)
+        if game is None:
+            continue
+        wrong = [
+            nickname(name) for other in truth.games if other is not game
+            for name, code in _teams(other) if _mentions(label, name, code)
+        ]
+        if wrong:
+            failures.append(f"game {game_id} is {_label(game).rsplit(' (', 1)[0]}, but its link names {', '.join(wrong)}")
+    return failures
 
 
 def _stray_links(text: str, truth: SlateTruth) -> list[str]:
@@ -107,6 +136,7 @@ def check_tonight(text: str, truth: SlateTruth, now: dt.datetime) -> TruthResult
         if NO_GAMES.search(text):
             failures.append(f"says no games, but {len(truth.games)} are on {truth.date.isoformat()}")
         failures += [f"missing game {_label(game)}" for game in truth.games if not names_game(text, game)]
+        failures += _mislabeled_links(text, truth)
     else:
         if not NO_GAMES.search(text):
             failures.append("off night: does not say there are no games")

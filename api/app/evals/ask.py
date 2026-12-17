@@ -195,6 +195,9 @@ async def run_case(
 ) -> CaseRun:
     """A ground-truth case loads its truth first, so stale data stops it before the paid call."""
     usage = AskUsage()
+    if case.ground_truth and (truth is None or now is None):
+        error = f"{case.ground_truth} ground truth needs a truth loader and a run time; nothing was checked"
+        return CaseRun(case, usage, 0.0, error=error)
     slate = await truth(case) if truth is not None and case.ground_truth else None
     if slate is not None and now is not None and not is_fresh(slate.refreshed_at, now):
         return CaseRun(case, usage, 0.0, truth=TruthResult("stale"), truth_note=_stale_note(slate))

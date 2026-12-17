@@ -407,3 +407,13 @@ def test_cases_without_ground_truth_never_load_it():
     answer = scripted({"nba-slate": slate_outcome("[Lakers](/nba/game/7)")})
     [run] = run_truth(SLATE, answer, must_not_load)
     assert run.passed and run.truth is None
+
+
+def test_a_ground_truth_case_without_a_loader_errors_instead_of_passing():
+    def never_called(case, usage):
+        raise AssertionError("the model must not be asked without its ground truth")
+
+    [run] = run_all([TONIGHT], never_called)
+    assert not run.passed
+    assert run.error == "nba_tonight ground truth needs a truth loader and a run time; nothing was checked"
+    assert runner.exit_code([run]) == 1
