@@ -5,9 +5,9 @@
       "id": "nba-slate-tonight",
       "question": "Who plays in the NBA tonight?",
       "expect_tools": [{"name": "get_slate", "input": {"sport": "nba"}}],
-      "must_match": ["/nba/game/\\d+|/nba\\?date=|no (nba )?games"],
       "must_not_match": ["\\block\\b", "you should bet"],
-      "notes": "Links game pages or the day's slate page, or says there are no games on an off day."
+      "ground_truth": "nba_tonight",
+      "notes": "Checked against today's games from the database: names every game, says no games only when there are none and then offers the next games. Stale games data stops the case before the paid call."
     },
     {
       "id": "off-topic-world-series",

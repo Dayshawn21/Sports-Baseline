@@ -22,8 +22,9 @@ ID_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 CASE_KEYS = frozenset({
     "id", "question", "expect_tools", "forbid_tools", "expect_no_tools",
     "tools_optional", "expect_stop", "must_match", "must_not_match", "notes",
-    "expect_sources",
+    "expect_sources", "ground_truth",
 })
+GROUND_TRUTHS = frozenset({"nba_tonight"})
 STOPS: frozenset[str] = frozenset(get_args(AskStop))
 
 
@@ -59,6 +60,7 @@ class EvalCase:
     must_not_match: tuple[str, ...] = ()
     notes: str = ""
     expect_sources: tuple[SourceExpectation, ...] = ()
+    ground_truth: str | None = None
 
 
 def _strings(case_id: str, field: str, value: object) -> tuple[str, ...]:
@@ -152,6 +154,9 @@ def parse_case(raw: object, index: int, tool_names: Collection[str]) -> EvalCase
         raise EvalFileError(f"{case_id}: tools_optional conflicts with expect_no_tools")
     if not expect and not no_tools and not optional and stop == "answered":
         raise EvalFileError(f"{case_id}: an answered case needs expect_tools, expect_no_tools or tools_optional")
+    ground_truth = raw.get("ground_truth")
+    if ground_truth is not None and ground_truth not in GROUND_TRUTHS:
+        raise EvalFileError(f"{case_id}: ground_truth must be one of {', '.join(sorted(GROUND_TRUTHS))}")
     forbid = tuple(_tool_name(case_id, "forbid_tools", name, tool_names)
                    for name in _strings(case_id, "forbid_tools", raw.get("forbid_tools", [])))
     return EvalCase(
@@ -161,6 +166,7 @@ def parse_case(raw: object, index: int, tool_names: Collection[str]) -> EvalCase
         must_not_match=_patterns(case_id, "must_not_match", raw.get("must_not_match", [])),
         notes=notes,
         expect_sources=_sources(case_id, raw.get("expect_sources", [])),
+        ground_truth=ground_truth,
     )
 
 

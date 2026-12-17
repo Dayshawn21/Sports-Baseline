@@ -122,6 +122,16 @@ def test_rejects_unknown_keys():
     rejects("nba-slate: unknown keys must_contain", case(must_contain=["x"]))
 
 
+def test_parses_a_ground_truth_and_defaults_to_none():
+    [with_truth, without] = parse(case(ground_truth="nba_tonight"), case(id="other"))
+    assert with_truth.ground_truth == "nba_tonight"
+    assert without.ground_truth is None
+
+
+def test_rejects_an_unknown_ground_truth():
+    rejects("nba-slate: ground_truth must be one of nba_tonight", case(ground_truth="nfl_week"))
+
+
 def test_rejects_unknown_tools():
     rejects("nba-slate: expect_tools names unknown tool 'get_odds'", case(expect_tools=[{"name": "get_odds"}]))
     rejects("nba-slate: forbid_tools names unknown tool 'get_nhl'", case(forbid_tools=["get_nhl"]))
