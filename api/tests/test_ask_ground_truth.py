@@ -64,7 +64,7 @@ def test_a_missing_game_fails_and_is_named():
 
 
 def test_one_team_alone_does_not_count_as_naming_the_game():
-    result = check_tonight("The Lakers and the Trail Blazers play the 76ers.", TWO_GAMES, NOW)
+    result = check_tonight("The Lakers play tonight. The Trail Blazers play the 76ers.", TWO_GAMES, NOW)
     assert result.failures == ("missing game Lakers @ Celtics (101)",)
 
 
@@ -136,3 +136,19 @@ def test_off_night_asking_an_unrelated_question_fails():
 
 def test_off_night_offering_the_next_slate_passes():
     assert check_tonight("No NBA games today. Want to see the next slate?", OFF_NIGHT, NOW).status == "pass"
+
+
+@pytest.mark.parametrize("text", [
+    "The Lakers and Celtics tip at 7. The Trail Blazers and 76ers play at 10.",
+    "Lakers, 15-10, at Celtics, 20-5. Trail Blazers at 76ers.",
+    "Celtics host the Lakers and the 76ers host the Trail Blazers.",
+    "| Away | Home |\n|---|---|\n| Lakers | Celtics |\n| Trail Blazers | 76ers |",
+])
+def test_realistic_phrasings_name_both_games(text: str):
+    assert check_tonight(text, TWO_GAMES, NOW).status == "pass"
+
+
+def test_pairs_are_read_in_order_so_a_shifted_list_fails():
+    # Lakers and Celtics sit next to each other here, but in two different pairs.
+    result = check_tonight("Trail Blazers @ Lakers, Celtics @ 76ers.", TWO_GAMES, NOW)
+    assert result.failures == ("missing game Lakers @ Celtics (101)", "missing game Trail Blazers @ 76ers (102)")

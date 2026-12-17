@@ -18,9 +18,8 @@ from zoneinfo import ZoneInfo
 EASTERN = ZoneInfo("America/New_York")
 GAME_LINK = re.compile(r"/nba/game/(\d+)")
 LABELED_LINK = re.compile(r"\[([^\]]*)\]\(/nba/game/(\d+)\)")
-# A matchup is read within one line, clause or sentence, so "Lakers @ 76ers and
-# Blazers @ Celtics" does not name Lakers @ Celtics. "vs." is not a sentence end.
-SEGMENT_BREAK = re.compile(r"\n|;|,|\band\b|(?<!\bvs)[.!?](?=\s|$)", re.IGNORECASE)
+# Matchups are read within one line or sentence; "vs." is not a sentence end.
+SEGMENT_BREAK = re.compile(r"\n|;|(?<!\bvs)[.!?](?=\s|$)", re.IGNORECASE)
 NO_GAMES = re.compile(r"\bno (nba )?games\b", re.IGNORECASE)
 OFFERS_NEXT = re.compile(r"\btomorrow\b|\bnext (nba )?(games?|slate|night|game ?day)\b", re.IGNORECASE)
 # A nickname is the team name after the city, except where the nickname is two words.
@@ -76,13 +75,29 @@ def nickname(team_name: str) -> str:
     return team_name.rsplit(" ", 1)[-1]
 
 
-def _mentions(text: str, team_name: str, team_code: str) -> bool:
+def _team_patterns(team_name: str, team_code: str) -> tuple[re.Pattern[str], ...]:
     """Full name or nickname in any case; the code only in capitals, so "was" is not WAS."""
-    named = any(
-        re.search(rf"\b{re.escape(name)}\b", text, re.IGNORECASE)
-        for name in (team_name, nickname(team_name))
+    names = tuple(re.compile(rf"\b{re.escape(name)}\b", re.IGNORECASE) for name in (team_name, nickname(team_name)))
+    return (*names, re.compile(rf"\b{re.escape(team_code)}\b"))
+
+
+def _mentions(text: str, team_name: str, team_code: str) -> bool:
+    return any(pattern.search(text) for pattern in _team_patterns(team_name, team_code))
+
+
+def _team_sequence(segment: str, truth: SlateTruth) -> list[str]:
+    """Tonight's teams in the order the segment names them; "Los Angeles Lakers" is one mention, not two."""
+    spans = sorted(
+        (found.start(), -found.end(), name)
+        for game in truth.games for name, code in _teams(game)
+        for pattern in _team_patterns(name, code) for found in pattern.finditer(segment)
     )
-    return named or re.search(rf"\b{re.escape(team_code)}\b", text) is not None
+    sequence, covered_to = [], -1
+    for start, neg_end, name in spans:
+        if start >= covered_to:
+            sequence.append(name)
+            covered_to = -neg_end
+    return sequence
 
 
 def _teams(game: TruthGame) -> tuple[tuple[str, str], tuple[str, str]]:
@@ -93,13 +108,17 @@ def _label(game: TruthGame) -> str:
     return f"{nickname(game.away_name)} @ {nickname(game.home_name)} ({game.game_id})"
 
 
-def names_game(text: str, game: TruthGame) -> bool:
+def names_game(text: str, game: TruthGame, truth: SlateTruth) -> bool:
+    """Linked, or its two teams form one pair when a line or sentence's team
+    mentions are read two at a time, so swapped or shifted opponents fail."""
     if str(game.game_id) in GAME_LINK.findall(text):
         return True
-    return any(
-        all(_mentions(segment, name, code) for name, code in _teams(game))
-        for segment in SEGMENT_BREAK.split(text) if segment
-    )
+    wanted = {game.away_name, game.home_name}
+    for segment in SEGMENT_BREAK.split(text):
+        sequence = _team_sequence(segment, truth)
+        if any(set(sequence[i:i + 2]) == wanted for i in range(0, len(sequence), 2)):
+            return True
+    return False
 
 
 def _mislabeled_links(text: str, truth: SlateTruth) -> list[str]:
@@ -135,7 +154,7 @@ def check_tonight(text: str, truth: SlateTruth, now: dt.datetime) -> TruthResult
     if truth.games:
         if NO_GAMES.search(text):
             failures.append(f"says no games, but {len(truth.games)} are on {truth.date.isoformat()}")
-        failures += [f"missing game {_label(game)}" for game in truth.games if not names_game(text, game)]
+        failures += [f"missing game {_label(game)}" for game in truth.games if not names_game(text, game, truth)]
         failures += _mislabeled_links(text, truth)
     else:
         if not NO_GAMES.search(text):
