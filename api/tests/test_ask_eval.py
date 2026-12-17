@@ -275,3 +275,10 @@ def test_numbers_from_the_question_are_grounded():
     result = evaluate("Over 24.5 points.", call(content="{}"), question="Is 24.5 points a good line?")
     assert result.ungrounded_numbers == ()
     assert result.passed
+
+
+def test_a_quoted_no_vig_percent_is_grounded():
+    answer = "Denver is the favorite at -242 (68% implied win probability, no vig)."
+    slate_row = '{"away_moneyline": -242, "home_moneyline": 198, "home_win_pct_no_vig": 32, "away_win_pct_no_vig": 68}'
+    assert ungrounded_numbers(answer, (slate_row,)) == ()
+    assert ungrounded_numbers(answer, ('{"away_moneyline": -242, "market_home_win_probability": 0.322}',)) == ("68",)

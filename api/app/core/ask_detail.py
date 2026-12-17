@@ -12,7 +12,7 @@ from collections.abc import Mapping, Sequence
 from pydantic import JsonValue
 
 from app.core.ask_links import game_path, model_path, player_path
-from app.core.ask_results import Row, Source, ct_label, signal_for
+from app.core.ask_results import Row, Source, ct_label, signal_for, win_pcts_no_vig
 
 MAX_GAME_PROPS = 20
 MAX_INJURIES = 12
@@ -113,7 +113,7 @@ def trim_nba_game(detail: Source, props: Source | None, player_id: int | None) -
             "away_score": detail.get("away_score"), "home_score": detail.get("home_score"),
             "book": moneyline.get("book") or spread.get("book"),
             "home_moneyline": moneyline.get("home_odds"), "away_moneyline": moneyline.get("away_odds"),
-            "market_home_win_probability": _num(moneyline.get("home_win_probability"), 3),
+            **win_pcts_no_vig(moneyline.get("home_win_probability")),
             "home_spread": spread.get("home_line"), "total": total.get("line"),
             "line_movement": [
                 {"market": m.get("market"), "open": m.get("open_line"), "current": m.get("current_line")}

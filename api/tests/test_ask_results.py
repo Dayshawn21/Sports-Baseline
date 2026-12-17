@@ -13,6 +13,7 @@ from app.core.ask_results import (
     trim_nfl_slate,
     trim_tennis_picks,
     trim_tennis_slate,
+    win_pcts_no_vig,
 )
 
 SIZE_BUDGET = 12_000
@@ -121,7 +122,27 @@ def test_nba_slate_rows_are_facts_with_game_links():
     _assert_rows(rows)
     assert not truncated
     assert rows[0]["url"] == "/nba/game/1" and rows[0]["signal"] == "none"
-    assert rows[0]["away_record"] == "2-1" and rows[0]["market_home_win_probability"] == 0.432
+    assert rows[0]["away_record"] == "2-1"
+    assert rows[0]["home_win_pct_no_vig"] == 43 and rows[0]["away_win_pct_no_vig"] == 57
+    assert "market_home_win_probability" not in rows[0]
+
+
+def test_the_denver_case_gives_the_favorite_its_no_vig_percent():
+    # Live eval 2026-12-17: the model said Denver -242 was 68%, a number no tool returned.
+    # Stored probabilities are de-vigged (GameMarket), so a home side at 0.322 leaves 68% for Denver.
+    game = _nba_game(1)
+    game["moneyline"] = {"book": "draftkings", "home_odds": 198, "away_odds": -242, "home_win_probability": 0.3217}
+    [row], _ = trim_nba_slate([game])
+    assert (row["away_win_pct_no_vig"], row["home_win_pct_no_vig"]) == (68, 32)
+
+
+def test_win_percents_sum_to_100_after_rounding():
+    assert win_pcts_no_vig(0.505) == {"home_win_pct_no_vig": 50, "away_win_pct_no_vig": 50}
+    assert win_pcts_no_vig(0.125) == {"home_win_pct_no_vig": 12, "away_win_pct_no_vig": 88}
+
+
+def test_no_moneyline_gives_no_percents():
+    assert win_pcts_no_vig(None) == {"home_win_pct_no_vig": None, "away_win_pct_no_vig": None}
 
 
 def test_nfl_slate_keeps_the_model_muted_and_drops_prop_detail():

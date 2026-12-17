@@ -93,7 +93,7 @@ class TestNbaGame:
     def test_game_injuries_and_stats_are_compact(self):
         data, _ = trim_nba_game(_nba_detail(), None, None)
         assert data["game"]["signal"] == "none" and data["game"]["url"] == "/nba/game/7"
-        assert data["game"]["market_home_win_probability"] == 0.532
+        assert (data["game"]["home_win_pct_no_vig"], data["game"]["away_win_pct_no_vig"]) == (53, 47)
         assert len(data["injuries"]["players"][0]["detail"]) == 140
         assert data["team_stats_per_game"]["POR"]["points"] == {"for": 126.0, "for_rank": 2, "allowed": 101.5, "allowed_rank": 2}
         assert data["props"] == []
