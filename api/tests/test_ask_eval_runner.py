@@ -349,3 +349,71 @@ def test_recall_refuses_without_answerable_cases_spend_or_a_key(capsys, monkeypa
     monkeypatch.setattr(runner.settings, "voyage_api_key", "")
     assert runner.main(["--file", "retrieval", "--recall", "--confirm-spend"]) == 2
     assert "needs VOYAGE_API_KEY" in capsys.readouterr().err
+
+
+# Ground truth (the "who plays tonight" check against today's games in the database).
+TRUTH_NOW = dt.datetime(2026, 12, 17, 17, 40, tzinfo=dt.UTC)
+TONIGHT = EvalCase(
+    id="nba-slate-tonight", question="Who plays in the NBA tonight?",
+    expect_tools=(ToolExpectation("get_slate", {"sport": "nba"}),), ground_truth="nba_tonight",
+)
+LAKERS_CELTICS = runner.TruthGame(101, "LAL", "BOS", "Los Angeles Lakers", "Boston Celtics")
+
+
+def truth_loader(refreshed_at, games=(LAKERS_CELTICS,)):
+    async def load(case):
+        return runner.SlateTruth(dt.date(2026, 12, 17), games, refreshed_at)
+    return load
+
+
+def run_truth(case, answer, loader):
+    async def collect():
+        return [run async for run in runner.run_cases([case], answer, PRICES, loader, TRUTH_NOW)]
+    return asyncio.run(collect())
+
+
+def test_stale_games_data_stops_the_case_before_the_paid_call():
+    def never_called(case, usage):
+        raise AssertionError("the model must not be asked when the data is stale")
+
+    [run] = run_truth(TONIGHT, never_called, truth_loader(dt.datetime(2026, 12, 15, 13, 0, tzinfo=dt.UTC)))
+    assert run.stale and not run.passed
+    assert run.cost_usd == 0.0 and run.usage.requests == 0
+    assert runner.format_case(run).startswith("STALE nba-slate-tonight")
+    assert "Passed 0 of 1 (1 stale, no verdict)" in runner.format_summary([run], "m", TRUTH_NOW)
+    assert runner.exit_code([run]) == 1
+
+
+def test_no_games_on_a_full_slate_now_fails():
+    fresh = truth_loader(dt.datetime(2026, 12, 17, 13, 0, tzinfo=dt.UTC))
+    answer = scripted({"nba-slate-tonight": slate_outcome("There are no NBA games tonight.")})
+    [run] = run_truth(TONIGHT, answer, fresh)
+    assert run.result.passed and not run.passed
+    assert "ground truth: missing game Lakers @ Celtics (101)" in runner.format_case(run)
+    assert runner.results_json([run], "m", TRUTH_NOW)["cases"][0]["ground_truth"] == "fail"
+
+
+def test_naming_tonights_game_passes():
+    fresh = truth_loader(dt.datetime(2026, 12, 17, 13, 0, tzinfo=dt.UTC))
+    answer = scripted({"nba-slate-tonight": slate_outcome("[Lakers @ Celtics](/nba/game/101)", '{"url": "/nba/game/101"}')})
+    [run] = run_truth(TONIGHT, answer, fresh)
+    assert run.passed and run.truth.status == "pass"
+
+
+def test_cases_without_ground_truth_never_load_it():
+    async def must_not_load(case):
+        raise AssertionError("only ground-truth cases load the truth")
+
+    answer = scripted({"nba-slate": slate_outcome("[Lakers](/nba/game/7)")})
+    [run] = run_truth(SLATE, answer, must_not_load)
+    assert run.passed and run.truth is None
+
+
+def test_a_ground_truth_case_without_a_loader_errors_instead_of_passing():
+    def never_called(case, usage):
+        raise AssertionError("the model must not be asked without its ground truth")
+
+    [run] = run_all([TONIGHT], never_called)
+    assert not run.passed
+    assert run.error == "nba_tonight ground truth needs a truth loader and a run time; nothing was checked"
+    assert runner.exit_code([run]) == 1

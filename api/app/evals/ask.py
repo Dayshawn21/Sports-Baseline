@@ -48,9 +48,12 @@ from app.core.ask_eval import (
     recall_hit,
     score_recall,
 )
+from app.core.ask_ground_truth import SlateTruth, TruthGame, TruthResult, check_tonight, eastern_date, is_fresh
 from app.core.ask_messages import CENTRAL, AskUsage
 from app.core.production_settings import is_production
 from app.ml.registry import ModelRegistry
+from app.repositories import data_freshness as freshness_repo
+from app.repositories import nba as nba_repo
 from app.services.ask.client import AskNotConfigured, ask_prices, make_client
 from app.services.ask.embeddings import EmbeddingError, Embeddings, QueryEmbedder, embed
 from app.services.ask.loop import AskOutcome, run_ask
@@ -70,6 +73,7 @@ Answer = Callable[[EvalCase, AskUsage], Awaitable[AskOutcome]]
 EmbedTexts = Callable[[Sequence[str]], Awaitable[Embeddings]]
 Search = Callable[[Sequence[float]], Awaitable[list[DocHit]]]
 SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
+TruthLoader = Callable[[EvalCase], Awaitable[SlateTruth]]
 
 
 class SetupError(Exception):
@@ -84,10 +88,17 @@ class CaseRun:
     outcome: AskOutcome | None = None
     result: CaseResult | None = None
     error: str | None = None
+    truth: TruthResult | None = None
+    truth_note: str | None = None
+
+    @property
+    def stale(self) -> bool:
+        return self.truth is not None and self.truth.status == "stale"
 
     @property
     def passed(self) -> bool:
-        return self.result is not None and self.result.passed
+        truth_ok = self.truth is None or self.truth.status == "pass"
+        return self.result is not None and self.result.passed and truth_ok
 
     @property
     def searches(self) -> int:
@@ -159,24 +170,55 @@ def make_answer(
     return answer
 
 
-async def run_case(case: EvalCase, answer: Answer, prices: AskPrices) -> CaseRun:
+async def nba_tonight_truth(db: AsyncSession, now: dt.datetime) -> SlateTruth:
+    """Today's games from their own query, never through the slate tool, which
+    skips ahead to the next date with games on an off night."""
+    date = eastern_date(now)
+    rows = await nba_repo.get_games_on(db, date)
+    (written,) = await freshness_repo.newest_writes(db, ["nba games"])
+    games = tuple(
+        TruthGame(int(str(row["game_id"])), str(row["away_team"]), str(row["home_team"]),
+                  str(row["away_team_name"]), str(row["home_team_name"]))
+        for row in rows
+    )
+    return SlateTruth(date, games, written.newest)
+
+
+def _stale_note(truth: SlateTruth) -> str:
+    refreshed = truth.refreshed_at.astimezone(CENTRAL).strftime("%Y-%m-%d %H:%M CT") if truth.refreshed_at else "never"
+    return f"stale data: NBA games last refreshed {refreshed}; run the NBA ingest, then rerun. No API call made."
+
+
+async def run_case(
+    case: EvalCase, answer: Answer, prices: AskPrices,
+    truth: TruthLoader | None = None, now: dt.datetime | None = None,
+) -> CaseRun:
+    """A ground-truth case loads its truth first, so stale data stops it before the paid call."""
     usage = AskUsage()
+    if case.ground_truth and (truth is None or now is None):
+        error = f"{case.ground_truth} ground truth needs a truth loader and a run time; nothing was checked"
+        return CaseRun(case, usage, 0.0, error=error)
+    slate = await truth(case) if truth is not None and case.ground_truth else None
+    if slate is not None and now is not None and not is_fresh(slate.refreshed_at, now):
+        return CaseRun(case, usage, 0.0, truth=TruthResult("stale"), truth_note=_stale_note(slate))
     try:
         outcome = await answer(case, usage)
     except anthropic.APIError as error:
         # Usage is shared with the loop, so tokens spent before the failure still count.
         return CaseRun(case, usage, estimate_cost_usd(usage, prices), error=f"{type(error).__name__}: {error}")
+    judged = check_tonight(outcome.text, slate, now) if slate is not None and now is not None else None
     return CaseRun(
         case, usage, estimate_cost_usd(usage, prices),
-        outcome=outcome, result=check_case(case, outcome_view(outcome)),
+        outcome=outcome, result=check_case(case, outcome_view(outcome)), truth=judged,
     )
 
 
 async def run_cases(
     cases: Sequence[EvalCase], answer: Answer, prices: AskPrices,
+    truth: TruthLoader | None = None, now: dt.datetime | None = None,
 ) -> AsyncIterator[CaseRun]:
     for case in cases:
-        yield await run_case(case, answer, prices)
+        yield await run_case(case, answer, prices, truth, now)
 
 
 def total_tokens(usage: AskUsage) -> int:
@@ -187,6 +229,8 @@ def total_tokens(usage: AskUsage) -> int:
 def format_case(run: CaseRun) -> str:
     if run.error is not None:
         return f"ERROR {run.case.id}\n    ! {run.error}"
+    if run.stale:
+        return f"STALE {run.case.id}\n    ! {run.truth_note}"
     assert run.outcome is not None and run.result is not None
     tools = ", ".join(call.name for call in run.outcome.tool_calls) or "none"
     lines = [
@@ -197,6 +241,8 @@ def format_case(run: CaseRun) -> str:
         found = ("hit" if run.recall else "miss") if run.searches else "no search"
         lines.append(f"    recall@4: {found}  cited: {'yes' if run.cited else 'no'}")
     lines += [f"    - {failure}" for failure in run.result.failures]
+    if run.truth is not None:
+        lines += [f"    - ground truth: {failure}" for failure in run.truth.failures]
     if run.result.ungrounded_numbers:
         lines.append(f"    ? ungrounded numbers: {', '.join(run.result.ungrounded_numbers)}")
     return "\n".join(lines)
@@ -247,8 +293,11 @@ def format_summary(runs: Sequence[CaseRun], model: str, now: dt.datetime, mode: 
     usage = total_usage(runs)
     passed = sum(run.passed for run in runs)
     errors = sum(run.error is not None for run in runs)
+    stale = sum(run.stale for run in runs)
+    notes = [f"{errors} error{'s' if errors != 1 else ''}"] if errors else []
+    notes += [f"{stale} stale, no verdict"] if stale else []
     lines = [
-        f"Passed {passed} of {len(runs)}" + (f" ({errors} error{'s' if errors != 1 else ''})" if errors else ""),
+        f"Passed {passed} of {len(runs)}" + (f" ({', '.join(notes)})" if notes else ""),
         f"Requests {usage.requests}, input {usage.input_tokens:,}, output {usage.output_tokens:,}, "
         f"cache read {usage.cache_read_input_tokens:,}, cache write {usage.cache_creation_input_tokens:,}",
         f"Estimated cost ${sum(run.cost_usd for run in runs):.4f}",
@@ -276,6 +325,7 @@ def results_json(
         "mode": mode,
         "passed": sum(run.passed for run in runs),
         "total": len(runs),
+        "stale": sum(run.stale for run in runs),
         "cost_usd": round(sum(run.cost_usd for run in runs), 6),
         "cost_per_question_usd": round(score.cost_per_question, 6),
         "embedding_tokens": total_usage(runs).embedding_tokens,
@@ -297,6 +347,8 @@ def results_json(
                     for c in (run.outcome.tool_calls if run.outcome else [])
                 ],
                 "failures": list(run.result.failures) if run.result else [],
+                "ground_truth": run.truth.status if run.truth else None,
+                "ground_truth_failures": list(run.truth.failures) if run.truth else [],
                 "ungrounded_numbers": list(run.result.ungrounded_numbers) if run.result else [],
                 "requests": run.usage.requests,
                 "tokens": total_tokens(run.usage),
@@ -413,9 +465,14 @@ async def _run(cases: list[EvalCase], out: bool, file: str, mode: Mode) -> int:
     now = dt.datetime.now(dt.UTC)
     system = full_context_system() if mode == "full" else None
     answer = make_answer(client, settings, SessionLocal, ModelRegistry(MODELS_DIR), now, mode, system)
+    async def load_truth(case: EvalCase) -> SlateTruth:
+        async with SessionLocal() as db:
+            await freshness_repo.set_read_only(db)
+            return await nba_tonight_truth(db, now)
+
     runs: list[CaseRun] = []
     try:
-        async for run in run_cases(cases, answer, ask_prices(settings)):
+        async for run in run_cases(cases, answer, ask_prices(settings), load_truth, now):
             runs.append(run)
             print(format_case(run), flush=True)
     finally:
