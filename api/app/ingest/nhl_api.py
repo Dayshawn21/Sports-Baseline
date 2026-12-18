@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential
 
-from app.core.nhl_season import current_nhl_season, end_period, game_status, game_type, season_id
+from app.core.nhl_season import current_nhl_season, end_period, game_status, game_type
 from app.core.regular_season_week import opening_night, regular_season_week
 
 if TYPE_CHECKING:
@@ -26,6 +26,7 @@ STATS_BASE = "https://api.nhle.com/stats/rest/en"
 # Since 2026-11-20 the stats API ignores limit=-1 and returns at most 100 rows a request.
 STATS_PAGE_SIZE = 100
 STATS_SORT = '[{"property":"playerId","direction":"ASC"},{"property":"gameId","direction":"ASC"}]'
+STATS_GAME_TYPES = (2, 3)
 REPORTS = ("skater/summary", "skater/realtime", "skater/faceoffwins", "goalie/summary")
 StatRow = dict[str, str | int | float | None]
 
@@ -345,19 +346,23 @@ async def _fetch_report(client: httpx.AsyncClient, name: str, expression: str) -
     return report
 
 
+def stats_expression(start: date, end: date, game_type_id: int) -> str:
+    # Since 2026-12 the API answers 400 unless the filter matches nhl.com's own shape exactly:
+    # this clause order, a timed upper bound, one game type, and no seasonId.
+    return f'gameDate<="{end} 23:59:59" and gameDate>="{start}" and gameTypeId={game_type_id}'
+
+
 async def fetch_stats(
-    client: httpx.AsyncClient, season: int, first: date, last: date,
+    client: httpx.AsyncClient, first: date, last: date,
 ) -> tuple[list[NhlSkaterGame], list[NhlGoalieGame], Counter[str]]:
     combined: dict[str, StatsReport] = {name: {"data": [], "total": 0} for name in REPORTS}
     for start, end in _month_windows(first, last):
-        expression = (
-            f'seasonId={season_id(season)} and gameDate>="{start}" and gameDate<="{end}" '
-            'and (gameTypeId=2 or gameTypeId=3)'
-        )
-        for name in REPORTS:
-            report = await _fetch_report(client, name, expression)
-            combined[name]["data"].extend(report["data"])
-            combined[name]["total"] += report["total"]
+        for game_type_id in STATS_GAME_TYPES:
+            expression = stats_expression(start, end, game_type_id)
+            for name in REPORTS:
+                report = await _fetch_report(client, name, expression)
+                combined[name]["data"].extend(report["data"])
+                combined[name]["total"] += report["total"]
     skaters, skipped = parse_skater_reports(*(combined[name] for name in REPORTS[:3]))
     goalies, counts = parse_goalie_summary(combined["goalie/summary"])
     skipped.update(counts)
@@ -428,7 +433,7 @@ async def run(season: int, days_back: int | None, dry_run: bool = False, today: 
         games, skipped, first, last = await fetch_schedule(client, season)
         first = max(first, today - timedelta(days=days_back)) if days_back is not None else first
         last = min(last, today)
-        skaters, goalies, counts = await fetch_stats(client, season, first, last)
+        skaters, goalies, counts = await fetch_stats(client, first, last)
     skipped.update(counts)
     skaters, counts = select_stat_rows(skaters, games, first, last, "skater")
     skipped.update(counts)

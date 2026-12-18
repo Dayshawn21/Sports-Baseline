@@ -10,7 +10,7 @@ import httpx
 
 from app.ingest.nhl_api import (
     ScheduleWeek, StatRow, StatsReport, parse_goalie_summary, parse_schedule_week, parse_skater_reports,
-    _fetch_report, _month_windows, _next_schedule_date, _retryable, _validate_report, latest_player_rows, run, select_stat_rows,
+    _fetch_report, _month_windows, fetch_stats, stats_expression, _next_schedule_date, _retryable, _validate_report, latest_player_rows, run, select_stat_rows,
 )
 
 SCHEDULE: ScheduleWeek = json.loads('''{"gameWeek": [{"games": [
@@ -283,7 +283,7 @@ def _capped_stats_client(rows: list[StatRow], seen: list[httpx.QueryParams], cap
 def _fetch(rows: list[StatRow], seen: list[httpx.QueryParams]) -> StatsReport:
     async def go() -> StatsReport:
         async with _capped_stats_client(rows, seen) as client:
-            return await _fetch_report(client, "skater/summary", "seasonId=20262027")
+            return await _fetch_report(client, "skater/summary", stats_expression(date(2026, 12, 1), date(2026, 12, 17), 2))
     return asyncio.run(go())
 
 
@@ -294,6 +294,38 @@ def test_stats_report_pages_past_the_api_row_cap_in_a_stable_order() -> None:
     assert report == {"data": rows, "total": 250}
     assert [params["start"] for params in seen] == ["0", "100", "200"]
     assert all(params["limit"] == "100" and "playerId" in params["sort"] and "gameId" in params["sort"] for params in seen)
+
+
+def test_stats_expression_matches_the_only_shape_the_api_accepts() -> None:
+    assert stats_expression(date(2026, 12, 14), date(2026, 12, 17), 2) == (
+        'gameDate<="2026-12-17 23:59:59" and gameDate>="2026-12-14" and gameTypeId=2'
+    )
+    assert stats_expression(date(2027, 4, 1), date(2027, 4, 30), 3).endswith("gameTypeId=3")
+
+
+def test_fetch_stats_requests_each_game_type_per_window_and_combines_rows() -> None:
+    seen: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        report, expression = request.url.path.split("/en/")[1], request.url.params["cayenneExp"]
+        seen.append((report, expression))
+        rows = [SKATER] if report == "skater/summary" and expression.endswith("gameTypeId=3") else []
+        return httpx.Response(200, json={"data": rows, "total": len(rows)})
+
+    async def go() -> int:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            skaters, _, _ = await fetch_stats(client, date(2026, 11, 28), date(2026, 12, 2))
+        return len(skaters)
+
+    assert asyncio.run(go()) == 1
+    expressions = [expression for _, expression in seen]
+    assert len(seen) == 2 * 2 * 4
+    assert not any("seasonId" in expression or " or " in expression for expression in expressions)
+    assert sorted(set(expressions)) == sorted(
+        stats_expression(start, end, game_type)
+        for start, end in [(date(2026, 11, 28), date(2026, 11, 30)), (date(2026, 12, 1), date(2026, 12, 2))]
+        for game_type in (2, 3)
+    )
 
 
 def test_stats_report_rejects_repeated_rows_across_pages() -> None:
