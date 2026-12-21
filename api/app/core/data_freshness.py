@@ -23,7 +23,8 @@ class ActivityWindow:
     min_games: int = 1
 
 
-# Wide enough that an off-season stays quiet and a break of a day or two does not.
+# Starts come from the games feeds, so an outage ends them too. The lookback must outlast
+# a games feed's allowed age by over a day, or a daily check can miss the outage.
 DEFAULT_ACTIVITY = ActivityWindow(_hours(72), _hours(72))
 
 
@@ -35,9 +36,6 @@ class FeedRule:
     activity: ActivityWindow = DEFAULT_ACTIVITY
 
 
-# Tennis starts come from the match feed itself, so this reaches past that feed's
-# 34 h limit: an outage must go stale before the matches it last stored run out.
-TENNIS_MATCHES_ACTIVITY = ActivityWindow(_hours(48), _hours(72))
 # Odds and predictions are written only for matches about to start.
 TENNIS_SLATE_ACTIVITY = ActivityWindow(_hours(24), _hours(0), min_games=3)
 # PrizePicks posts no tennis board for the last few Challenger matches of a season.
@@ -50,7 +48,7 @@ TENNIS_PROPS_ACTIVITY = ActivityWindow(_hours(24), _hours(0), min_games=12)
 # writer workflow's successful runs; NHL borrows NBA Ingest's, since NHL Ingest
 # was failing. Re-measure before tightening one.
 FEEDS: tuple[FeedRule, ...] = (
-    FeedRule("tennis matches", "tennis", _hours(34), TENNIS_MATCHES_ACTIVITY),
+    FeedRule("tennis matches", "tennis", _hours(34)),
     FeedRule("tennis odds", "tennis", _hours(24), TENNIS_SLATE_ACTIVITY),
     FeedRule("tennis prop lines", "tennis", _hours(32), TENNIS_PROPS_ACTIVITY),
     FeedRule("tennis predictions", "tennis", _hours(40), TENNIS_SLATE_ACTIVITY),

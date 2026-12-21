@@ -83,7 +83,6 @@ def test_tennis_season_wind_down_does_not_alert():
     assert _tennis("tennis prop lines", at(18, 23, 8), starts, at(20, 18, 13)) == "inactive"
     assert _tennis("tennis odds", at(20, 14, 23), starts, at(21, 18)) == "inactive"
     assert _tennis("tennis predictions", at(20, 17, 53), starts, at(22, 14)) == "inactive"
-    assert _tennis("tennis matches", at(21, 12, 42), starts, at(22, 23)) == "inactive"
 
 
 @pytest.mark.parametrize("name", ["tennis prop lines", "tennis odds", "tennis predictions"])
@@ -92,11 +91,15 @@ def test_stopped_tennis_feed_still_alerts_in_a_challenger_only_week(name):
     assert _tennis(name, NOW - timedelta(days=2), starts, NOW) == "stale"
 
 
-def test_stopped_match_ingest_alerts_before_its_own_matches_run_out():
-    """Match starts come from this feed, so an outage also ends them. The stale age must land first."""
-    last_write = NOW - timedelta(hours=49)
-    last_known_start = last_write + timedelta(hours=3)
-    assert _tennis("tennis matches", last_write, [last_known_start], NOW) == "stale"
+@pytest.mark.parametrize("first_check_hours", range(24))
+def test_stopped_match_ingest_alerts_on_daily_checks_alone(first_check_hours):
+    """Match starts come from this feed, so an outage also ends them. GitHub may skip both backup checks."""
+    last_known_start = NOW + timedelta(hours=1)
+    statuses = [
+        _tennis("tennis matches", NOW, [last_known_start], NOW + timedelta(hours=first_check_hours + 24 * day))
+        for day in range(5)
+    ]
+    assert "stale" in statuses
 
 
 def test_results_keep_rule_order():
