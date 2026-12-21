@@ -1,8 +1,8 @@
 """Fail when an ingest feed has stopped landing data. Ingests nothing and writes nothing.
 
 Reads each feed's newest write time and compares it with the allowed age in
-`app.core.data_freshness.FEEDS`. A sport with no game within the active window
-is listed as inactive and never fails. Exits 1 when any active feed is stale or
+`app.core.data_freshness.FEEDS`. A feed whose sport has too few games in its
+activity window is listed as inactive and never fails. Exits 1 when any active feed is stale or
 missing, so the daily `data-freshness.yml` run fails and GitHub emails the owner.
 
 Run from api/: python -m app.ingest.data_freshness [--markdown]
@@ -15,7 +15,7 @@ import sys
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 
-from app.core.data_freshness import ACTIVE_WINDOW, FEEDS, FeedResult, evaluate, has_failures
+from app.core.data_freshness import FEEDS, GAME_LOOKUP_WINDOW, FeedResult, evaluate, has_failures
 
 
 def format_age(age: timedelta | None) -> str:
@@ -63,9 +63,9 @@ async def _main(markdown: bool) -> int:
     async with SessionLocal() as db:
         await data_freshness.set_read_only(db)
         observations = await data_freshness.newest_writes(db, [rule.name for rule in FEEDS])
-        active = await data_freshness.active_sports(db, now, ACTIVE_WINDOW)
+        starts = await data_freshness.game_starts(db, now, GAME_LOOKUP_WINDOW)
     await engine.dispose()
-    results = evaluate(FEEDS, observations, active, now)
+    results = evaluate(FEEDS, observations, starts, now)
     print(format_report(results, now, markdown))
     return 1 if has_failures(results) else 0
 

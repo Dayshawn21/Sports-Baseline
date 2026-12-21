@@ -1,4 +1,4 @@
-"""Newest write time per ingest feed, and which sports have games near now. Read-only."""
+"""Newest write time per ingest feed, and each sport's game starts near now. Read-only."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -57,12 +57,15 @@ async def newest_writes(db: AsyncSession, names: list[str]) -> list[FeedObservat
     ]
 
 
-async def active_sports(db: AsyncSession, now: datetime, window: timedelta) -> frozenset[str]:
+async def game_starts(db: AsyncSession, now: datetime, window: timedelta) -> dict[str, list[datetime]]:
     rows = await db.execute(text("""
-        SELECT DISTINCT sport FROM sport_games
+        SELECT sport, COALESCE(start_utc, game_date::timestamptz) FROM sport_games
         WHERE COALESCE(start_utc, game_date::timestamptz) BETWEEN :start AND :end
-        UNION
-        SELECT 'tennis' FROM matches
+        UNION ALL
+        SELECT 'tennis', COALESCE(start_utc, match_date::timestamptz) FROM matches
         WHERE COALESCE(start_utc, match_date::timestamptz) BETWEEN :start AND :end
     """), {"start": now - window, "end": now + window})
-    return frozenset(rows.scalars().all())
+    starts: dict[str, list[datetime]] = {}
+    for sport, start in rows.all():
+        starts.setdefault(sport, []).append(start)
+    return starts

@@ -358,8 +358,13 @@ per command; read this file before running, scheduling or changing one.
   spends no API quota.
   - **Exit codes:** 0 when every active feed is fresh, 1 when any is stale or
     missing. A database error also exits non-zero.
-  - **Active sports:** a sport counts only with a game or match starting within
-    72 h either side of now, so off-seasons and tennis's December gap stay quiet.
+  - **Active feeds:** a feed counts only with a game of its sport starting
+    within 72 h either side of now, so off-seasons stay quiet. Tennis feeds have
+    their own windows, because a season ends in a few days of thin Challenger
+    slates: matches 48 h back and 72 h ahead, odds and predictions at least 3
+    matches in the past 24 h, prop lines at least 12. An empty PrizePicks tennis
+    board on a busier slate still alerts (it happened 2026-12-07 and 12-08), so
+    read the prop run's `Total props` before treating that alert as an outage.
   - **Schedule:** `data-freshness.yml` runs at 14:00 UTC daily, with backup
     slots at 18:07 and 22:07 because GitHub skips many scheduled runs, and
     writes the `--markdown` table to the run summary. The failed run's email is the alert.
