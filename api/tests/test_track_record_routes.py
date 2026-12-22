@@ -1,14 +1,25 @@
 import asyncio
 from datetime import timedelta
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.db.pool import get_db
+from app.repositories import report_snapshots
 from app.routers import tennis as tennis_router
 from app.services.tennis import track_record
 from app.services.tennis.track_record import build_prediction_grading
 from tests.helpers.track_record_service import GRADED_AT, MODEL, _row
+
+
+@pytest.fixture(autouse=True)
+def nothing_stored(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These routes grade live; `test_tennis_model_reports.py` covers the stored copies."""
+    async def get(_db, _report, _season):
+        return None
+
+    monkeypatch.setattr(report_snapshots, "get_snapshot", get)
 
 
 def _client() -> TestClient:

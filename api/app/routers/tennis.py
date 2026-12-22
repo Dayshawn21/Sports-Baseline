@@ -64,7 +64,7 @@ from app.services.tennis.match_detail import (
 )
 from app.services.tennis.predictor import PredictionOutput
 from app.services.tennis.projection_history import build_projection_history
-from app.services.tennis import track_record
+from app.services.tennis import model_reports
 from app.services.tennis.player_detail import (
     MatchLogEntry,
     PlayerDetail,
@@ -348,31 +348,31 @@ async def get_player_projection_history(player_id: int, db: AsyncSession = Depen
 
 @router.get("/model/predictions", response_model=ModelPredictionsResponse)
 async def get_model_predictions(
-    model_version: str = Query(track_record.DEFAULT_MODEL_VERSION, max_length=64),
+    model_version: str = Query(model_reports.DEFAULT_MODEL_VERSION, max_length=64),
     db: AsyncSession = Depends(get_db),
 ) -> ModelPredictionsResponse:
-    grading = await track_record.get_prediction_grading(db, model_version)
+    grading = await model_reports.get_predictions(db, model_version)
     if grading is None:
         raise HTTPException(status_code=503, detail="Prediction grading is unavailable; try again shortly")
     if model_version not in {v.model_version for v in grading.versions}:
         raise HTTPException(status_code=404, detail=f"No settled predictions for model version {model_version}")
-    return ModelPredictionsResponse.model_validate(grading)
+    return grading
 
 
 @router.get("/model/prizepicks-lines", response_model=ModelPrizePicksLinesResponse)
 async def get_model_prizepicks_lines(db: AsyncSession = Depends(get_db)) -> ModelPrizePicksLinesResponse:
-    settlement = await track_record.get_line_settlement(db)
+    settlement = await model_reports.get_lines(db)
     if settlement is None:
         raise HTTPException(status_code=503, detail="PrizePicks line grading is unavailable; try again shortly")
-    return ModelPrizePicksLinesResponse.model_validate(settlement)
+    return settlement
 
 
 @router.get("/model/prop-tiers", response_model=ModelPropTiersResponse)
 async def get_model_prop_tiers(db: AsyncSession = Depends(get_db)) -> ModelPropTiersResponse:
-    grading = await track_record.get_tier_grading(db)
+    grading = await model_reports.get_tiers(db)
     if grading is None:
         raise HTTPException(status_code=503, detail="Tier grading is unavailable; try again shortly")
-    return ModelPropTiersResponse.model_validate(grading)
+    return grading
 
 
 async def _slate_predictions(

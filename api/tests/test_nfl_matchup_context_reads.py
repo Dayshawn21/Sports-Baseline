@@ -1,5 +1,6 @@
 """Execute the display SQL against isolated fixtures; never connect to Postgres."""
 import asyncio
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import cast
 from unittest.mock import AsyncMock
@@ -14,8 +15,9 @@ from sqlalchemy.sql.elements import TextClause
 from app.db.pool import get_db
 from app.repositories import nfl as repo
 from app.routers import nfl as nfl_router
-from app.services.nfl import game_notes
+from app.services.nfl import game_notes, game_notes_cache
 from app.services.nfl.matchup_context import build_game_context, build_week_matchup_context
+from tests.helpers.nfl_game_notes_cache import install_caches
 
 
 class FixtureResult:
@@ -312,6 +314,17 @@ def test_week_matchups_batch_queries_and_use_each_target_kickoff(database):
     assert matchups[101].away.allowed.rb_carries.value == 5
     assert context(database, 100).matchup_context == matchups[100]
     assert context(database, 101).matchup_context == matchups[101]
+
+
+@pytest.fixture(autouse=True)
+def cached_routes(database: FixtureDatabase, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The cached routes open their own session, so it is the fixture database too."""
+    @asynccontextmanager
+    async def session():
+        yield database.session
+
+    install_caches(monkeypatch)
+    monkeypatch.setattr(game_notes_cache, "SessionLocal", session)
 
 
 def client(database: FixtureDatabase) -> TestClient:

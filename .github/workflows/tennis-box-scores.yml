@@ -49,6 +49,25 @@ jobs:
           cd api
           python -m app.ingest.tennismylife
 
+  # Its own job, so a failed report never blocks the candidate ELO.
+  model-reports:
+    name: Store Model Page Reports
+    needs: tennismylife
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: api/requirements.txt
+      - name: Install dependencies
+        run: pip install -r api/requirements.txt
+      - name: Store the tennis model page's reports
+        working-directory: api
+        run: python -m app.ingest.tennis_model_snapshot
+
   tennis-elo:
     name: Daily Candidate Tennis ELO
     needs: tennismylife

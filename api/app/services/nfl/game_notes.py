@@ -5,7 +5,7 @@ replay, so this display-only context adds nothing to those runs.
 """
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,7 +38,18 @@ from app.schemas.nfl import (
 _AVAILABILITY_FIELDS = tuple(NflAvailability.__dataclass_fields__)
 
 
+@dataclass(frozen=True)
+class WeekNotes:
+    response: NflGameNotesResponse
+    kickoffs: dict[int, datetime | None]
+    """Start time of each game with a stored quote, so a cached copy can drop its price at kickoff."""
+
+
 async def build_game_notes(db: AsyncSession, season: int, week: int) -> NflGameNotesResponse:
+    return (await build_week_notes(db, season, week)).response
+
+
+async def build_week_notes(db: AsyncSession, season: int, week: int) -> WeekNotes:
     games = await nfl_repo.get_week_game_rest(db, season, week)
     injuries = await nfl_repo.get_week_game_injuries(db, season, week)
     depth_rows = await nfl_repo.get_week_depth_rows(db, season, week)
@@ -52,7 +63,7 @@ async def build_game_notes(db: AsyncSession, season: int, week: int) -> NflGameN
     matchups = await build_week_matchup_context(db, season, week)
     now = datetime.now(UTC)
     best = {game_id: best_line_schema(start_utc, game_quotes, now) for game_id, (start_utc, game_quotes) in quotes.items()}
-    return NflGameNotesResponse(
+    response = NflGameNotesResponse(
         season=season, week=week,
         games=[
             game_notes(game_id, game, injuries, depth_rows, moves, recent, stats, qb_changes,
@@ -60,6 +71,7 @@ async def build_game_notes(db: AsyncSession, season: int, week: int) -> NflGameN
             for game_id, game in sorted(games.items())
         ],
     )
+    return WeekNotes(response, {game_id: start_utc for game_id, (start_utc, _) in quotes.items()})
 
 
 def game_notes(

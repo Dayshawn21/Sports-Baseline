@@ -182,6 +182,12 @@ per command; read this file before running, scheduling or changing one.
   reads settled outcomes, so the first one needs a separate yes in chat. Runs
   by hand from Actions (`tennis-prop-adoption.yml`, dry run by default); no
   schedule yet.
+- Tennis model page reports: `python -m app.ingest.tennis_model_snapshot
+  [--dry-run]` (stores the three `/tennis/model/*` responses in
+  `report_snapshots` as `tennis_model_predictions:<version>`,
+  `tennis_model_prizepicks_lines` and `tennis_model_prop_tiers:<version>`,
+  season 0; run daily by `tennis-box-scores.yml` after the box scores; a
+  report that fails keeps its stored copy and the run exits 1)
 - NBA schedule + box scores: `python -m app.ingest.hoopr_nba [--season 2025]
   [--days-back 3] [--dry-run]` (no `--season`: the season in progress, whole
   schedule plus box scores from the last 3 days; `--season` backfills it all)
@@ -560,3 +566,7 @@ there:
   and crashed the API on 2026-11-08.
 - `/nhl/model/ranking`: its live build took 8.3 s cold and 14 s beside the home
   page's other builds on 2026-11-22.
+- `/tennis/model/predictions`, `/prizepicks-lines` and `/prop-tiers`
+  (`tennis_model_snapshot`): 1.8, 6.9 and 3.0 s live whenever the cache had
+  expired (2026-12-22). Stored for speed, not memory, so unlike the others a
+  copy that is missing or over 2 days old is built live, never a 503.
