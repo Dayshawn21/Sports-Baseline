@@ -185,6 +185,25 @@ def test_an_evening_kickoff_matches_the_previous_local_day() -> None:
     assert find_game_id("MIA", _utc(2026, 9, 15, 0, 15), GAMES) == 100
 
 
+def test_a_back_to_back_links_each_night_to_its_own_game() -> None:
+    # Tonight's 20:00 ET tip is already tomorrow in UTC, when the team plays again.
+    games = {("DET", dt.date(2026, 12, 22)): 1, ("DET", dt.date(2026, 12, 23)): 2}
+
+    assert find_game_id("DET", _utc(2026, 12, 23, 1, 0), games) == 1
+    assert find_game_id("DET", _utc(2026, 12, 24, 0, 0), games) == 2
+
+
+def test_a_missing_game_is_not_replaced_by_the_next_nights() -> None:
+    assert find_game_id("DET", _utc(2026, 12, 23, 1, 0), {("DET", dt.date(2026, 12, 23)): 2}) is None
+
+
+def test_the_local_day_follows_daylight_saving() -> None:
+    games = {("DEN", dt.date(2026, 7, 1)): 1, ("DEN", dt.date(2026, 7, 2)): 2}
+
+    assert find_game_id("DEN", _utc(2026, 7, 2, 3, 59), games) == 1
+    assert find_game_id("DEN", _utc(2026, 7, 2, 4, 0), games) == 2
+
+
 def test_team_casing_from_the_provider_does_not_matter() -> None:
     assert find_game_id("mia", _utc(2026, 9, 15, 0, 15), GAMES) == 100
 

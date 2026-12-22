@@ -13,8 +13,11 @@ import datetime as dt
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from zoneinfo import ZoneInfo
 
 from app.core.nfl_names import canonical_team_code, full_name_key, provider_name_key
+
+EASTERN = ZoneInfo("America/New_York")
 
 
 class Resolution(StrEnum):
@@ -161,9 +164,9 @@ def find_game_id(
 ) -> int | None:
     """Locate the game a prop line belongs to, from its team and kickoff.
 
-    Checks the UTC date and the day before, because a US evening kickoff falls on
-    the next UTC day: a Sunday 20:15 ET game is stored as the Monday 00:15 UTC.
-    `sport_games.game_date` is the local game day, so the earlier date is the match.
+    `sport_games.game_date` is the US Eastern day, and an evening start falls on
+    the next UTC day, so only the Eastern day is looked up. Trying the UTC day
+    too would hand a back-to-back's first night to the second night's game.
 
     Deliberately not matched on `sport_games.start_utc`: team and game date remain
     more stable across provider schedule updates than an exact kickoff timestamp.
@@ -171,9 +174,4 @@ def find_game_id(
     code = canonical_team_code(team)
     if not code or start_time is None:
         return None
-    utc_date = start_time.astimezone(dt.timezone.utc).date()
-    for candidate_date in (utc_date, utc_date - dt.timedelta(days=1)):
-        game_id = game_index.get((code, candidate_date))
-        if game_id is not None:
-            return game_id
-    return None
+    return game_index.get((code, start_time.astimezone(EASTERN).date()))
