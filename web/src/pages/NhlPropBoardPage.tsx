@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router-dom'
 import NhlPropBoardMarket from '~/components/nhl/NhlPropBoardMarket'
 import { MarketChips } from '~/components/props/MarketChips'
 import BoardFilterBar from '~/components/shared/BoardFilterBar'
+import BoardLegend from '~/components/shared/BoardLegend'
 import BoardRecordStrip from '~/components/shared/BoardRecordStrip'
 import ErrorState from '~/components/shared/ErrorState'
 import TableSkeleton from '~/components/shared/TableSkeleton'
@@ -44,7 +45,7 @@ export default function NhlPropBoardPage() {
   const ranking = useNhlModelRanking()
   const record = rankingBoardRecord('nhl', ranking.data, recordStatus(ranking))
   if (board.isLoading) return <div className="page-shell nfl-slate nhl-prop-board"><div className="page-container is-wide">
-    <TableSkeleton label="Loading NHL prop board..." columns={8} rowHeight={58} stackedRowHeight={76} variant="board" />
+    <TableSkeleton label="Loading NHL prop board..." columns={8} rowHeight={103} stackedRowHeight={165} variant="board" />
   </div></div>
   if (board.isError || !board.data) return <ErrorState error={board.error} onRetry={() => void board.refetch()} />
   const { date, previousDate, nextDate, games } = board.data
@@ -72,7 +73,7 @@ export default function NhlPropBoardPage() {
         placeholder={goalieWaiting ?? 'Starting goalie'}
         options={NHL_GOALIE_FILTERS.map(option => ({ value: option.value, label: option.value === 'any' ? 'Any starting goalie' : `Starting goalie: ${option.label}` }))} />
     </BoardFilterBar>}
-    <p className="nhl-prop-board__legend">Reference only, no picks. Stored PrizePicks full-game lines beside a 20-game average projection and its gap to the standard line (projection minus line). A goalie shows a projection only for a confirmed or expected starter. Rows follow puck drop, then player name, and are not ranked. Dates follow the Eastern game calendar; puck drop is CT.</p>
+    <BoardLegend>Stored PrizePicks full-game lines beside a 20-game average projection and its gap to the standard line (projection minus line). A goalie shows a projection only for a confirmed or expected starter. Rows follow puck drop, then player name, and are not ranked. Dates follow the Eastern game calendar; puck drop is CT.</BoardLegend>
     <div className="board-watch">
       <div>
         {games.length === 0 ? <div className="nfl-empty">No NHL games on this date.</div>

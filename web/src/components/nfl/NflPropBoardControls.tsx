@@ -4,7 +4,7 @@ import PageHead from '~/components/shared/PageHead'
 import GamePicker from '~/components/shared/GamePicker'
 import PlayerPicker from '~/components/shared/PlayerPicker'
 import type { NflPropGame } from '~/types/nfl'
-import { NFL_SEASON_OPTIONS, NFL_WEEK_OPTIONS, formatKickoffTime, marketLabel } from '~/utils/nflLabels'
+import { NFL_SEASON_OPTIONS, NFL_WEEK_OPTIONS, formatKickoffDay, marketLabel } from '~/utils/nflLabels'
 import { NFL_POSITION_OPTIONS, type NflPositionFilter } from '~/utils/nflPositions'
 import { countPart } from '~/utils/slatePeriod'
 import { ALL } from '~/utils/propFilters'
@@ -51,7 +51,7 @@ interface FilterProps {
 }
 
 function gameOption(game: NflPropGame) {
-  const kickoff = formatKickoffTime(game.startUtc)
+  const kickoff = formatKickoffDay(game.startUtc)
   return { value: String(game.gameId), label: `${game.awayTeam} @ ${game.homeTeam}${kickoff ? ` · ${kickoff}` : ''}` }
 }
 

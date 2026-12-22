@@ -1,6 +1,7 @@
 /** Display labels shared by the NFL slate and the prop-line board. */
 import { fmtTimeCT } from '~/utils/format'
 import { fmtPct } from '~/utils/odds'
+import { dayClockCt } from '~/utils/slatePeriod'
 
 export const NFL_SEASON_OPTIONS = [
   { value: 2026, label: '2026' },
@@ -69,6 +70,12 @@ export function marketLabel(market: string): string {
 /** Compact Central kickoff time for dense board rows. */
 export function formatKickoffTime(value: string | null): string {
   return fmtTimeCT(value)
+}
+
+/** The kickoff with its day, for a board that spans a week: "Sun 12:00 PM CT"; null when it is not set. */
+export function formatKickoffDay(value: string | null): string | null {
+  const time = value ? Date.parse(value) : Number.NaN
+  return Number.isNaN(time) ? null : dayClockCt(time)
 }
 
 /** One past game: anytime TD is scored or not, other markets are the stat itself. */

@@ -277,6 +277,10 @@
   align-items: start;
 }
 
+.board-watch > .watchlist-panel {
+  border-radius: 18px;
+}
+
 @media (min-width: 1600px) {
   .board-watch {
     grid-template-columns: minmax(0, 1fr) 300px;

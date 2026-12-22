@@ -8,9 +8,9 @@ export const NHL_LINE_ONLY_MARKETS = [
 ] as const satisfies readonly NhlLineOnlyMarket[]
 
 const MARKET_LABELS: Record<NhlLineOnlyMarket, string> = {
-  shots_on_goal: 'Shots on Goal', points: 'Points', assists: 'Assists', goals: 'Goals',
-  power_play_points: 'Power Play Points', blocked_shots: 'Blocked Shots', plus_minus: 'Plus/Minus',
-  goalie_saves: 'Goalie Saves', hits: 'Hits', time_on_ice: 'Time On Ice', goals_allowed: 'Goals Allowed', faceoffs_won: 'Faceoffs Won',
+  shots_on_goal: 'Shots on goal', points: 'Points', assists: 'Assists', goals: 'Goals',
+  power_play_points: 'Power play points', blocked_shots: 'Blocked shots', plus_minus: 'Plus/minus',
+  goalie_saves: 'Goalie saves', hits: 'Hits', time_on_ice: 'Time on ice', goals_allowed: 'Goals allowed', faceoffs_won: 'Faceoffs won',
 }
 
 const ODDS_TYPE_LABELS: Record<NhlLineOnlyLine['oddsType'], string> = { standard: 'Standard', demon: 'Demon', goblin: 'Goblin' }

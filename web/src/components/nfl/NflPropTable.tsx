@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { PlayerTag } from '~/components/shared/PlayerTag'
 import { LastFiveBars, PropRowDivider, PropRowList, PropRowsBlock, StandardLine, type PropColumn, type PropRowModel } from '~/components/props/PropRows'
 import { rememberOpened } from '~/hooks/useRestoreOpenedRow'
@@ -5,7 +7,7 @@ import { attachWatch, startMsOf } from '~/components/watchlist/attachWatch'
 import type { NflSeasonWeek } from '~/types/nfl'
 import type { PropAltValue } from '~/utils/nbaBoardRows'
 import { attachNflAlts, nflAltRow, nflLineNote } from '~/utils/nflBoardRows'
-import { FLAG_LABELS, marketLabel } from '~/utils/nflLabels'
+import { FLAG_LABELS, marketLabel, segmentLabel } from '~/utils/nflLabels'
 import { openedRowKey } from '~/utils/nflOpenedRow'
 import { nflPlayerMarketLink } from '~/utils/nflPlayer'
 import type { NflBoardCategory, NflBoardLine } from '~/utils/nflPropBoard'
@@ -23,13 +25,13 @@ const STAT_COLUMNS: PropColumn[] = [
   { key: 'last5', label: 'Last 5' },
   { key: 'model', label: 'Model', numeric: true },
   { key: 'gap', label: 'Gap', numeric: true },
-  { key: 'sample', label: 'Sample' },
+  { key: 'sample', label: 'Trust' },
 ]
 const TD_COLUMNS: PropColumn[] = [
   { key: 'model', label: 'Model', numeric: true },
   { key: 'books', label: 'Sportsbooks' },
   { key: 'snap', label: 'Snap share' },
-  { key: 'sample', label: 'Sample' },
+  { key: 'sample', label: 'Trust' },
 ]
 
 function edgeNote(category: NflBoardCategory): string | undefined {
@@ -37,10 +39,13 @@ function edgeNote(category: NflBoardCategory): string | undefined {
   return `Model minus line, then as a share of a typical ${marketLabel(category.market).toLowerCase()} line (${category.referenceLine.toFixed(1)}). Scoring against one shared line keeps players comparable; a row's own line can be small enough to make any gap look huge.`
 }
 
-/** Gray whatever the side: NFL edges stay reference until a ranking check adopts a slice. */
-function Gap({ card, note }: { card: NflPropCardModel, note: string | undefined }) {
+const SIDE_TEXT = { OVER: 'Over', UNDER: 'Under' } as const
+
+/** The gap in the market's units, as every board leads with. Gray whatever the side: NFL edges stay reference until a ranking check adopts a slice. */
+function gapCell(card: NflPropCardModel, note: string | undefined): ReactNode {
   if (card.kind === 'reference') return <span title={card.referenceNote ?? undefined}>{card.edgeText}<small>reference gap</small></span>
-  return <span title={note}>{card.pickLabel === '--' ? '' : `${card.pickLabel} `}{dash(card.edgeShareText)}<small>{card.edgeText}</small></span>
+  if (card.pickLabel === '--') return DASH
+  return <span title={note}>{card.edgeText}<small>{SIDE_TEXT[card.pickLabel]}{card.edgeShareText === '--' ? '' : ` ${card.edgeShareText}`}</small></span>
 }
 
 function Sample({ card }: { card: NflPropCardModel }) {
@@ -78,7 +83,9 @@ function rowModel({ row, rateable, category, alts, inGame, now, week }: RowInput
     openKey: openedRowKey('table', row.lineId),
     title: card.why,
     badge: team ?? row.position ?? '--',
-    meta: inGame ? card.gameMeta : card.meta,
+    meta: inGame ? card.gameMeta
+      : <>{row.position ?? '--'} · <Link to={`/nfl/game/${row.gameId}`}>{card.matchup}</Link>
+        {card.kickoffText && ` · ${card.kickoffText}`}{row.segment !== 'full_game' && ` · ${segmentLabel(row.segment)}`}</>,
     tags: <>
       {card.injury && <PlayerTag tone={card.injury.label === 'OUT' ? 'out' : 'caution'}>{card.injury.label}</PlayerTag>}
       {card.depthText && <PlayerTag>Depth: {card.depthText}</PlayerTag>}
@@ -101,10 +108,10 @@ function rowModel({ row, rateable, category, alts, inGame, now, week }: RowInput
   const savedLine = standard && row.line !== null ? String(row.line) : null
   return attachWatch({ ...base, cells: {
     line: ownAlt ? <StandardLine line={null} />
-      : <StandardLine line={row.line === null ? null : card.lineText} note={standard ? 'standard' : nflLineNote(row)} />,
+      : <StandardLine line={row.line === null ? null : card.lineText} note={standard ? undefined : nflLineNote(row)} />,
     last5: <LastFiveBars lastFive={lastFive(values, ownAlt || bars.linePct === null ? null : row.line)} />,
     model: <>{dash(card.modelText)}{volumeText && <small title={VOLUME_NOTE}>{volumeText}</small>}</>,
-    gap: ownAlt ? DASH : <Gap card={card} note={edgeNote(category)} />,
+    gap: ownAlt ? DASH : gapCell(card, edgeNote(category)),
     sample: <Sample card={card} />,
   }, alts: ownAlt ? [ownAlt] : alts }, watchBase, savedLine, alt => alt.detail === null)
 }
@@ -131,7 +138,7 @@ export function NflPropTable({ category, rateable, other, showOther, now, inGame
   const model = (row: NflBoardLine, isRateable: boolean) =>
     rowModel({ row, rateable: isRateable, category, alts: byRow.get(row.lineId), inGame, now, week })
   const shownOther = showOther ? other.filter(row => !attached.has(row.lineId)) : []
-  const template = td ? '80px 140px 96px 120px' : '112px 112px 72px 112px 112px'
+  const template = td ? '80px 140px 96px 120px' : '88px 96px 72px 96px 88px'
   if (rateable.length === 0 && shownOther.length === 0) return null
   return <>
     {reference && <p className="nfl-prop-table__reference-note">{TARGETS_REFERENCE_NOTE} Rows are unranked.</p>}

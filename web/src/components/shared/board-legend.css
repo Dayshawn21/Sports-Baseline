@@ -1,0 +1,12 @@
+.board-legend { margin: var(--space-3) 0; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
+.board-legend summary { width: fit-content; list-style: none; cursor: pointer; }
+.board-legend summary::-webkit-details-marker { display: none; }
+.board-legend summary b { color: var(--text-primary); font-weight: 500; }
+.board-legend summary span { text-decoration: underline; text-underline-offset: 3px; }
+.board-legend summary:hover span { color: var(--text-primary); }
+.board-legend summary:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; border-radius: 4px; }
+.board-legend p { max-width: 75ch; margin: var(--space-2) 0 0; }
+
+@media (pointer: coarse) {
+  .board-legend summary { padding: 10px 0; }
+}

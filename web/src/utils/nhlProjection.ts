@@ -37,8 +37,11 @@ export function nhlGapLabel(gap: number | null): string {
 
 /** Why a number is missing, or what to qualify one that is shown; null when there is nothing to say. */
 export function nhlProjectionNote(projection: NhlProjection): string | null {
-  const flags = projection.flags.filter(flag => !LINE_FLAGS.has(flag))
-  return flags.length === 0 ? null : flags.map(flag => FLAG_TEXT[flag]).join(' · ')
+  return nhlProjectionNotes(projection).join(' · ') || null
+}
+
+export function nhlProjectionNotes(projection: NhlProjection): string[] {
+  return projection.flags.filter(flag => !LINE_FLAGS.has(flag)).map(flag => FLAG_TEXT[flag])
 }
 
 /** Why one line has no P(over); null when it has one or its market shows none. */

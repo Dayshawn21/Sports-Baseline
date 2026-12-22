@@ -56,10 +56,10 @@ export function ValidatedTag() {
   </span>
 }
 
-/** The main line is always the standard one; a player with only goblins or demons shows none. */
-export function StandardLine({ line, note = 'standard' }: { line: string | null, note?: string }) {
-  if (line === null) return <span className="prop-line is-none"><b>{DASH}</b><small>none posted</small></span>
-  return <span className="prop-line"><b>{line}</b><small>{note}</small></span>
+/** The main line is always the standard one, as its column says; `note` names a line that is not. */
+export function StandardLine({ line, note }: { line: string | null, note?: string }) {
+  if (line === null) return <span className="prop-line is-none" title="No standard line posted">None<span className="visually-hidden"> posted</span></span>
+  return <span className="prop-line"><b>{line}</b>{note && <small>{note}</small>}</span>
 }
 
 export function LastFiveBars({ lastFive, title }: { lastFive: LastFive, title?: string }) {
@@ -75,9 +75,11 @@ export function LastFiveBars({ lastFive, title }: { lastFive: LastFive, title?: 
 }
 
 function AltsRow({ alts, detailLabel }: { alts: PropAltChip[], detailLabel?: string }) {
-  const label = detailLabel && alts.some(alt => alt.detail !== null) ? `Goblin / demon · ${detailLabel}` : 'Goblin / demon'
+  // Each chip names its own type; only what its extra number means needs saying on screen.
+  const shownDetail = detailLabel && alts.some(alt => alt.detail !== null) ? detailLabel : null
   return <div className="prop-row__alts" role="cell">
-    <span className="prop-row__alts-label">{label}</span>
+    <span className="visually-hidden">Goblin / demon</span>
+    {shownDetail && <span className="prop-row__alts-label">With {shownDetail}</span>}
     {alts.map((alt, index) => <span key={index} className="prop-alt">
       {alt.line} <span className={`prop-alt__type is-${alt.type}`}>{alt.type}</span>
       {alt.detail !== null && <span className="prop-alt__detail"> {alt.detail}</span>}
@@ -116,7 +118,7 @@ function PropRowView({ row, columns }: { row: PropRowModel, columns: PropColumn[
       </span>
     </div>
     {columns.map(column => <div key={column.key} role="cell" data-label={column.label}
-      className={`prop-row__cell is-${column.key}${column.numeric ? ' is-num' : ''}`}>
+      className={`prop-row__cell is-${column.key}${column.numeric ? ' is-num' : ''}${(row.cells[column.key] ?? DASH) === DASH ? ' is-missing' : ''}`}>
       {row.cells[column.key] ?? DASH}
     </div>)}
     {watchable && <div className="prop-row__watch" role="cell">{row.watch && <WatchButton line={row.watch} />}</div>}

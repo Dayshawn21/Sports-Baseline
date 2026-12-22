@@ -66,7 +66,7 @@ describe('nhlBoardMarket', () => {
     expect(nhlBoardMarket('nonsense', groups)).toBe(expected)
   })
 
-  it('falls back to Shots on Goal when nothing has rows', () => {
+  it('falls back to Shots on goal when nothing has rows', () => {
     expect(nhlBoardMarket(null, nhlPropBoard([]))).toBe('shots_on_goal')
   })
 })

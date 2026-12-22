@@ -44,7 +44,7 @@ describe('nhlHistoryValueLabel', () => {
 describe('nhlHistoryStatOptions', () => {
   it('orders markets by points charted, then label', () => {
     expect(nhlHistoryStatOptions(POINTS).map(option => [option.stat, option.count, option.label])).toEqual([
-      ['shots_on_goal', 3, 'Shots on Goal'], ['goalie_saves', 1, 'Goalie Saves'], ['time_on_ice', 1, 'Time On Ice'],
+      ['shots_on_goal', 3, 'Shots on goal'], ['goalie_saves', 1, 'Goalie saves'], ['time_on_ice', 1, 'Time on ice'],
     ])
   })
 

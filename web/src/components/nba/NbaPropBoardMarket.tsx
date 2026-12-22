@@ -21,7 +21,7 @@ const COLUMNS: PropColumn[] = [
   { key: 'gap', label: 'Gap', numeric: true },
   { key: 'pOver', label: 'Model P(over)', numeric: true },
 ]
-const TEMPLATE = '112px 112px 64px 64px 72px'
+const TEMPLATE = '88px 96px 64px 64px 96px'
 
 function rowModel(item: NbaBoardRow, values: NbaRowValues, to: string, market: string, now: Date): PropRowModel {
   const { row, game } = item

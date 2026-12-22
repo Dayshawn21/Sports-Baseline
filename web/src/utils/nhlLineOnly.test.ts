@@ -15,13 +15,13 @@ it('covers all twelve market labels and sorts in the server enum order', () => {
   const groups = nhlPropListGroups(source)
   expect(groups.map(group => group.market)).toEqual(NHL_LINE_ONLY_MARKETS)
   expect(groups.map(group => group.label)).toEqual([
-    'Shots on Goal', 'Points', 'Assists', 'Goals', 'Power Play Points', 'Blocked Shots',
-    'Plus/Minus', 'Goalie Saves', 'Hits', 'Time On Ice', 'Goals Allowed', 'Faceoffs Won',
+    'Shots on goal', 'Points', 'Assists', 'Goals', 'Power play points', 'Blocked shots',
+    'Plus/minus', 'Goalie saves', 'Hits', 'Time on ice', 'Goals allowed', 'Faceoffs won',
   ])
-  expect(nhlMarketLabel('time_on_ice')).toBe('Time On Ice')
+  expect(nhlMarketLabel('time_on_ice')).toBe('Time on ice')
 })
 
-it('keeps provider minutes, positive/negative Plus/Minus and zero lines', () => {
+it('keeps provider minutes, positive/negative Plus/minus and zero lines', () => {
   expect(nhlPropLineLabel('time_on_ice', 20.5)).toBe('20.5 min')
   expect(nhlPropLineLabel('time_on_ice', 0)).toBe('0 min')
   expect(nhlPropLineLabel('plus_minus', 0.5)).toBe('+0.5')

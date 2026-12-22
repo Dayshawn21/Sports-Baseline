@@ -4,19 +4,32 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-5);
-  margin: var(--space-4) 0;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
 }
 
 .nfl-prop-filter-bar > .ant-select {
-  min-width: 190px;
+  min-width: 150px;
 }
 
+.nfl-prop-filter-bar > .ant-select.player-picker { width: 240px; }
+.nfl-prop-filter-bar > .ant-select.game-picker { width: 200px; }
+.nfl-prop-filter-bar > .nfl-prop-seg { margin: 0 var(--space-2); }
+
+/* Phones: two dropdowns to a line, so the first prop is not pushed off the screen. */
 @media (max-width: 768px) {
-  .nfl-prop-filter-bar > .ant-select {
-    width: 100%;
+  .nfl-prop-filter-bar { gap: var(--space-2); }
+
+  .nfl-prop-filter-bar > .ant-select,
+  .nfl-prop-filter-bar > .ant-select.game-picker {
+    flex: 1 1 calc(50% - var(--space-2));
+    width: auto;
     min-width: 0;
   }
+
+  .nfl-prop-filter-bar > .ant-select.player-picker { flex-basis: 100%; }
+  .nfl-prop-filter-bar > .nfl-prop-seg { order: 1; margin: 0; }
+  .nfl-prop-filter-bar > .nfl-prop-toggle { order: 1; margin-left: auto; }
 }
 
 /* Filters read as the market tabs do: plain labels, the chosen one underlined. */
@@ -64,11 +77,5 @@
   cursor: pointer;
 }
 
-@media (max-width: 860px) {
-  .nfl-prop-toggle {
-    margin-left: 0;
-  }
-}
-
-.nfl-prop-board__rows { margin-top: var(--space-4); }
+.nfl-prop-board__other .nfl-game-label { margin-bottom: var(--space-2); }
 .nfl-prop-board__game + .nfl-prop-board__game { margin-top: var(--space-5); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatHistoryValue, formatKickoffTime, formatProjection, matchupAllowedLabel } from './nflLabels'
+import { formatHistoryValue, formatKickoffDay, formatKickoffTime, formatProjection, matchupAllowedLabel } from './nflLabels'
 
 describe('formatKickoffTime', () => {
   it.each([
@@ -13,6 +13,17 @@ describe('formatKickoffTime', () => {
 
   it.each([null, '', 'not a date', '2026-99-99T00:00:00Z'])('returns no label for an unavailable kickoff: %s', value => {
     expect(formatKickoffTime(value)).toBe('')
+  })
+})
+
+describe('formatKickoffDay', () => {
+  it('names the Central day, which can be the one before UTC', () => {
+    expect(formatKickoffDay('2026-10-04T17:00:00Z')).toBe('Sun 12:00 PM CT')
+    expect(formatKickoffDay('2026-10-06T00:15:00Z')).toBe('Mon 7:15 PM CT')
+  })
+
+  it.each([null, '', 'not a date'])('returns nothing for an unavailable kickoff: %s', value => {
+    expect(formatKickoffDay(value)).toBeNull()
   })
 })
 

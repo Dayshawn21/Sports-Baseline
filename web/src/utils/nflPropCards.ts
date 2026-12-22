@@ -1,7 +1,7 @@
 import type { NflHistorySample } from '~/types/nfl'
 import { activeDepthLabel, depthLabel, depthShifted, injuryTag, roleChangeNote, type InjuryTag } from '~/utils/nflAvailability'
 import { nflBookOddsEvidence } from '~/utils/nflBookOdds'
-import { formatKickoffTime, formatProjection, marketLabel, segmentLabel } from '~/utils/nflLabels'
+import { formatKickoffDay, formatProjection, marketLabel, segmentLabel } from '~/utils/nflLabels'
 import { edgeShare, isConfidentSample, type NflBoardLine } from '~/utils/nflPropBoard'
 import { edgeLabel, edgePctLabel, signalSummary, trustLabel } from '~/utils/nflSignal'
 import { snapShareLabel } from '~/utils/nflSnapShare'
@@ -16,7 +16,8 @@ export interface NflPropCardModel {
   kind: 'stat' | 'td' | 'reference'
   playerName: string
   badge: string
-  meta: string
+  matchup: string
+  kickoffText: string | null
   gameMeta: string
   unit: string
   lineText: string
@@ -66,15 +67,7 @@ export function teamBadge(row: Pick<NflBoardLine, 'opponentTeam' | 'position'>, 
   return row.position ?? '--'
 }
 
-function meta(row: NflBoardLine): string {
-  const kickoff = formatKickoffTime(row.startUtc)
-  const parts = [row.position ?? '--', `${row.awayTeam} @ ${row.homeTeam}`]
-  if (kickoff) parts.push(kickoff)
-  if (row.segment !== 'full_game') parts.push(segmentLabel(row.segment))
-  return parts.join(' · ')
-}
-
-// The game page already names the game and kickoff, so its rows drop them.
+// The game page already names the game and kickoff, so its rows show only this; a board row adds them.
 function gameMeta(row: NflBoardLine): string {
   return row.segment === 'full_game' ? row.position ?? '--' : `${row.position ?? '--'} · ${segmentLabel(row.segment)}`
 }
@@ -90,7 +83,8 @@ export function nflPropCard(row: NflBoardLine, referenceLine: number | null, now
     kind: reference ? 'reference' : td ? 'td' : 'stat',
     playerName: row.playerName,
     badge: teamBadge(row, row.awayTeam, row.homeTeam),
-    meta: meta(row),
+    matchup: `${row.awayTeam} @ ${row.homeTeam}`,
+    kickoffText: formatKickoffDay(row.startUtc),
     gameMeta: gameMeta(row),
     unit: marketLabel(row.market).toLowerCase(),
     lineText: row.line?.toFixed(1) ?? '--',
