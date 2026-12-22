@@ -2,10 +2,11 @@ name: NFL DraftKings and FanDuel Odds
 
 # Odds-API.io's free plan allows two books (DraftKings and FanDuel since
 # 2026-10-27, when Bet365 went paid-only; shared with tennis and NHL) and 100
-# requests an hour. A refresh is one /events call plus one
-# /odds/multi call per 10 games: 3 requests for a 15-game slate, about 24 a day
-# at this cadence. The ingest stops before leaving fewer than 20 requests in
-# the hour, so tennis keeps its share. No credits: The Odds API is not called.
+# requests a window (see "Odds-API.io quota" in docs/commands.md). A refresh is
+# one /events call plus one /odds/multi call per 10 games: 3 requests for a
+# 15-game slate, about 24 a day at this cadence. The ingest stops before
+# leaving fewer than 40 requests, so tennis keeps its share. No credits: The
+# Odds API is not called.
 #
 # Every 3 hours, off the top of the hour; September through February only,
 # matching the NFL data ingest.

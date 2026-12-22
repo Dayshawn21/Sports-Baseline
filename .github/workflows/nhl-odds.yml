@@ -1,7 +1,7 @@
 name: NHL DraftKings and FanDuel Odds
 
 # September-June, staggered from tennis (:10) and NFL (:25).
-# The hourly quota and two-book allowance are shared across all three sports.
+# The request quota and two-book allowance are shared across all three sports.
 on:
   schedule:
     - cron: "40 */3 * 1-6,9-12 *"

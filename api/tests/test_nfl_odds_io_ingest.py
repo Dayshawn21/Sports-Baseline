@@ -1,6 +1,6 @@
 import asyncio
 from datetime import UTC, date, datetime
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -70,3 +70,21 @@ def test_only_a_failed_discovery_call_fails_the_job(monkeypatch: pytest.MonkeyPa
     with pytest.raises(SystemExit) as result:
         asyncio.run(nfl_odds_io._main())
     assert result.value.code == exit_code
+
+
+@pytest.mark.parametrize(("balance", "requests", "stopped"), [(40, 1, 1), (41, 2, 0)])
+def test_the_default_floor_keeps_forty_requests_for_tennis(
+    monkeypatch: pytest.MonkeyPatch, balance: int, requests: int, stopped: int,
+) -> None:
+    events = [_event(1, "New York Giants", "Washington Commanders", "2026-10-09")]
+    get = AsyncMock(side_effect=[(events, balance), ([], balance - 1)])
+    monkeypatch.setattr(game_odds_io, "SessionLocal", MagicMock(return_value=AsyncMock()))
+    monkeypatch.setattr(NflOddsIoSource, "load_games", AsyncMock(return_value=GAMES))
+    monkeypatch.setattr(game_odds_io, "_get", get)
+    monkeypatch.setattr(game_odds_io, "_now", lambda: NOW)
+    monkeypatch.setattr(game_odds_io.settings, "odds_api_key", "test-secret")
+
+    counts = asyncio.run(nfl_odds_io.run(dry_run=True))
+
+    assert get.await_count == requests
+    assert counts.get("stopped_at_floor", 0) == stopped

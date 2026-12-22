@@ -1,4 +1,4 @@
-"""Bounded NHL Odds-API.io snapshots using the hourly quota shared with tennis/NFL."""
+"""Bounded NHL Odds-API.io snapshots using the request quota shared with tennis/NFL."""
 from __future__ import annotations
 
 import argparse
@@ -11,6 +11,7 @@ from datetime import datetime
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.core.odds_api_io_quota import TEAM_SPORT_REQUEST_FLOOR
 from app.ingest import game_odds_io
 from app.ingest.game_odds_io import SelectedEvent
 from app.ingest.log_config import configure_ingest_logging
@@ -20,7 +21,7 @@ logger = logging.getLogger("nhl_odds_io_ingest")
 configure_ingest_logging()
 
 DEFAULT_DAYS_AHEAD = 2
-DEFAULT_MIN_REQUESTS_REMAINING = 20
+DEFAULT_MIN_REQUESTS_REMAINING = TEAM_SPORT_REQUEST_FLOOR
 SOURCE = NhlOddsSource()
 
 
@@ -41,7 +42,7 @@ async def _main() -> None:
     parser = argparse.ArgumentParser(description="Ingest NHL DraftKings/FanDuel full-game odds from Odds-API.io")
     parser.add_argument("--days-ahead", type=int, default=DEFAULT_DAYS_AHEAD)
     parser.add_argument("--min-requests-remaining", type=int, default=DEFAULT_MIN_REQUESTS_REMAINING)
-    parser.add_argument("--dry-run", action="store_true", help="Fetch and parse hourly-quota data without writes")
+    parser.add_argument("--dry-run", action="store_true", help="Fetch and parse quota-spending data without writes")
     args = parser.parse_args()
     try:
         counts = await run(args.days_ahead, args.min_requests_remaining, args.dry_run)

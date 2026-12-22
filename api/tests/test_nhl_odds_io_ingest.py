@@ -115,7 +115,7 @@ def test_only_matched_events_are_requested_in_batches_of_ten(monkeypatch, size, 
     assert [len(request.url.params["eventIds"].split(",")) for request in harness.requests[1:]] == batches
 
 
-@pytest.mark.parametrize("balance", ["20", "0", "-1", "bad", "", "101"])
+@pytest.mark.parametrize("balance", ["40", "20", "0", "-1", "bad", "", "101"])
 def test_low_or_unknown_quota_stops_after_discovery(monkeypatch, balance) -> None:
     harness = Harness(monkeypatch)
     harness.remaining = balance
@@ -126,8 +126,8 @@ def test_low_or_unknown_quota_stops_after_discovery(monkeypatch, balance) -> Non
 
 def test_exact_floor_boundary_allows_one_request_then_stops(monkeypatch) -> None:
     games, events = _slate(11)
-    harness = Harness(monkeypatch, events=events, games=games, responses=[([], "20")])
-    harness.remaining = "21"
+    harness = Harness(monkeypatch, events=events, games=games, responses=[([], "40")])
+    harness.remaining = "41"
     counts = asyncio.run(ingest.run(dry_run=True))
     assert counts["requests"] == 2 and counts["stopped_at_floor"] == 1
 

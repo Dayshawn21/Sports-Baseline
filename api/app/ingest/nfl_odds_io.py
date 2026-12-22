@@ -1,9 +1,9 @@
 """Ingest NFL DraftKings and FanDuel game odds from Odds-API.io (item 36a).
 
 The free plan allows two books across every sport (Bet365 went paid-only on
-2026-10-26, so FanDuel replaced it) and 100 requests an
-hour, shared with tennis, so a refresh is one `/events` call plus one
-`/odds/multi` call per 10 games, and stops before the hour runs low. Rows are
+2026-10-26, so FanDuel replaced it) and 100 requests a window, shared with
+tennis and NHL, so a refresh is one `/events` call plus one `/odds/multi` call
+per 10 games, and stops before the balance runs low. Rows are
 stored as provider `odds_api_io`, which no pre-36a reader sees.
 """
 from __future__ import annotations
@@ -13,6 +13,7 @@ import asyncio
 import logging
 import sys
 
+from app.core.odds_api_io_quota import TEAM_SPORT_REQUEST_FLOOR
 from app.ingest import game_odds_io
 from app.ingest.log_config import configure_ingest_logging
 from app.services.nfl.odds_source import NflOddsIoSource
@@ -21,7 +22,7 @@ logger = logging.getLogger("nfl_odds_io_ingest")
 configure_ingest_logging()
 
 DEFAULT_DAYS_AHEAD = 7
-DEFAULT_MIN_REQUESTS_REMAINING = 20
+DEFAULT_MIN_REQUESTS_REMAINING = TEAM_SPORT_REQUEST_FLOOR
 SOURCE = NflOddsIoSource()
 
 

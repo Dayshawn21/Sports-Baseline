@@ -10,13 +10,27 @@ per command; read this file before running, scheduling or changing one.
   and FanDuel; both send tennis moneylines only on the free plan, checked on
   2026-10-27 and 2026-10-28, and DraftKings never stored a tennis total. No
   game-spread lines are stored after Bet365 went paid on 2026-10-26; totals
-  come from `tennis_totals` below. Stops before any odds batch once the hourly
+  come from `tennis_totals` below. Stops before any odds batch once the shared
   quota is at `--min-requests-remaining`, or when the balance header is
   missing, unreadable or outside 0-100, the same rule as NFL and NHL)
+- **Odds-API.io quota** (tennis, NFL and NHL share one key): 100 requests a
+  window. The window was an hour through December 2026; the 23a spec records a
+  change to 100 a day from 2027-01-05, which the provider's public docs did not
+  confirm on 2026-12-21. NFL and NHL stop at 40 left
+  (`TEAM_SPORT_REQUEST_FLOOR`) so tennis, whose odds go stale after 6 hours,
+  keeps the rest; tennis stops at 5.
+  - **Which window applies:** a tennis run with upcoming matches logs `limit`
+    and `reset` after `/events`. A reset more than an hour away means a daily
+    window.
+  - **If 100 a day is too tight** (repeated `stopped_at_floor` or `http_429`):
+    move `nfl-odds-io.yml` and `nhl-odds.yml` to every 6 hours. That caps them
+    at about 28 requests a day and leaves 72 for tennis, enough for six of its
+    busiest runs (11 each), at the cost of fewer line-movement snapshots. It
+    needs its own yes.
 - Tennis market inventory: `python -m app.ingest.odds_api --inventory-only
   [--inventory-within-hours 6] [--min-requests-remaining 20]
   [--inventory-output PATH]` (16c, 48d1; read-only, writes Markdown only.
-  Costs two Odds-API.io requests from the shared hourly quota: one `/events`,
+  Costs two Odds-API.io requests from the shared quota: one `/events`,
   one `/odds/multi` for up to 10 events. With `--inventory-within-hours N` it
   sends the ATP and WTA main-tour singles starting soonest within N hours and
   adds one line per event with each book's market names; without it, the
@@ -223,11 +237,11 @@ per command; read this file before running, scheduling or changing one.
   `nhl_model_ranking`; no `--season` means the season the page shows by
   default; run by the daily `nhl-ingest.yml` after its ranking check)
 - NHL game odds: `python -m app.ingest.nhl_odds_io [--days-ahead 2]
-  [--min-requests-remaining 20] [--dry-run]` (DraftKings and FanDuel full-game
+  [--min-requests-remaining 40] [--dry-run]` (DraftKings and FanDuel full-game
   moneyline with OT/SO, +/-1.5 puck line and total, per-book de-vigged, stored
-  under `sport='nhl'`, `provider='odds_api_io'`). Dry run uses hourly requests
+  under `sport='nhl'`, `provider='odds_api_io'`). Dry run spends quota requests
   but makes no inserts or commits; no eligible games means no provider calls.
-  The default floor is 20 requests in the hour shared with tennis/NFL;
+  The default floor is 40 requests of the quota shared with tennis/NFL;
   no The Odds API credits are spent. `nhl-odds.yml` runs every three hours at
   minute 40 UTC, September-June, with manual dispatch and serialized runs.
   Two local write runs appended 84 snapshots each; read-back checked all 168,
@@ -387,7 +401,7 @@ per command; read this file before running, scheduling or changing one.
     balance check, then one paid `/odds` call (`us` region, or Pinnacle alone
     with `--pinnacle`) only at or above the credit floor.
   - `app/ingest/game_odds_io.py` (Odds-API.io): one `/events` call plus one
-    `/odds/multi` call per 10 matched games from the hour shared with tennis,
+    `/odds/multi` call per 10 matched games from the quota shared with tennis,
     never retried, stopping at the request floor; no request without an
     upcoming game.
   - Both write through `sport_game_odds.insert_snapshot`, which stores a row

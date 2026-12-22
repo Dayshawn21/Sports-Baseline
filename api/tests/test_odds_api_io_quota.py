@@ -1,10 +1,10 @@
 import pytest
 
-from app.core.odds_api_io_quota import HOURLY_ALLOWANCE, can_request, remaining_requests
+from app.core.odds_api_io_quota import REQUEST_ALLOWANCE, can_request, remaining_requests
 
 
 @pytest.mark.parametrize(("value", "expected"), [
-    ("0", 0), ("21", 21), (str(HOURLY_ALLOWANCE), HOURLY_ALLOWANCE), (" 7 ", 7),
+    ("0", 0), ("21", 21), (str(REQUEST_ALLOWANCE), REQUEST_ALLOWANCE), (" 7 ", 7),
 ])
 def test_a_readable_balance_within_the_allowance_is_kept(value: str, expected: int) -> None:
     assert remaining_requests({"x-ratelimit-remaining": value}) == expected
@@ -19,8 +19,8 @@ def test_a_malformed_header_is_unknown(value: str) -> None:
     assert remaining_requests({"x-ratelimit-remaining": value}) is None
 
 
-@pytest.mark.parametrize("value", ["-1", str(HOURLY_ALLOWANCE + 1), "500"])
-def test_a_balance_outside_the_hourly_allowance_is_unknown(value: str) -> None:
+@pytest.mark.parametrize("value", ["-1", str(REQUEST_ALLOWANCE + 1), "500"])
+def test_a_balance_outside_the_allowance_is_unknown(value: str) -> None:
     assert remaining_requests({"x-ratelimit-remaining": value}) is None
 
 

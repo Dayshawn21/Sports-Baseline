@@ -104,7 +104,7 @@ def _rate_limit_state(headers: Any) -> RateLimitState:
 
 
 def _quota_stop_reason(state: RateLimitState, min_remaining: int) -> str | None:
-    """Why the shared hourly quota allows no odds request, or None when one may be sent."""
+    """Why the shared quota allows no odds request, or None when one may be sent."""
     if state.remaining is None:
         return "Odds-API.io request balance unknown (x-ratelimit-remaining missing or unreadable)"
     if not can_request(state.remaining, min_remaining):

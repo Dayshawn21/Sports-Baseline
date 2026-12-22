@@ -16,11 +16,11 @@ python -m app.ingest.nhl_odds_io
 ```
 
 The default window is the next two days. `--days-ahead` accepts integers 1-14;
-`--min-requests-remaining` accepts 0-99 and defaults to 20. The command reads
+`--min-requests-remaining` accepts 0-99 and defaults to 40. The command reads
 `DATABASE_URL` and `ODDS_API_KEY` through Settings. It uses existing schema
 including migrations 0044 (provider) and 0049 (NHL); no new migration is needed.
 
-Dry run still makes provider requests and uses the shared hourly quota. It
+Dry run still makes provider requests and uses the shared request quota. It
 does not insert or commit. With no eligible stored games, either mode skips
 all provider calls and needs no odds key. Real runs append snapshots, including
 unchanged prices, so repeated successful runs create observation history.
@@ -64,10 +64,12 @@ update time. Inserts recheck the target sport, game type, status and start.
 
 ## Shared quota and failure behavior
 
-The existing account contract is 100 Odds-API.io requests/hour and two books
-shared with tennis and NFL. A run makes one ice-hockey event-discovery request,
-then one odds request per ten matched NHL games. A 16-game window costs three
-requests, about 24 daily at eight runs. NHL spends no The Odds API credits.
+The existing account contract is 100 Odds-API.io requests a window and two
+books shared with tennis and NFL ("Odds-API.io quota" in `docs/commands.md`
+says how to tell whether the window is an hour or a day). A run makes one
+ice-hockey event-discovery request, then one odds request per ten matched NHL
+games. A 16-game window costs three requests, about 24 daily at eight runs. NHL
+spends no The Odds API credits.
 
 Discovery is the bounded first request that obtains the remaining balance.
 Every later request must leave at least the configured floor. Unknown or

@@ -1,6 +1,6 @@
 """Odds-API.io game odds for any team sport, through a per-sport `OddsApiIoSource`.
 
-The free plan's hourly allowance is shared with tennis, so a run is one
+The free plan's request allowance is shared with tennis, so a run is one
 `/events` call plus one `/odds/multi` call per 10 matched games, is never
 retried, and stops before the balance reaches the floor. The key travels as an
 `apiKey` query parameter, so every failure is reduced to a safe category
