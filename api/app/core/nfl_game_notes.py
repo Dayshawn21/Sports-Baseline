@@ -7,8 +7,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from app.core.line_history import LineHistory, LineStep, line_history_steps
-
+from app.core.line_history import LineStep, line_history_steps  # noqa: F401 (re-exported)
 from app.core.nfl_availability import (
     DEPTH_DEMOTED,
     DEPTH_NEW,

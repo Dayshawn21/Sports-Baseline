@@ -75,6 +75,7 @@ forward, never on the 2025 holdout again.
 **File:** .gitattributes:9; api/tests/test_tennis_elo_identities.py:177
 **Found:** 2026-11-06 by /audit (scope: current; lenses: all)
 **Why it matters:**
+
 - Git only applies a new `eol` attribute when it writes the file. In an existing Windows checkout (the main `C:\dev\SportAppV2` and the sibling worktrees), a merge rewrites `tennis_elo_identities.csv` but leaves an unchanged `tennis_elo_local_overrides.csv` as CRLF.
 - There, the new LF test and the committed-pin test fail, and any pins derived on that checkout would be wrong again. CI on Linux is unaffected.
 **Suggested fix:** after merging, delete both registry CSVs in each existing checkout and run `git checkout --` on them. The data README already says to re-check them out before deriving pins.
@@ -266,4 +267,3 @@ forward, never on the 2025 holdout again.
 **Why it matters:** `build_match_detail` reuses `assemble_games`, so every uncached `GET /soccer/matches/{id}` (default rate bucket, no `SerialBuildCache`) reads every final REG match of that season across all five leagues (up to about 1,900 rows at season end) to compute two records the match page deliberately does not display. The spec chose this reuse ("The match detail reuses the slate game, so it carries them too"), and the read is bounded by one season, so this is a lead, not a defect: no timing was measured, and at 512 MB with the default limit it is unlikely to matter.
 **Suggested fix:** None now. If match-page latency shows up, filter `get_final_results` by the match's competition as well as season, or reuse the slate cache's records for that date. No current requirement is lost.
 **Resolution:** Re-examined 2026-12-02 by /audit independent (target 3276f8e7): still a lead with no timing evidence. Also noted: with prices hidden, `build_match_detail` still runs `get_latest_three_way` through `assemble_games` and then drops the market, one more small indexed read per uncached request. Neither changes what is served. Status stays unverified. Re-examined 2026-12-03 by /audit independent (target 87cecb72, 23g1): `get_final_results` filters by season only, so MLS rows now join that read wherever the season numbers coincide (MLS 2026 adds about 510 rows to a 2026-27 European match page, and the reverse). Records stay correct because `team_records` keys on competition; the read grows by roughly a quarter. Still no timing evidence; status stays unverified.
-

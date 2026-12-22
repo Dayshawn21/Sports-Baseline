@@ -17,7 +17,6 @@ from typing import Mapping
 
 import httpx
 
-from app.config import settings
 from app.core.nfl_odds import match_scheduled_game
 from app.core.nfl_prop_odds import parse_yes_no_props
 from app.core.nfl_resolution import (

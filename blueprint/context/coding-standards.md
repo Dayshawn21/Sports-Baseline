@@ -147,7 +147,7 @@ real browser, external API calls. Verify those by running the app.
 The gate is the `Verify` command in `AGENTS.md`, run from the repo root with
 the API venv active:
 
-- `npm --prefix web run verify && cd api && python -m pytest`
+- `npm --prefix web run verify && cd api && python -m ruff check . && python -m pytest`
 
 `.github/workflows/verify.yml` runs the same command on every pull request and
 push to `master`, beside a gitleaks secret scan (exceptions live in
@@ -156,6 +156,8 @@ the pieces separately:
 
 - `cd web && npm run build` (runs `tsc -b`, so it typechecks too)
 - `cd web && npm run test`
+- `cd web && npm run lint` and `npm run lint:md`
+- `cd api && python -m ruff check .`
 - `cd api && pytest`
 
 ## Code Quality

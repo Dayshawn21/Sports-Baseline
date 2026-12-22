@@ -698,7 +698,6 @@ async def get_player_match_history_batch(
         player_results[r[0]].append((r[1], r[2]))  # (winner_id, surface)
 
     result: dict[int, dict] = {}
-    default_history = {"rest_days": None, "experience": 0.0, "matches_10d": 0.0, "matches_30d": 0.0, "streak": 0.0, "last_surface": None}
     for pid in player_ids:
         agg = agg_data.get(pid)
         rest_days = None

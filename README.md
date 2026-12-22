@@ -8,14 +8,14 @@ projections. It then grades those projections against the betting market,
 so an edge is measured rather than assumed. An AI assistant, Ask Lineform,
 answers questions about that data in plain English.
 
-**Live demo:** https://sportapp-web-7v3r.onrender.com
+**Live demo:** <https://sportapp-web-7v3r.onrender.com>
 (read-only; anyone can browse every page)
-**How it works:** https://sportapp-web-7v3r.onrender.com/#/how-it-works
+**How it works:** <https://sportapp-web-7v3r.onrender.com/#/how-it-works>
 
 **At a glance**
 
 - Four sports (tennis, NFL, NBA, NHL) on one FastAPI and React codebase,
-  with 58 Alembic migrations on Neon Postgres.
+  with 61 Alembic migrations on Neon Postgres.
 - About 6,800 pytest and 1,900 Vitest tests, run in CI on every push.
 - Ask Lineform: a hand-written Claude tool loop over six live-data tools,
   plus `search_docs`, which retrieves Lineform's own docs from pgvector. The
@@ -204,7 +204,7 @@ The live track records:
 - **Ask Lineform:** `POST /ask` in the API, streaming over SSE. The tools
   live in `app/services/ask/` and the cost math in `app/core/ask_cost.py`.
   It is off unless `ASK_ENABLED` is set.
-- **Database:** PostgreSQL on Neon, with 58 Alembic migrations, and
+- **Database:** PostgreSQL on Neon, with 61 Alembic migrations, and
   pgvector for the retrieval chunks.
 - **Ingest:** standalone `python -m app.ingest.<name>` jobs, scheduled in
   GitHub Actions. The hosted API runs no cron jobs.
@@ -213,7 +213,7 @@ The live track records:
   512 MB instance are precomputed by the scheduled jobs and served from
   the database. That covers the NFL slate (up to 18 MB of JSON a week) and
   the NFL prop-line grading.
-- **CI:** [`verify.yml`](.github/workflows/verify.yml) runs the typecheck,
+- **CI:** [`verify.yml`](.github/workflows/verify.yml) runs the linters, typecheck,
   both test suites and the build, plus a pinned gitleaks secret scan, on
   every push and pull request.
 
@@ -278,7 +278,7 @@ npm run dev                                 # http://localhost:3001, proxies /ap
 active):
 
 ```bash
-npm --prefix web run verify && cd api && python -m pytest
+npm --prefix web run verify && cd api && python -m ruff check . && python -m pytest
 ```
 
 ## Repo map

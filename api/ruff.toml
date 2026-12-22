@@ -1,0 +1,19 @@
+target-version = "py311"
+
+[lint]
+# Rules that catch mistakes, not style. Widen deliberately, one family at a time.
+select = ["E4", "E7", "E9", "F"]
+ignore = [
+    "E701", # one-line `if x: return y` is used on purpose in test fakes
+    "E731",
+    "E741",
+]
+
+[lint.per-file-ignores]
+# Applied migrations are never edited.
+"app/db/migrations/versions/*" = ["F401"]
+# Pytest fixtures imported from tests/helpers look redefined by the argument that uses them.
+"tests/test_ask_loop.py" = ["F811"]
+"tests/test_ask_route.py" = ["F811"]
+"tests/test_tennis_elo_identities.py" = ["F811"]
+"tests/test_tennis_elo_ingest.py" = ["F811"]

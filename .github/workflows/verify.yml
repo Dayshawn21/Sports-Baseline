@@ -49,7 +49,7 @@ jobs:
         run: pip install -r api/requirements.txt
 
       - name: Verify
-        run: npm --prefix web run verify && cd api && python -m pytest
+        run: npm --prefix web run verify && cd api && python -m ruff check . && python -m pytest
 
   secret-scan:
     name: Secret scan

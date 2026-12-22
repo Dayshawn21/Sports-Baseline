@@ -6,6 +6,7 @@ from datetime import date, datetime, timezone
 import httpx
 import pytest
 
+from app.config import settings
 from app.core.nfl_resolution import PlayerCandidate, Resolution, index_candidates
 from app.ingest import nfl_prop_odds
 from app.ingest.game_odds_the_odds_api import FetchFailure
@@ -99,7 +100,7 @@ def _patch_run(monkeypatch, remaining_after_events: int, odds_calls: list[str], 
     monkeypatch.setattr(nfl_prop_odds.httpx, "AsyncClient", lambda: _Client())
     monkeypatch.setattr(nfl_prop_odds, "_get", get)
     monkeypatch.setattr(nfl_prop_odds, "datetime", _FixedDatetime)
-    monkeypatch.setattr(nfl_prop_odds.settings, "the_odds_api_key", "test-key")
+    monkeypatch.setattr(settings, "the_odds_api_key", "test-key")
     monkeypatch.setattr(nfl_repo, "get_upcoming_games", games)
     monkeypatch.setattr(nfl_repo, "get_player_candidates", candidates)
     monkeypatch.setattr(sport_props, "get_player_aliases", aliases)
@@ -163,7 +164,7 @@ def test_a_failed_request_never_exposes_the_key(monkeypatch, caplog, fail_path: 
     monkeypatch.setattr(httpx, "AsyncClient", lambda *a, **k: original(*a, transport=httpx.MockTransport(handler), **k))
     monkeypatch.setattr(nfl_prop_odds, "SessionLocal", lambda: _Session())
     monkeypatch.setattr(nfl_prop_odds, "datetime", _FixedDatetime)
-    monkeypatch.setattr(nfl_prop_odds.settings, "the_odds_api_key", SECRET)
+    monkeypatch.setattr(settings, "the_odds_api_key", SECRET)
     monkeypatch.setattr(nfl_repo, "get_upcoming_games", games)
     monkeypatch.setattr(nfl_repo, "get_player_candidates", empty)
     monkeypatch.setattr(sport_props, "get_player_aliases", aliases)

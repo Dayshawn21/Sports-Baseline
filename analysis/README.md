@@ -156,7 +156,7 @@ notebook packages.
 | `tools/check_notebooks.py` | Pre-commit check for outputs and secrets |
 | `tools/run_notebook.py` | Runs a notebook on a clean kernel with `--param NAME=value` |
 | `week01-save-the-season.ipynb` | Week 1: can a 2-4 team still save its season? (run for DAL and PHI) |
-| `week01-real-or-lucky.ipynb` | Week 1: are the <team> as good as their record? (run for MIN) |
+| `week01-real-or-lucky.ipynb` | Week 1: are the `<team>` as good as their record? (run for MIN) |
 | `video/` | Remotion videos; `RealOrLucky` is data-driven, the others are hand-filled samples (see `video/README.md`) |
 | `fonts/` | Bundled Barlow Condensed, DM Sans and JetBrains Mono (OFL) |
 | `thumbnails/logo.png` | The logo; its blue `#09BDFE` is the one accent color |

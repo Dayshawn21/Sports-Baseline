@@ -8,7 +8,7 @@ import datetime as dt
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from app.core.slate_dates import adjacent_dates, slate_date
+from app.core.slate_dates import adjacent_dates, slate_date  # noqa: F401 (re-exported)
 
 
 @dataclass(frozen=True)

@@ -10,7 +10,6 @@ from app.core.odds import odds_are_stale
 from app.core.tennis_elo import (
     IDENTITY_CONTRACT, IdentityRegistry, TennisEloMatch, TennisEloRating, amendments_sha256, parse_amendments,
 )
-from app.repositories.players import Player
 from app.repositories import tennis_elo_comparison as comparison_repo
 from app.repositories.tennis_elo_comparison import AMENDMENT_KEYS, stored
 from app.repositories.tennis_elo_report import decode_comparison

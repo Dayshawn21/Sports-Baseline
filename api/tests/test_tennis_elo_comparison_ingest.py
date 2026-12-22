@@ -12,8 +12,7 @@ from app.ingest import tennis_elo as ratings
 from app.ingest import tennis_elo_comparison as ingest
 from app.ingest.predictions import MODELS_DIR
 from app.ml.registry import ModelRegistry
-from app.services.tennis.elo_comparison import ComparisonPlan, ExperimentConfig
-from app.repositories.tennis_elo_comparison import FreezeCycle
+from app.services.tennis.elo_comparison import ExperimentConfig
 from tests.helpers.tennis_elo_comparison import NOW, Registry, candidates, config
 
 

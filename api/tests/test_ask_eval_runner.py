@@ -8,7 +8,6 @@ import pytest
 
 from app.core.ask_cost import AskPrices
 from app.core.ask_eval import EvalCase, SourceExpectation, ToolExpectation
-from app.core.ask_messages import AskUsage
 from app.evals import ask as runner
 from app.services.ask import tools
 from app.services.ask.loop import AskOutcome, ToolCallRecord

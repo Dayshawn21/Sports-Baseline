@@ -928,7 +928,6 @@ async def run(
     from sqlalchemy import text
 
     from app.config import settings
-    from app.db.pool import SessionLocal
     from app.db.retry import run_in_session_with_retry
 
     api_key = (settings.livetennis_api_key or "").strip()

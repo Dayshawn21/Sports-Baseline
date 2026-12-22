@@ -1,7 +1,7 @@
 import asyncio
 from copy import deepcopy
 from dataclasses import replace
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from typing import cast
 
