@@ -1,0 +1,275 @@
+"""Tennis match, odds, prediction and head-to-head SQL against a real Postgres."""
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.repositories import matches, players, predictions
+from app.repositories.matches import MarketTotal
+from app.repositories.props import Prop
+from tests.postgres.seed import (
+    DAY, START, add_match, add_odds, add_player, add_prediction, before_start, count,
+)
+
+pytestmark = pytest.mark.anyio
+
+
+async def _pair(db: AsyncSession) -> tuple[int, int]:
+    return await add_player(db, "Ana One"), await add_player(db, "Bea Two")
+
+
+async def test_a_second_upsert_updates_the_match_and_keeps_what_the_feed_left_blank(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    first = await matches.upsert_match(
+        db, "k1", DAY, "atp", ana, bea, surface="clay", p1_rank=4, start_utc=START, livetennis_id=77)
+    second = await matches.upsert_match(
+        db, "k1", DAY + timedelta(days=1), "atp", ana, bea, status="completed", winner_id=bea, score="4-6 4-6")
+
+    assert second == first
+    assert await count(db, "matches") == 1
+    match, meta = await matches.get_match(db, first)
+    assert (match.match_date, match.status, match.winner_id, meta.score) == (
+        DAY + timedelta(days=1), "completed", bea, "4-6 4-6")
+    assert (match.tour, match.surface, match.p1_rank, match.livetennis_id) == ("ATP", "clay", 4, 77)
+
+
+async def test_a_match_whose_key_changed_takes_its_provider_id_from_the_old_row(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    old = await matches.upsert_match(db, "old", DAY, "ATP", ana, bea, livetennis_id=77)
+    new = await matches.upsert_match(db, "new", DAY, "ATP", ana, bea, livetennis_id=77)
+
+    assert (await matches.get_match(db, old))[0].livetennis_id is None
+    assert (await matches.get_match(db, new))[0].livetennis_id == 77
+
+
+async def test_a_forked_player_hands_over_the_provider_id(db: AsyncSession) -> None:
+    fork = await players.upsert_player(db, "A. One", "ATP", livetennis_id=9)
+    real = await players.upsert_player(db, "Ana One", "ATP", livetennis_id=9)
+
+    assert (await players.get_player_by_id(db, fork)).livetennis_id is None
+    assert (await players.get_player_by_id(db, real)).livetennis_id == 9
+
+
+async def test_a_player_resolves_by_accent_free_name_then_by_alias(db: AsyncSession) -> None:
+    ana = await add_player(db, "Ána One")
+    await players.upsert_alias(db, ana, "A. Uno", "manual")
+
+    assert (await players.resolve_player(db, "ANA  one", "atp")).id == ana
+    assert (await players.resolve_player(db, "a. uno", "atp")).id == ana
+    assert await players.resolve_player(db, "Ana One", "wta") is None
+
+
+async def test_the_latest_elo_is_by_date_and_a_rerun_replaces_that_date(db: AsyncSession) -> None:
+    ana = await add_player(db, "Ana One")
+    await players.upsert_elo(db, ana, DAY, 2000, 2010, 1990, None)
+    await players.upsert_elo(db, ana, DAY - timedelta(days=7), 1800, None, None, None)
+    await players.upsert_elo(db, ana, DAY, 2005, 2015, 1995, 1900)
+
+    latest = await players.get_latest_elo(db, ana)
+    assert (latest.as_of_date, latest.elo, latest.elo_hard, latest.elo_clay, latest.elo_grass) == (
+        DAY, 2005, 2015, 1995, 1900)
+    assert await count(db, "player_elo") == 2
+
+
+async def test_current_odds_are_the_newest_run_and_draftkings_settles_a_tie(db: AsyncSession) -> None:
+    match_id = await add_match(db, "k1", *await _pair(db))
+    await add_odds(db, match_id, "DraftKings", -200, 170, before_start(hours=9))
+    await add_odds(db, match_id, "FanDuel", -120, 100, before_start(hours=1))
+    await add_odds(db, match_id, "DraftKings", -130, 110, before_start(hours=1))
+    await add_odds(db, match_id, "Betfair Exchange", -125, 105, before_start(hours=1))
+    await add_odds(db, match_id, "DraftKings", -110, -110, START, market="total_games", line=22.5)
+
+    single = await matches.get_latest_odds(db, match_id)
+    batch = await matches.get_latest_odds_batch(db, [match_id])
+    every = await matches.get_all_market_odds_batch(db, [match_id])
+
+    for odds in (single, batch[match_id], every[match_id]["moneyline"]):
+        assert (odds["book"], odds["p1_odds"], odds["p2_odds"]) == ("DraftKings", -130, 110)
+    assert float(every[match_id]["total_games"]["line"]) == 22.5
+
+
+async def test_odds_history_stops_at_the_start_unless_the_start_is_unknown(db: AsyncSession) -> None:
+    match_id = await add_match(db, "k1", *await _pair(db))
+    await add_odds(db, match_id, "FanDuel", -120, 100, START)
+    await add_odds(db, match_id, "FanDuel", -130, 110, before_start(hours=2))
+
+    capped = await matches.get_odds_history(db, match_id, "moneyline", START)
+    everything = await matches.get_odds_history(db, match_id, "moneyline", None)
+
+    assert [row.p1_odds for row in capped] == [-130]
+    assert [row.p1_odds for row in everything] == [-130, -120]
+
+
+async def test_h2h_is_one_row_per_pair_and_surface_whichever_way_round_it_is_written(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    await matches.upsert_h2h(db, ana, bea, 1, 0)
+    await matches.upsert_h2h(db, bea, ana, 2, 5)
+    await matches.upsert_h2h(db, ana, bea, 3, 1, surface="clay")
+
+    # A NULL surface must conflict with itself, which only NULLS NOT DISTINCT gives.
+    assert await count(db, "h2h") == 2
+    assert await matches.get_h2h(db, ana, bea) == {"p1_wins": 5, "p2_wins": 2}
+    assert await matches.get_h2h(db, bea, ana) == {"p1_wins": 2, "p2_wins": 5}
+    assert await matches.get_h2h(db, bea, ana, "clay") == {"p1_wins": 1, "p2_wins": 3}
+    assert await matches.get_h2h(db, ana, bea, "grass") == {"p1_wins": 0, "p2_wins": 0}
+    assert await matches.get_h2h_batch(db, [(bea, ana, None), (ana, bea, "clay")]) == {
+        (bea, ana, None): {"p1_wins": 2, "p2_wins": 5},
+        (ana, bea, "clay"): {"p1_wins": 3, "p2_wins": 1},
+    }
+
+
+async def test_match_history_counts_only_finished_matches_before_the_date(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+
+    async def played(key: str, days_ago: int, winner: int | None, surface: str, status: str = "completed") -> None:
+        # Alternate sides, so a query reading only p1 would miss half of them.
+        sides = (ana, bea) if days_ago % 2 else (bea, ana)
+        await add_match(db, key, *sides, day=DAY - timedelta(days=days_ago), status=status,
+                        winner=winner, surface=surface)
+
+    await played("today", 0, bea, "grass")
+    await played("cancelled", 1, None, "grass", status="cancelled")
+    await played("d3", 3, ana, "clay")
+    await played("d10", 10, ana, "hard")
+    await played("d11", 11, bea, "hard")
+    await played("d30", 30, ana, "hard")
+    await played("d31", 31, ana, "hard")
+
+    expected = {"rest_days": 3.0, "experience": 5.0, "matches_10d": 2.0, "matches_30d": 4.0,
+                "streak": 2.0, "last_surface": "clay"}
+    assert await matches.get_player_match_history(db, ana, DAY) == expected
+    batch = await matches.get_player_match_history_batch(db, [ana, bea], DAY)
+    assert batch == {ana: expected, bea: {**expected, "streak": -2.0}}
+
+
+async def test_recent_results_are_the_newest_few_told_from_each_players_side(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    for days_ago, score in ((3, "6-1 6-2"), (2, "6-3 6-4"), (1, "7-5 6-0")):
+        await add_match(db, f"d{days_ago}", ana, bea, day=DAY - timedelta(days=days_ago),
+                        status="completed", winner=ana, score=score)
+
+    recent = await matches.get_recent_completed_matches(db, [ana, bea], DAY, limit=2)
+
+    assert [(r.opponent_name, r.score, r.result) for r in recent[ana]] == [
+        ("Bea Two", "7-5 6-0", "W"), ("Bea Two", "6-3 6-4", "W")]
+    assert [(r.opponent_name, r.score, r.result) for r in recent[bea]] == [
+        ("Ana One", "5-7 0-6", "L"), ("Ana One", "3-6 4-6", "L")]
+
+
+async def test_a_prop_links_to_the_nearest_unplayed_match_within_twelve_hours(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    await add_match(db, "finished", ana, bea, start=START, status="completed", winner=ana)
+    await add_match(db, "no-start", ana, bea, start=None)
+    far = await add_match(db, "far", ana, bea, start=START + timedelta(hours=12))
+    near = await add_match(db, "near", bea, ana, start=START + timedelta(hours=2))
+
+    assert await matches.find_match_for_player(db, ana, DAY, START) == near
+    # 12h away still links; a minute more does not, and only the undated match is left.
+    assert await matches.find_match_for_player(db, ana, DAY, START + timedelta(hours=24)) == far
+    late = await matches.find_match_for_player(db, ana, DAY, START + timedelta(hours=24, minutes=1))
+    assert (await matches.get_match(db, late))[0].match_key == "no-start"
+
+
+async def test_the_next_match_prefers_a_live_one_then_the_earliest(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    await add_match(db, "past", ana, bea, day=DAY - timedelta(days=1), start=before_start(days=1))
+    await add_match(db, "later", ana, bea, start=START + timedelta(hours=5))
+    sooner = await add_match(db, "sooner", bea, ana, start=START)
+    upcoming = await matches.get_next_match(db, ana, DAY)
+    assert (upcoming.match_id, upcoming.opponent_name) == (sooner, "Bea Two")
+
+    live = await add_match(db, "live", ana, bea, start=START + timedelta(hours=9), status="live")
+    assert (await matches.get_next_match(db, ana, DAY)).match_id == live
+
+
+async def test_the_pre_start_market_ignores_prices_from_after_the_start(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    match_id = await add_match(db, "k1", ana, bea, status="completed", winner=ana, score="6-4 6-4", best_of=None)
+    await add_odds(db, match_id, "FanDuel", -150, 130, before_start(hours=2))
+    await add_odds(db, match_id, "FanDuel", -900, 600, START)
+    await add_odds(db, match_id, "FanDuel", -105, -115, before_start(hours=2), market="total_games", line=22.5)
+    await add_odds(db, match_id, "FanDuel", -110, -110, before_start(hours=1), market="total_games", line=9.5)
+    await add_odds(db, match_id, "DraftKings", -110, -110, before_start(hours=1), market="total_games", line=23.5)
+    await add_odds(db, match_id, "FanDuel", -110, -110, START, market="total_games", line=30.5)
+    unpriced = await add_match(db, "k2", ana, bea, status="completed", winner=ana, score="6-0 6-0")
+    await add_odds(db, unpriced, "FanDuel", -150, 130, before_start(hours=2))
+
+    rows = await matches.get_pre_start_market_matches(db, DAY, DAY + timedelta(days=1), "FANDUEL")
+
+    assert [(r.match_id, r.best_of, r.p1_odds, r.p2_odds, r.total_line, r.over_odds, r.under_odds) for r in rows] == [
+        (match_id, 3, -150, 130, 22.5, -105, -115)]
+    assert await matches.get_pre_start_market_matches(db, DAY - timedelta(days=1), DAY, "fanduel") == []
+
+
+async def test_the_stored_prediction_is_the_last_before_the_start_with_the_price_it_saw(db: AsyncSession) -> None:
+    match_id = await add_match(db, "k1", *await _pair(db))
+    await add_prediction(db, match_id, 0.40, before_start(hours=9))
+    await add_prediction(db, match_id, 0.60, before_start(hours=3))
+    await add_prediction(db, match_id, 0.99, START)
+    await add_odds(db, match_id, "DraftKings", -150, 130, before_start(hours=4))
+    await add_odds(db, match_id, "FanDuel", None, 120, before_start(hours=3.5))
+    await add_odds(db, match_id, "DraftKings", -300, 250, before_start(hours=2))
+
+    stored = await predictions.get_prestart_prediction(db, match_id, START)
+
+    assert (stored.p1_ensemble_prob, stored.p1_odds, stored.p2_odds) == (0.60, -150, 130)
+    assert (stored.ensemble_weights, stored.quality_flags) == ({}, [])
+
+
+async def test_grading_takes_the_close_from_the_same_book_across_its_rename(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    match_id = await add_match(db, "k1", ana, bea, status="completed", winner=bea, score="4-6 4-6")
+    await add_match(db, "unpredicted", ana, bea, status="completed", winner=ana, score="6-0 6-0")
+    await add_prediction(db, match_id, 0.60, before_start(hours=3))
+    await add_prediction(db, match_id, 0.99, START)
+    await add_odds(db, match_id, "betonline.ag", 100, -100, before_start(hours=4))
+    await add_odds(db, match_id, "Bet365", 300, -300, before_start(hours=1))
+    await add_odds(db, match_id, "DraftKings", -900, 900, before_start(minutes=5))
+    await add_odds(db, match_id, "Bet365", -900, 900, START + timedelta(minutes=1))
+
+    [graded] = await predictions.get_graded_predictions(db)
+
+    assert (graded.match_id, graded.p1_won, graded.ensemble_prob) == (match_id, False, 0.60)
+    assert graded.market_book == "betonline.ag"
+    assert graded.market_prob == pytest.approx(0.5)
+    # +300 implies 25% and -300 implies 75%, so there is no margin to remove.
+    assert graded.closing_market_prob == pytest.approx(0.25)
+
+
+async def test_a_version_prefix_matches_its_underscore_literally(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    wanted = await add_match(db, "k1", ana, bea)
+    other = await add_match(db, "k2", ana, bea)
+    await add_prediction(db, wanted, 0.5, START, version="v4_beta")
+    await add_prediction(db, other, 0.5, START, version="v4xbeta")
+
+    assert await predictions.get_match_ids_with_model_prefix(db, "v4_") == {wanted}
+
+
+async def test_a_shadow_pairs_only_with_the_served_prediction(db: AsyncSession) -> None:
+    match_id = await add_match(db, "k1", *await _pair(db))
+    early = await add_prediction(db, match_id, 0.40, before_start(hours=9))
+    served = await add_prediction(db, match_id, 0.60, before_start(hours=3))
+    await predictions.insert_prediction_shadow(db, early, "v4+s", 0.11)
+    await predictions.insert_prediction_shadow(db, served, "v4+s", 0.66)
+    await predictions.insert_prediction_shadow(db, served, "v4+other", 0.22)
+    # Same suffix, but the shadow of another served version.
+    await predictions.insert_prediction_shadow(db, served, "v3+s", 0.33)
+
+    [row] = await predictions.get_shadow_check_rows(db, START, "+s")
+
+    assert (row.match_id, row.ensemble_prob, row.shadow_prob) == (match_id, 0.60, 0.66)
+
+
+async def test_the_main_total_is_the_freshest_full_match_line(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    match_id = await add_match(db, "k1", ana, bea)
+    prop = Prop(1, ana, "Ana One", match_id, "prizepicks", "Aces", 5, None, START, START)
+    await add_odds(db, match_id, "DraftKings", -110, -110, before_start(hours=9), market="total_games", line=21.5)
+    await add_odds(db, match_id, "FanDuel", -120, 100, before_start(hours=1), market="total_games", line=22.5)
+    await add_odds(db, match_id, "FanDuel", -120, 100, START, market="total_games", line=9.5)
+
+    assert await matches.get_market_totals(db, [prop]) == {match_id: MarketTotal(22.5, -120, 100)}
+    assert await matches.get_opponent_ids(db, [prop]) == {(ana, match_id): bea, (bea, match_id): ana}

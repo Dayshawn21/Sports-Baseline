@@ -21,9 +21,22 @@ jobs:
     name: Verify
     runs-on: ubuntu-latest
 
+    services:
+      # Empty and thrown away with the job; tests/postgres builds its schema.
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-retries 10
+
     env:
-      # Settings requires a URL at import; no test connects, so no secret is needed.
+      # Settings requires a URL at import; no test connects to it, so no secret is needed.
       DATABASE_URL: postgresql://localhost/ci
+      TEST_DATABASE_URL: postgresql://postgres@localhost:5432/postgres
 
     steps:
       - uses: actions/checkout@v7

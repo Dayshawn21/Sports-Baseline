@@ -51,7 +51,8 @@ pull requests and pushes to `master`, with `contents: read` only. `/ci` owns
 changes to it; never invent a check just to fill the command.
 
 It has two jobs, `verify` (with a password-free dummy `DATABASE_URL`, since no
-test connects) and `secret-scan` (a pinned, checksum-verified gitleaks). Rename
+test connects to it, and a throwaway Postgres service for `tests/postgres`) and
+`secret-scan` (a pinned, checksum-verified gitleaks). Rename
 neither job without updating any ruleset that requires it. A failing check does
 not stop a push; GitHub push protection does.
 
@@ -99,6 +100,10 @@ Two apps, two command sets. Paths are relative to the repo root.
 - Dev server: `uvicorn app.main:app --reload` (<http://127.0.0.1:8000>)
 - Install: `pip install -r requirements.txt`
 - Test: `pytest`
+- SQL tests: `pytest tests/postgres` with `TEST_DATABASE_URL` naming an empty
+  Postgres 15+ (with pgvector) on this machine; skipped without it. They build
+  the schema with Alembic and roll every test back. Any other host is refused,
+  so they never reach the shared database.
 - Lint: `python -m ruff check .` (rules in `api/ruff.toml`)
 - Migrate: `alembic upgrade head`
 - New migration: `alembic revision -m "description"`
