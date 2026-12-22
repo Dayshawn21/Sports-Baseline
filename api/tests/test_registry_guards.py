@@ -8,7 +8,6 @@ existed to replace. Absent metadata now disqualifies a bundle rather than excusi
 
 import json
 
-import pytest
 
 from app.ml.registry import MIN_TRAINING_ROWS, ModelRegistry
 

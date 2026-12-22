@@ -52,7 +52,6 @@ export function startTimes(starts: readonly (string | null | undefined)[]): numb
 }
 
 const HOUR_MS = 60 * 60 * 1000
-const DAY_MS = 24 * HOUR_MS
 
 /** How old a stale fetch is, to the nearest unit, so Tuesday afternoon reads "6 days old" on Monday morning. */
 export function oddsAgeLabel(fetchedMs: number, now: number): string {

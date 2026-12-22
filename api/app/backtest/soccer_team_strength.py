@@ -17,7 +17,6 @@ import sys
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from math import log
 from pathlib import Path
 
 from app.backtest.soccer_closing_lines import DATA_DIR, ClosingRow, join_closing_rows, load_files, run_count

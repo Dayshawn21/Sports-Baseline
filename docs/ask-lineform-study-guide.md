@@ -46,7 +46,7 @@ against the visitor's 20/day limit. The system prompt tells Claude to use only
 tool data, never call NBA/NFL numbers picks, and only link to URLs the tools
 returned.
 
-```
+```text
  Browser (React)                       FastAPI (api/)                         Anthropic
  ---------------                       --------------                         ---------
  AskDrawer.tsx
@@ -93,7 +93,7 @@ the draft and calls `send()` from `useAskSession` (`web/src/hooks/useAskSession.
 `{type: 'start'}` to `askReducer` (`web/src/utils/askSession.ts`), then calls
 `streamAsk()` (`web/src/api/ask.ts`). That does:
 
-```
+```text
 POST {API_BASE}/ask
 Content-Type: application/json
 Accept: text/event-stream
@@ -253,7 +253,7 @@ renders as plain text.
 
 What the wire looks like, start to finish:
 
-```
+```text
 event: text
 data: {"delta":"Let me check tonight's rebounds board."}
 
@@ -594,7 +594,7 @@ docstring).
 The hold is a worst case, from `max_question_cost_usd()` in
 `api/app/core/ask_cost.py`:
 
-```
+```text
 per request = 20,000 input tokens * max(input price, cache-write price)
             + max_tokens (2048) * output price
 searches    = 3 searches * 200 query tokens * embedding price

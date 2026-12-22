@@ -21,11 +21,12 @@ def _packages(path: Path) -> set[str]:
     return names
 
 
-def test_the_hosted_install_leaves_out_scikit_learn_and_pytest():
+def test_the_hosted_install_leaves_out_scikit_learn_and_dev_tools():
     hosted = _packages(API_DIR / "requirements-api.txt")
 
     assert "scikit-learn" not in hosted
     assert "pytest" not in hosted
+    assert "ruff" not in hosted
     assert {"fastapi", "lightgbm", "joblib", "pandas"} <= hosted
 
 
@@ -33,7 +34,7 @@ def test_the_full_install_is_the_hosted_one_plus_the_extras():
     text = (API_DIR / "requirements.txt").read_text(encoding="utf-8")
 
     assert "-r requirements-api.txt" in text.splitlines()
-    assert _packages(API_DIR / "requirements.txt") == {"scikit-learn", "pytest"}
+    assert _packages(API_DIR / "requirements.txt") == {"scikit-learn", "pytest", "ruff"}
 
 
 def test_no_model_bundle_needs_scikit_learn_to_load():

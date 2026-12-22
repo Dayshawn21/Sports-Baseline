@@ -85,17 +85,21 @@ Two apps, two command sets. Paths are relative to the repo root.
 
 ### Web (`web/`, npm)
 
-- Dev server: `npm run dev` (http://localhost:3001, proxies `/api` to the API)
+- Dev server: `npm run dev` (<http://localhost:3001>, proxies `/api` to the API)
 - Build: `npm run build` (runs `tsc -b` first, so this typechecks too)
 - Preview production build: `npm run preview`
 - Test: `npm run test` (Vitest, single run)
 - Test watch: `npm run test:watch`
+- Lint: `npm run lint` (ESLint; existing warnings are capped by `--max-warnings`,
+  so lower the cap when you fix one)
+- Lint live docs: `npm run lint:md` (markdownlint, from `.markdownlint-cli2.jsonc`)
 
 ### API (`api/`, pip + venv)
 
-- Dev server: `uvicorn app.main:app --reload` (http://127.0.0.1:8000)
+- Dev server: `uvicorn app.main:app --reload` (<http://127.0.0.1:8000>)
 - Install: `pip install -r requirements.txt`
 - Test: `pytest`
+- Lint: `python -m ruff check .` (rules in `api/ruff.toml`)
 - Migrate: `alembic upgrade head`
 - New migration: `alembic revision -m "description"`
 
@@ -136,12 +140,13 @@ Full notes, guardrails and the SSE contract: `docs/commands.md`.
 
 ### Verify (both apps, from the repo root)
 
-- Verify: `npm --prefix web run verify && cd api && python -m pytest`
+- Verify: `npm --prefix web run verify && cd api && python -m ruff check . && python -m pytest`
 
-Web typecheck, web tests and web build, then the API tests. This is the one
+Web lint, docs lint, web typecheck, web tests and web build, then the API lint
+and tests. This is the one
 automated gate (see Automatic verification). Locally, `python` must be the API
 venv (activate `api/.venv` first, or run `.venv\Scripts\python.exe -m pytest`
-from `api/`). No lint command is configured.
+from `api/`). No formatter is configured.
 
 ### Deploy (Render, 37d)
 

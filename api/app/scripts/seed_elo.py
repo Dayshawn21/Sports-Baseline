@@ -14,7 +14,6 @@ import logging
 import sys
 from pathlib import Path
 
-from sqlalchemy.ext.asyncio import AsyncSession
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
@@ -26,7 +25,6 @@ OLD_ELO_DIR = Path(__file__).parent.parent.parent.parent.parent / "SportApp" / "
 
 
 async def main() -> None:
-    from app.config import settings
     from app.db.pool import SessionLocal
     from app.ingest.elo import ingest_from_csv
 

@@ -1,0 +1,12 @@
+{
+  // Live docs only. blueprint/history and blueprint/reference are saved evidence,
+  // and .claude, .agents and .impeccable hold tool-managed files.
+  "globs": ["*.md", "docs/**/*.md", "analysis/**/*.md", "api/**/*.md", "blueprint/*.md", "blueprint/context/*.md"],
+  "ignores": ["**/node_modules/**", "**/.venv/**", "docs/SportApp-Employer-Interview-Guide.md"],
+  "config": {
+    "MD001": false, // the findings ledger starts its entries at h3
+    "MD013": false, // line length
+    "MD036": false, // bold labels are used as lightweight subheads
+    "MD060": false // table pipe spacing
+  }
+}

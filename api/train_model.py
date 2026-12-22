@@ -274,7 +274,6 @@ async def export_training_data(output_path: Path) -> pd.DataFrame:
         p1_id, p2_id = int(m["p1_id"]), int(m["p2_id"])
         surface = (m["surface"] or None)
         surf_lower = (m["surface"] or "").lower()
-        tourn = (m["tournament"] or "").lower()
         feat: dict[str, Optional[float]] = {}
 
         # ── ELO, as of the match date ────────────────────────────────────────
@@ -450,7 +449,6 @@ def _walk_forward_cv(df: pd.DataFrame, features: list[str], params: dict,
                      n_folds: int = 5) -> list[dict]:
     """Walk-forward time-series cross-validation."""
     df = df.sort_values("match_date").reset_index(drop=True)
-    dates = df["match_date"].values
     total = len(df)
     fold_size = total // (n_folds + 1)
 

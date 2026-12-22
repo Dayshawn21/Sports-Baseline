@@ -43,7 +43,7 @@ import sys
 import time
 import unicodedata
 from datetime import date, datetime, timedelta
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 import requests
 from tenacity import Retrying, retry_if_exception_type, stop_after_attempt, wait_incrementing
@@ -51,6 +51,9 @@ from tenacity import Retrying, retry_if_exception_type, stop_after_attempt, wait
 from app.core.ta_slug import ta_slug
 from app.ingest.http_retry import log_retry, wait_retry_after
 from app.ingest.log_config import configure_ingest_logging
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger("player_stats_ingest")
 
@@ -783,11 +786,11 @@ async def run(
     ok = fail = skip = 0
     today = date.today()
 
-    for player_id, name, tour, ta_slug in players:
+    for player_id, name, tour, stored_slug in players:
         # Fetched outside any transaction: a retry must not spend another
         # TennisAbstract request, and the 429 backoff inside this call is exactly
         # what used to hold row locks open for minutes.
-        raw_rows = _fetch_matches(name, tour=tour or "", slug_override=ta_slug, today=today)
+        raw_rows = _fetch_matches(name, tour=tour or "", slug_override=stored_slug, today=today)
 
         if raw_rows is None:
             skip += 1

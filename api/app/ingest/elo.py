@@ -20,8 +20,7 @@ from typing import Any, Optional
 
 import pandas as pd
 import requests
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ingest.log_config import configure_ingest_logging
 
@@ -118,7 +117,7 @@ def _estimate_birth_date(age_decimal: float, as_of: dt.date) -> Optional[dt.date
 
 async def upsert_elo_dataframe(db: AsyncSession, df: pd.DataFrame, as_of: dt.date) -> int:
     """Upsert ELO snapshot into players + player_elo tables."""
-    from app.repositories.players import normalize_name, upsert_player, upsert_elo
+    from app.repositories.players import upsert_player, upsert_elo
 
     col_player = _col(df, "player", "player_name", "name")
     col_tour   = _col(df, "tour")

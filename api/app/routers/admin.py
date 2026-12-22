@@ -16,9 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.db.pool import get_db
 from app.repositories.players import (
-    get_latest_elo,
     get_player_by_id,
-    get_rolling_stats,
     update_ta_slug,
     upsert_elo,
 )

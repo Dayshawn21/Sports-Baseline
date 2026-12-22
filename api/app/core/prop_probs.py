@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 
-from app.core.poisson import over_under_probs, over_under_push_probs
+from app.core.poisson import over_under_push_probs
 from app.core.tennis_props import clamp
 
 _FANTASY_SCORE_STD_FLOOR = 7.0

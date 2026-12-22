@@ -2,9 +2,7 @@
 from datetime import datetime, timedelta, timezone
 from app.repositories.predictions import GradedPrediction
 from app.repositories.props import PrizePicksLineRow  # noqa: E402
-from app.services.tennis.track_record import build_line_settlement  # noqa: E402
 from app.repositories.prop_snapshots import GradedPropSnapshot  # noqa: E402
-from app.services.tennis.track_record import build_tier_grading  # noqa: E402
 
 
 MODEL = "ensemble-v1+lgbm-v6"

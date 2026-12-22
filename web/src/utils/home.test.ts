@@ -52,7 +52,6 @@ describe('todayStatus', () => {
 const source = (overrides: Partial<HomeSource> = {}): HomeSource => ({
   gameCount: 0, startsMs: [], propLines: null, gaps: [], moneyline: [], schedule: [], ...overrides,
 })
-const game = (key: string, title: string) => ({ key, title, when: '', startMs: 0, path: `/nba/game/${key}` })
 
 describe('gaps tabs', () => {
   const gap = (sport: HomeGap['sport'], key: string): HomeGap => ({

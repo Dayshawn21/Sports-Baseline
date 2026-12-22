@@ -157,7 +157,7 @@ def test_good_batch_is_committed_when_later_batch_fails(monkeypatch) -> None:
 def test_unrequested_ids_bad_records_and_unconfigured_books_do_not_hide_valid_siblings(monkeypatch) -> None:
     event = copy.deepcopy(EVENT)
     event["bookmakers"]["Pinnacle"] = event["bookmakers"]["Bet365"]
-    harness = Harness(monkeypatch, responses=[([None, {"id": "bad"}, {**EVENT, "id": 888}, event], "98")])
+    Harness(monkeypatch, responses=[([None, {"id": "bad"}, {**EVENT, "id": 888}, event], "98")])
     counts = asyncio.run(ingest.run(dry_run=True))
     assert counts["candidates"] == 6
     assert counts["malformed_event"] == 2
@@ -170,7 +170,7 @@ def test_unrequested_ids_bad_records_and_unconfigured_books_do_not_hide_valid_si
     {"status": "live"}, {"league": {"slug": "usa-ahl"}},
 ])
 def test_changed_response_identity_is_rejected(monkeypatch, changes) -> None:
-    harness = Harness(monkeypatch, responses=[([{**EVENT, **changes}], "98")])
+    Harness(monkeypatch, responses=[([{**EVENT, **changes}], "98")])
     counts = asyncio.run(ingest.run(dry_run=True))
     assert counts["candidates"] == 0
     assert counts["unrequested_or_changed_event"] == 1
@@ -217,7 +217,7 @@ def test_identical_duplicate_events_are_deduplicated() -> None:
 def test_conflicting_odds_responses_skip_the_event(monkeypatch) -> None:
     changed = copy.deepcopy(EVENT)
     changed["bookmakers"]["Bet365"][0]["odds"][0]["home"] = "1.80"
-    harness = Harness(monkeypatch, responses=[([EVENT, changed], "98")])
+    Harness(monkeypatch, responses=[([EVENT, changed], "98")])
     counts = asyncio.run(ingest.run(dry_run=True))
     assert counts["conflicting_event"] == 1 and counts["candidates"] == 0
 
@@ -225,7 +225,7 @@ def test_conflicting_odds_responses_skip_the_event(monkeypatch) -> None:
 def test_missing_event_book_and_market_coverage_are_explicit(monkeypatch) -> None:
     games, events = _slate(2)
     event = {**events[0], "bookmakers": {"FanDuel": [EVENT["bookmakers"]["FanDuel"][0]]}}
-    harness = Harness(monkeypatch, events=events, games=games, responses=[([event], "98")])
+    Harness(monkeypatch, events=events, games=games, responses=[([event], "98")])
     counts = asyncio.run(ingest.run(dry_run=True))
     assert counts["missing_event"] == 1
     assert counts["missing_book_draftkings"] == 1

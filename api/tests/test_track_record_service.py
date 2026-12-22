@@ -168,7 +168,6 @@ def test_no_rows_gives_empty_sections():
     assert grading.graded_at == GRADED_AT
 
 
-from app.repositories.props import PrizePicksLineRow  # noqa: E402
 from app.services.tennis.track_record import build_line_settlement  # noqa: E402
 
 
@@ -229,9 +228,8 @@ def test_a_unanimous_rate_gets_no_error_bar():
     assert row.signal == "neutral"
 
 
-from app.repositories.prop_snapshots import GradedPropSnapshot  # noqa: E402
 from app.services.tennis.track_record import build_tier_grading  # noqa: E402
-from tests.helpers.track_record_service import AS_OF, GRADED_AT, MODEL, _line, _row, _snap
+from tests.helpers.track_record_service import AS_OF, GRADED_AT, MODEL, _line, _row, _snap  # noqa: E402
 
 FRESH_DAY = datetime(2026, 9, 28, 13, 30, tzinfo=timezone.utc)
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date
 
 from app.core.regular_season_week import opening_night as opening_night
-from app.core.regular_season_week import regular_season_week as nba_week
+from app.core.regular_season_week import regular_season_week as nba_week  # noqa: F401 (re-exported)
 
 # ESPN season types: 1 preseason (never stored), 2 regular, 3 playoffs, 5 play-in.
 _GAME_TYPES = {2: "REG", 3: "PST", 5: "PIN"}

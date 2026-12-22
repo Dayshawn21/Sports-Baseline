@@ -77,6 +77,7 @@ contention, but independent sports jobs can overlap and do not reserve quota.
 HTTP errors (including 429), timeouts, malformed JSON and invalid top-level
 responses stop further requests without retry. Already accepted complete
 snapshots can commit before a later provider failure; the command still exits
+
 1. A quota-floor stop exits 75. Invalid CLI configuration exits 2. Missing
 events/books/markets are coverage gaps, not fabricated odds or a failed run.
 Database failure exits 1 and the transaction rolls back.

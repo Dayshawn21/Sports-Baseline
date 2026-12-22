@@ -6,5 +6,6 @@
 # the hosted API about 49 MB, so it stays out of requirements-api.txt.
 scikit-learn==1.8.0
 
-# Test
+# Test and lint
 pytest==9.0.3
+ruff==0.17.8
