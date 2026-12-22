@@ -6,6 +6,7 @@ import NbaPropBoardMarket from '~/components/nba/NbaPropBoardMarket'
 import { NbaSlateDigest } from '~/components/nba/NbaSlateDigest'
 import { MarketChips } from '~/components/props/MarketChips'
 import BoardFilterBar from '~/components/shared/BoardFilterBar'
+import BoardLegend from '~/components/shared/BoardLegend'
 import BoardRecordStrip from '~/components/shared/BoardRecordStrip'
 import ErrorState from '~/components/shared/ErrorState'
 import TableSkeleton from '~/components/shared/TableSkeleton'
@@ -43,7 +44,7 @@ export default function NbaPropBoardPage() {
   const ranking = useNbaModelRanking()
   const record = rankingBoardRecord('nba', ranking.data, recordStatus(ranking))
   if (board.isLoading) return <div className="page-shell nfl-slate nba-prop-board"><div className="page-container is-wide">
-    <TableSkeleton label="Loading NBA prop board..." columns={9} rowHeight={74} stackedRowHeight={175} variant="board" />
+    <TableSkeleton label="Loading NBA prop board..." columns={9} rowHeight={107} stackedRowHeight={250} variant="board" />
   </div></div>
   if (board.isError || !board.data) return <ErrorState error={board.error} onRetry={() => void board.refetch()} />
   const { date, previousDate, nextDate } = board.data
@@ -62,7 +63,7 @@ export default function NbaPropBoardPage() {
     <MarketChips chips={filtered.map(item => ({ value: item.market, label: nbaMarketLabel(item.market), count: item.rows.length }))}
       selected={shownMarket} onSelect={selectMarket} />
     {rowCount > 0 && <BoardFilterBar games={board.data.games} teams={teams} playerNames={players} filter={filter} onPlayers={onPlayers} onTeam={onTeam} onGames={onGames} />}
-    <p className="nba-prop-board__legend">Reference only, no picks. The strip above lists the day's largest gaps; rows below follow tip time, then player name, and are not ranked. Gaps are projection minus line; P(over) is served for eligible assists lines. Dates follow the Eastern game calendar; tip times are CT.</p>
+    <BoardLegend>The strip above lists the day's largest gaps; rows below follow tip time, then player name, and are not ranked. Gaps are projection minus line; P(over) is served for eligible assists lines. Dates follow the Eastern game calendar; tip times are CT.</BoardLegend>
     <div className="board-watch">
       <div>
         {gameCount === 0 ? <div className="nfl-empty">No NBA games on this date.</div>

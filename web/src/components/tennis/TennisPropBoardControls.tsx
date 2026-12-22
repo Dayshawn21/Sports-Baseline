@@ -1,4 +1,4 @@
-import { Switch } from 'antd'
+import { Select } from 'antd'
 import { MarketChips } from '~/components/props/MarketChips'
 import PageHead from '~/components/shared/PageHead'
 import PlayerPicker from '~/components/shared/PlayerPicker'
@@ -13,47 +13,29 @@ export function MarketPills({ categories, selected, onSelect }: { categories: Te
   return <MarketChips label="Tennis prop categories" selected={selected} onSelect={onSelect}
     chips={categories.map(category => ({
       value: category.market, label: marketTitle(category.market), count: category.rateable.length,
-      countText: `${category.rateable.length} rated / ${category.other.length} review`,
     }))} />
-}
-
-interface SegmentProps<T extends string> {
-  label: string
-  options: Array<{ value: T, label: string }>
-  value: T
-  onChange: (value: T) => void
-  disabledHint?: string
-}
-
-function Segment<T extends string>({ label, options, value, onChange, disabledHint }: SegmentProps<T>) {
-  return <div className="tennis-prop-seg" role="group" aria-label={label} title={disabledHint}>
-    {options.map(option => <button key={option.value} type="button" className={value === option.value ? 'is-selected' : ''} aria-pressed={value === option.value}
-      disabled={disabledHint !== undefined} onClick={() => onChange(option.value)}>{option.label}</button>)}
-  </div>
 }
 
 interface FilterProps {
   source: TennisPropSource
   filter: TennisContextFilter
-  showAll: boolean
   players: string[]
   playerNames: string[]
   onSource: (source: TennisPropSource) => void
   onFilter: (filter: TennisContextFilter) => void
-  onShowAll: (showAll: boolean) => void
   onPlayers: (players: string[]) => void
 }
 
-export function PropBoardFilters({ source, filter, showAll, players, playerNames, onSource, onFilter, onShowAll, onPlayers }: FilterProps) {
+export function PropBoardFilters({ source, filter, players, playerNames, onSource, onFilter, onPlayers }: FilterProps) {
   const lineType = lineTypeApplies(source)
-  return <section className="tennis-prop-filter-bar" aria-label="Tennis prop board filters">
+  return <section className="nfl-prop-filter-bar" aria-label="Tennis prop board filters">
     <PlayerPicker options={playerNames} value={players} onChange={onPlayers} />
-    <Segment label="Source" options={TENNIS_PROP_SOURCES} value={source} onChange={onSource} />
-    <Segment label="Tour" options={TENNIS_TOUR_FILTERS} value={filter.tour} onChange={tour => onFilter({ ...filter, tour })} />
-    <Segment label="Surface" options={TENNIS_SURFACE_FILTERS} value={filter.surface} onChange={surface => onFilter({ ...filter, surface })} />
-    <Segment label="Format" options={TENNIS_BEST_OF_FILTERS} value={filter.bestOf} onChange={bestOf => onFilter({ ...filter, bestOf })} />
-    <Segment label="PrizePicks line type" options={TENNIS_LINE_TYPE_FILTERS} value={lineType ? filter.lineType : 'default'}
-      onChange={value => onFilter({ ...filter, lineType: value })} disabledHint={lineType ? undefined : 'Line types are PrizePicks payout tiers; choose All or PrizePicks to use them'} />
-    <label className="tennis-prop-toggle"><Switch size="small" checked={showAll} onChange={onShowAll} aria-label="Include lines for review" /><span>Include lines for review</span></label>
+    <Select aria-label="Source" options={TENNIS_PROP_SOURCES} value={source} onChange={onSource} />
+    <Select aria-label="Tour" options={TENNIS_TOUR_FILTERS} value={filter.tour} onChange={tour => onFilter({ ...filter, tour })} />
+    <Select aria-label="Surface" options={TENNIS_SURFACE_FILTERS} value={filter.surface} onChange={surface => onFilter({ ...filter, surface })} />
+    <Select aria-label="Format" options={TENNIS_BEST_OF_FILTERS} value={filter.bestOf} onChange={bestOf => onFilter({ ...filter, bestOf })} />
+    <Select aria-label="PrizePicks line type" options={TENNIS_LINE_TYPE_FILTERS} value={lineType ? filter.lineType : 'default'} disabled={!lineType}
+      title={lineType ? undefined : 'Line types are PrizePicks payout tiers; choose All sources or PrizePicks to use them'}
+      onChange={value => onFilter({ ...filter, lineType: value })} />
   </section>
 }

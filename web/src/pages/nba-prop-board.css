@@ -1,7 +1,1 @@
-.nba-prop-board__legend {
-  margin: var(--space-4) 0;
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1.6;
-}
-.nba-prop-board__rows { margin-top: var(--space-4); }
+.nba-prop-board__rows .nba-prop-table__note-line { padding: 0 0 8px; }

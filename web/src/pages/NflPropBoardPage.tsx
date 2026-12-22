@@ -6,6 +6,7 @@ import { NflLineOnlyTable } from '~/components/nfl/NflLineOnlyProps'
 import { NflMarketPills, NflPropBoardFilters, NflPropBoardHead } from '~/components/nfl/NflPropBoardControls'
 import { NflPropTable } from '~/components/nfl/NflPropTable'
 import { NflSlateDigest } from '~/components/nfl/NflSlateDigest'
+import BoardLegend from '~/components/shared/BoardLegend'
 import BoardRecordStrip from '~/components/shared/BoardRecordStrip'
 import ErrorState from '~/components/shared/ErrorState'
 import TableSkeleton from '~/components/shared/TableSkeleton'
@@ -13,7 +14,7 @@ import { useNflCurrentWeek, useNflSlate, useNflWeekLineOnlyProps } from '~/hooks
 import { useNflModelRanking } from '~/hooks/useNflModelTrackRecord'
 import { useRestoreOpenedRow } from '~/hooks/useRestoreOpenedRow'
 import { rankingBoardRecord, recordStatus } from '~/utils/boardRecord'
-import { formatKickoffTime, marketLabel } from '~/utils/nflLabels'
+import { formatKickoffDay, marketLabel } from '~/utils/nflLabels'
 import { buildNflPropBoard, filterNflBoardCategories, filterNflPropBoardGames } from '~/utils/nflPropBoard'
 import { slateDigest } from '~/utils/nflSlate'
 import { isTargetsReference } from '~/utils/nflTargets'
@@ -73,7 +74,7 @@ export default function NflPropBoardPage() {
   const record = rankingBoardRecord('nfl', ranking.data, recordStatus(ranking))
   if (currentWeek.isError && (season === null || week === null)) return <ErrorState error={currentWeek.error} onRetry={() => currentWeek.refetch()} />
   if (activeSeason === null || activeWeek === null) return <div className="page-shell nfl-slate nfl-prop-board"><div className="page-container is-wide">
-    <TableSkeleton label="Loading NFL prop board..." columns={6} rows={5} rowHeight={157} stackedRowHeight={221} variant="board" />
+    <TableSkeleton label="Loading NFL prop board..." columns={6} rows={5} rowHeight={67} stackedRowHeight={169} variant="board" />
   </div></div>
   return <div className="page-shell nfl-slate nfl-prop-board"><div className="page-container is-wide">
     <NflPropBoardHead season={activeSeason} week={activeWeek} games={availableGames.length}
@@ -85,17 +86,18 @@ export default function NflPropBoardPage() {
     <NflPropBoardFilters position={position} gameFilter={gameFilter} games={availableGames} showAll={showAll} showLineToggle={!otherCategory} players={players} playerNames={playerNames} team={team} teams={teams}
       onPosition={value => update({ position: value, market: null })} onGames={value => update({ games: value, team: teamAfterGames(team, value, availableGames) })} onShowAll={value => update({ showAll: value })}
       onPlayers={value => update({ players: value })} onTeam={value => update({ team: value })} />
+    <BoardLegend>Gaps are projection minus line, in the market's own units. Under each gap is the side of the line the projection falls on, not a bet to place, and the gap as a share of a typical line for that market. Trust describes data quality: Ready, Watch or Review, with the games in the sample. Rows follow kickoff, then player name, and are not ranked. Kickoff times are CT.</BoardLegend>
     <div className="board-watch">
       <div>
-        {slate.isLoading && <TableSkeleton label="Loading prop comparisons..." columns={6} rows={5} rowHeight={157} stackedRowHeight={221} variant="board" />}
+        {slate.isLoading && <TableSkeleton label="Loading prop comparisons..." columns={6} rows={5} rowHeight={67} stackedRowHeight={169} variant="board" />}
         {slate.isError && <ErrorState error={slate.error} onRetry={() => void slate.refetch()} />}
-        {lineOnly.isLoading && <TableSkeleton label="Loading other markets..." columns={6} rows={3} rowHeight={157} stackedRowHeight={221} variant="board" />}
+        {lineOnly.isLoading && <TableSkeleton label="Loading other markets..." columns={6} rows={3} rowHeight={67} stackedRowHeight={169} variant="board" />}
         {lineOnly.isError && <ErrorState error={lineOnly.error} onRetry={() => void lineOnly.refetch()} />}
         {noMatches && <div className="nfl-empty">No lines match these filters. Clear the search or choose another team or game.</div>}
         {!noMatches && otherCategory && <section className="nfl-prop-board__other" aria-label={`${marketLabel(otherCategory.market)} recent results`}>
           <p className="nfl-prop-table-empty">Recent results only. No model projection, edge, or ranking. Standard and alternate lines are shown together.</p>
           {otherCategory.games.map(({ game, group }) => <section key={game.gameId} className="nfl-prop-board__game" aria-label={`${game.awayTeam} at ${game.homeTeam}`}>
-            <h3 className="nfl-game-label"><Link to={`/nfl/game/${game.gameId}`}>{game.awayTeam} @ {game.homeTeam}</Link> · {formatKickoffTime(game.startUtc)}</h3>
+            <h3 className="nfl-game-label"><Link to={`/nfl/game/${game.gameId}`}>{game.awayTeam} @ {game.homeTeam}</Link>{game.startUtc && ` · ${formatKickoffDay(game.startUtc) ?? 'Kickoff not set'}`}</h3>
             <NflLineOnlyTable group={group} week={{ season: activeSeason, week: activeWeek }} />
           </section>)}
         </section>}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { NhlLineOnlyLine } from '~/types/nhl'
-import { nhlRowValues } from '~/utils/nhlBoardRows'
+import type { NhlLineOnlyLine, NhlProjection } from '~/types/nhl'
+import { nhlRowValues, sharedModelNotes } from '~/utils/nhlBoardRows'
 import { nhlPropListGroups } from '~/utils/nhlLineOnly'
 import { DASH } from '~/utils/propRows'
 
@@ -33,6 +33,26 @@ describe('nhlRowValues', () => {
   it('shows dashes when there is no projection', () => {
     const values = nhlRowValues(row([line({ projection: { modelVersion: 'nhl-reference-v1', value: null, gamesInSample: 2, gap: null, pOver: null, flags: ['few_prior_games'] } })]))
     expect(values).toMatchObject({ model: DASH, gap: DASH, pOver: DASH })
-    expect(values.modelNote).not.toBeNull()
+    expect(values.modelNotes).toEqual(['Too few games'])
+  })
+})
+
+describe('sharedModelNotes', () => {
+  const projection = (value: number | null, flags: NhlProjection['flags']): NhlProjection =>
+    ({ modelVersion: 'nhl-reference-v1', value, gamesInSample: 20, gap: null, pOver: null, flags })
+
+  it('lifts a note every shown projection carries, ignoring rows with no number', () => {
+    expect(sharedModelNotes([
+      projection(2.5, ['injury_context_stale']), projection(1.6, ['injury_listed', 'injury_context_stale']), projection(null, ['low_toi']),
+    ])).toEqual(['Injury report is stale'])
+  })
+
+  it('leaves notes on their rows when one projection lacks them', () => {
+    expect(sharedModelNotes([projection(2.5, ['injury_context_stale']), projection(1.6, [])])).toEqual([])
+  })
+
+  it('leaves a single projection and an empty board alone', () => {
+    expect(sharedModelNotes([projection(2.5, ['injury_context_stale']), projection(null, ['low_toi'])])).toEqual([])
+    expect(sharedModelNotes([])).toEqual([])
   })
 })

@@ -181,7 +181,7 @@ describe('nhlLogValue and nhlLogLabel', () => {
     expect(nhlLogValue('plus_minus', 2)).toBe('+2')
     expect(nhlLogValue('plus_minus', -1)).toBe('-1')
     expect(nhlLogValue('goals', null)).toBe('--')
-    expect(nhlLogLabel('shots_on_goal')).toBe('Shots on Goal')
+    expect(nhlLogLabel('shots_on_goal')).toBe('Shots on goal')
     expect(nhlLogLabel('unknown_market')).toBe('unknown_market')
   })
 })

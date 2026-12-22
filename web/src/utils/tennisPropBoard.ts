@@ -21,7 +21,7 @@ export interface TennisBoardCategory {
 }
 
 export const TENNIS_PROP_SOURCES: Array<{ value: TennisPropSource, label: string }> = [
-  { value: 'all', label: 'All' },
+  { value: 'all', label: 'All sources' },
   { value: 'prizepicks', label: 'PrizePicks' },
   { value: 'dk', label: 'DraftKings' },
   { value: 'market', label: 'Market odds' },

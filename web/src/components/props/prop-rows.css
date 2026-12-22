@@ -11,9 +11,10 @@
 }
 
 .prop-rows {
-  overflow: hidden;
+  /* Clip rounds the corners without a scroll container, which would stop the head from sticking. */
+  overflow: clip;
   border: 1px solid var(--border-card);
-  border-radius: var(--radius);
+  border-radius: 18px;
   background: var(--bg-card);
 }
 
@@ -21,16 +22,20 @@
 .prop-row {
   display: grid;
   grid-template-columns: minmax(160px, 1fr) var(--prop-cols);
-  gap: 10px 16px;
+  gap: 8px 24px;
   align-items: center;
-  padding: 14px 20px;
+  padding: 12px 20px;
 }
 
 .prop-rows__head {
-  color: var(--text-muted);
-  font: 500 11px var(--font-body);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding-block: 10px;
+  background: var(--bg-card);
+  box-shadow: 0 1px 0 var(--border-card);
+  color: var(--text-secondary);
+  font: 500 12px var(--font-body);
 }
 
 .prop-rows__head .is-num,
@@ -40,6 +45,11 @@
 
 .prop-row {
   border-top: 1px solid var(--border-subtle);
+  transition: background 0.15s;
+}
+
+.prop-rows__head + .prop-row {
+  border-top-color: transparent;
 }
 
 .prop-row.is-linked {
@@ -126,6 +136,10 @@
   overflow-wrap: anywhere;
 }
 
+.prop-row__cell.is-missing {
+  color: var(--text-muted);
+}
+
 .prop-row__cell small {
   display: block;
   color: var(--text-secondary);
@@ -136,11 +150,11 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 6px;
+  gap: 0 6px;
 }
 
 .prop-line b {
-  font: 700 22px var(--font-display);
+  font: 700 20px/1.2 var(--font-display);
 }
 
 .prop-row__cell .prop-line small {
@@ -148,9 +162,9 @@
   white-space: nowrap;
 }
 
-.prop-line.is-none b,
-.prop-row__cell .prop-line.is-none small {
+.prop-line.is-none {
   color: var(--text-muted);
+  font: 400 13px var(--font-body);
 }
 
 .prop-last5 {
@@ -163,7 +177,7 @@
   display: flex;
   align-items: flex-end;
   gap: 4px;
-  height: 26px;
+  height: 24px;
 }
 
 .prop-last5__bars span {
@@ -192,11 +206,9 @@
 }
 
 .prop-row__alts-label {
-  margin-right: 4px;
+  margin-right: 2px;
   color: var(--text-muted);
-  font: 500 11px var(--font-body);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font: 400 12px var(--font-body);
 }
 
 .prop-alt {
@@ -255,6 +267,7 @@
 }
 
 .prop-rows__divider small {
+  display: block;
   color: var(--text-secondary);
   font: 400 12px/1.45 var(--font-body);
 }
@@ -285,8 +298,8 @@
 .market-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: var(--space-5);
+  gap: 6px;
+  margin-top: var(--space-4);
 }
 
 .market-chips button {
@@ -294,8 +307,8 @@
   flex: none;
   align-items: center;
   gap: 6px;
-  height: 36px;
-  padding: 0 14px;
+  height: 34px;
+  padding: 0 12px;
   border: 1px solid var(--border-card);
   border-radius: 999px;
   background: var(--bg-card);
@@ -330,18 +343,21 @@
   opacity: 0.6;
 }
 
-/* Narrow content: each row becomes a card with labelled cells. */
+/* Narrow content: each row becomes a card, its stats on one line. */
 @media (max-width: 1100px) {
   .prop-rows__head {
     display: none;
   }
 
   .prop-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+    align-items: start;
+    gap: 12px 16px;
     padding: 16px;
   }
 
   .prop-row__who {
+    grid-row: 1;
     grid-column: 1 / -1;
   }
 
@@ -354,9 +370,12 @@
     display: block;
     margin-bottom: 2px;
     color: var(--text-muted);
-    font: 500 11px var(--font-body);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font: 400 11px/1.4 var(--font-body);
+    white-space: nowrap;
+  }
+
+  .prop-row__cell .prop-line small {
+    white-space: normal;
   }
 
   .prop-row__alts,
@@ -365,12 +384,70 @@
   }
 }
 
+/* Phones: four stats across, and the last five games as their own line under them. */
+@media (max-width: 600px) {
+  .prop-row {
+    grid-template-columns: 1fr 1fr 1.35fr 1.25fr;
+    gap: 10px;
+  }
+
+  /* Touchdown rows have no line; their book and snap share text needs the room. */
+  .prop-row:has(> .is-books) {
+    grid-template-columns: 1fr 1.5fr 1.7fr 1fr;
+  }
+
+  /* One line height for both sizes, so the line and the numbers beside it share a baseline. */
+  .prop-row__cell,
+  .prop-line b {
+    line-height: 24px;
+  }
+
+  .prop-row__cell {
+    font-size: 14px;
+  }
+
+  .prop-row__cell.is-books,
+  .prop-row__cell.is-snap {
+    padding-block: 2px;
+    line-height: 1.4;
+  }
+
+  .prop-row__cell.is-last5 {
+    display: flex;
+    grid-column: 1 / -1;
+    grid-row: 3;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .prop-row__cell.is-last5::before {
+    margin: 0;
+  }
+
+  .prop-row__cell.is-last5 .prop-last5 {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .prop-row__cell.is-last5 .prop-last5__bars {
+    height: 18px;
+  }
+}
+
 @media (max-width: 900px) {
   .market-chips {
     flex-wrap: nowrap;
     overflow-x: auto;
+    padding-right: 24px;
     padding-bottom: 2px;
     scrollbar-width: none;
+    /* The fade says there are more markets to the right. */
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
+
+  .market-chips button {
+    height: 40px;
   }
 }
 
@@ -378,19 +455,32 @@
   margin-top: 0;
 }
 
-/* Save column: the last grid column on desktop, the top-right corner of a card. */
+/* Save column: the last grid column on desktop, the top-right corner of a card. Its button stays quiet
+   until pointed at, so a long board is not a column of filled squares. */
 .prop-row__watch {
   display: flex;
   justify-content: flex-end;
 }
 
+.prop-row__watch .watch-button:not(.is-saved) {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.prop-row:hover .prop-row__watch .watch-button:not(.is-saved),
+.prop-row__watch .watch-button:not(.is-saved):focus-visible {
+  background: var(--bg-raised);
+  color: var(--text-primary);
+}
+
 @media (max-width: 1100px) {
   .prop-rows.is-watchable .prop-row__who {
-    grid-column: 1 / -2;
+    padding-right: 52px;
   }
 
   .prop-rows.is-watchable .prop-row__watch {
     grid-row: 1;
-    grid-column: -2 / -1;
+    grid-column: 1 / -1;
+    justify-self: end;
   }
 }

@@ -4,6 +4,7 @@ import { boardLines, payoutOf } from '~/utils/watchlist'
 import { useSearchParams } from 'react-router-dom'
 import { MarketPills, PropBoardFilters, PropBoardHead } from '~/components/tennis/TennisPropBoardControls'
 import { TennisPropTable } from '~/components/tennis/TennisPropTable'
+import BoardLegend from '~/components/shared/BoardLegend'
 import BoardRecordStrip from '~/components/shared/BoardRecordStrip'
 import ErrorState from '~/components/shared/ErrorState'
 import TableSkeleton from '~/components/shared/TableSkeleton'
@@ -16,7 +17,7 @@ import { parsePlayerFilter, visibleMarket, withPropListFilters } from '~/utils/p
 import { propPlayerPath } from '~/utils/tennisPlayerProps'
 import { buildTennisPropBoard, filterTennisBoardCategories, lineTypeApplies, moneylineBoardRows, parseTennisContextFilter, tennisBoardPath, tennisPlayerOptions, winASetBoardRows, withTennisContextFilter, type TennisPropSource } from '~/utils/tennisPropBoard'
 import './tennis-prop-board.css'
-import './tennis-prop-board-filters.css'
+import './nfl-prop-board.css'
 
 export default function TennisPropBoardPage() {
   const [source, setSource] = useState<TennisPropSource>('all')
@@ -60,7 +61,7 @@ export default function TennisPropBoardPage() {
   const filterKey = withTennisContextFilter(new URLSearchParams(), effectiveFilter).toString()
   useEffect(() => { setMarket(null) }, [source, filterKey])
   if (loading) return <div className="page-shell tennis-prop-board"><div className="page-container is-wide">
-    <TableSkeleton label="Loading current tennis prop board..." columns={7} rows={5} rowHeight={108} stackedRowHeight={278} variant="board" />
+    <TableSkeleton label="Loading current tennis prop board..." columns={7} rows={5} rowHeight={108} stackedRowHeight={250} variant="board" />
   </div></div>
   if (allFailed) return <ErrorState error={prizePicks.error ?? draftKings.error} onRetry={() => { void prizePicks.refetch(); void draftKings.refetch() }} />
 
@@ -69,9 +70,10 @@ export default function TennisPropBoardPage() {
     <BoardRecordStrip record={record} />
     {(prizePicks.isError || draftKings.isError || predictions.isError || bestPicks.isError) && <div className="tennis-prop-notice" role="status">Some data could not be loaded. Available current lines are still shown.</div>}
     {category && <MarketPills categories={filtered} selected={category.market} onSelect={setMarket} />}
-    <PropBoardFilters source={source} filter={filter} showAll={showAll} players={players} playerNames={playerNames} onSource={setSource}
-      onFilter={value => setParams(withTennisContextFilter(params, value), { replace: true })} onShowAll={setShowAll}
+    <PropBoardFilters source={source} filter={filter} players={players} playerNames={playerNames} onSource={setSource}
+      onFilter={value => setParams(withTennisContextFilter(params, value), { replace: true })}
       onPlayers={value => setParams(withPropListFilters(params, { player: value }), { replace: true })} />
+    <BoardLegend lead="Reference only unless tagged Validated.">Gaps are projection minus line. Model P(over) sits beside the break-even (BE) that line's payout needs. Validated lines come first; the rest follow start time, then player name, and are not ranked, except Win a set, which is listed by probability. Lines for review have missing, stale, ungraded or thin data. Open a row for the player's recent matches, projection inputs and quality notes. Start times are CT.</BoardLegend>
     <div className="board-watch">
       <div>
         {noMatches ? <div className="tennis-prop-empty-state">No lines for these players. Try a different source, tour, surface, format or line type.</div> : category ? <section className="tennis-prop-board__rows" aria-label={`${category.label} prop lines`}>
@@ -79,8 +81,7 @@ export default function TennisPropBoardPage() {
             <p role="status">Rated lines: {category.rateable.length}. Lines for review: {category.other.length}{category.other.length > 0 ? showAll ? ' (shown).' : ' (hidden).' : '.'}</p>
             {category.other.length > 0 && <button type="button" className="tennis-prop-text-action" aria-expanded={showAll} aria-controls="tennis-prop-lines" onClick={() => setShowAll(!showAll)}>{showAll ? 'Hide lines for review' : 'Show lines for review'} ({category.other.length})</button>}
           </div>
-          <p className="tennis-prop-evidence-hint">Open a row for the player's recent matches, projection inputs, and quality notes.</p>
-          <TennisPropTable category={category} pathFor={row => propPlayerPath(row, predictions.data?.matches ?? [])} from={tennisBoardPath(players, effectiveFilter)}
+          <TennisPropTable linkMatch category={category} pathFor={row => propPlayerPath(row, predictions.data?.matches ?? [])} from={tennisBoardPath(players, effectiveFilter)}
             rateable={category.rateable.map(row => ({ row, rated: true }))}
             other={showAll ? category.other.map(row => ({ row, rated: false })) : []} />
         </section> : <div className="tennis-prop-empty-state">No tennis prop lines are available for these filters. Try a different source, tour, surface, format or line type.</div>}

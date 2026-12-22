@@ -76,7 +76,7 @@ describe('nflPropCard', () => {
   it('maps an OVER stat line to the strings the table showed', () => {
     const card = nflPropCard(row(), 26.5, NOW)
     expect(card).toMatchObject({
-      kind: 'stat', badge: 'LAC', meta: 'WR · MIA @ LAC', unit: 'receiving yards',
+      kind: 'stat', badge: 'LAC', matchup: 'MIA @ LAC', kickoffText: null, unit: 'receiving yards',
       lineText: '58.5', modelText: '66.4', pickLabel: 'OVER', isUnder: false,
       edgeShareText: '+29.8%', edgeText: '+7.9', trust: 'Ready', sampleText: '10g', thin: false,
       bookText: null, snapText: null,
@@ -99,9 +99,9 @@ describe('nflPropCard', () => {
     expect(nflPropCard(row({ opponentTeam: null, position: null }), 26.5, NOW).badge).toBe('--')
   })
 
-  it('adds kickoff and a partial segment to the meta', () => {
+  it('names the kickoff day and a partial segment for the board row', () => {
     const card = nflPropCard(row({ segment: 'first_half', startUtc: '2026-10-04T17:00:00Z' }), 26.5, NOW)
-    expect(card.meta).toBe('WR · MIA @ LAC · 12:00 PM CT · 1st half')
+    expect(card).toMatchObject({ matchup: 'MIA @ LAC', kickoffText: 'Sun 12:00 PM CT', gameMeta: 'WR · 1st half' })
   })
 
   it('keeps only the position and a partial segment in the game-page meta', () => {
