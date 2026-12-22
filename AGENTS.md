@@ -175,6 +175,8 @@ Things that are easy to get wrong:
   - `/nfl/model/ranking`: `nfl_ranking_snapshot`, run by `nfl-ingest.yml`.
   - `/nba/model/ranking`: `nba_ranking_snapshot`, run by `nba-ingest.yml`.
   - `/nhl/model/ranking`: `nhl_ranking_snapshot`, run by `nhl-ingest.yml`.
+  - `/tennis/model/*`: `tennis_model_snapshot`, run by `tennis-box-scores.yml`.
+    The exception: with no copy under 2 days old it still builds live.
 
   In dev a stored copy also wins over a live build.
 - **Ingest** stays on GitHub Actions; Render runs no cron jobs.

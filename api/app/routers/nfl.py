@@ -20,9 +20,8 @@ from app.schemas.nfl import (
 )
 from app.season_query import model_season
 from app.services.nfl.game_detail import build_game_detail
-from app.services.nfl.game_notes import build_game_notes
+from app.services.nfl.game_notes_cache import NflGameNotFound, cached_game_context, cached_game_notes
 from app.services.nfl.line_only_props import build_line_only_props, build_week_line_only_props
-from app.services.nfl.matchup_context import build_game_context
 from app.services.nfl.other_markets import build_player_other_markets
 from app.services.nfl.player_detail import build_player_detail
 from app.services.nfl import prop_lines_snapshot, ranking_snapshot, track_record
@@ -67,10 +66,13 @@ async def get_game_line_only_props(game_id: int, db: AsyncSession = Depends(get_
 
 
 @router.get("/games/{game_id}/context", response_model=NflGameContextResponse)
-async def get_game_context(game_id: int, db: AsyncSession = Depends(get_db)) -> NflGameContextResponse:
-    context = await build_game_context(db, game_id)
-    if context is None:
+async def get_game_context(game_id: int) -> NflGameContextResponse:
+    try:
+        context = await cached_game_context(game_id)
+    except NflGameNotFound:
         raise HTTPException(status_code=404, detail=f"NFL game {game_id} not found")
+    if context is None:
+        raise HTTPException(status_code=503, detail="NFL game context is unavailable; try again shortly")
     return context
 
 
@@ -153,12 +155,11 @@ async def get_home_slate(
 
 
 @router.get("/game-notes", response_model=NflGameNotesResponse)
-async def get_game_notes(
-    season: int,
-    week: int,
-    db: AsyncSession = Depends(get_db),
-) -> NflGameNotesResponse:
-    return await build_game_notes(db, season, week)
+async def get_game_notes(season: int, week: int) -> NflGameNotesResponse:
+    notes = await cached_game_notes(season, week)
+    if notes is None:
+        raise HTTPException(status_code=503, detail="NFL game notes are unavailable; try again shortly")
+    return notes
 
 
 @router.get("/model/ranking", response_model=NflModelRankingResponse)

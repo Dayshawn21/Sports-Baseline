@@ -53,6 +53,8 @@ automatic dependent operation; cancellation blocks it too.
 
 `tennismylife` ingests box scores, then its dependent job refreshes isolated
 candidate ELO ratings and validates the complete snapshot and original files.
+A separate job then stores the model page's reports (`tennis_model_snapshot`),
+so its failure never blocks the candidate ELO.
 Choosing `tennis-elo` runs only the candidate operation. Box-score failure
 blocks the automatic candidate operation; cancellation blocks it too.
 
