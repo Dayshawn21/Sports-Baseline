@@ -87,15 +87,17 @@ async def add_team(db: AsyncSession, sport: str, code: str) -> int:
 async def add_game(
     db: AsyncSession, sport: str, source_id: str, home: int, away: int, *,
     start: datetime | None, status: str = "scheduled", game_type: str = "REG", day: date = DAY,
+    season: int = 2026, week: int | None = 1,
 ) -> int:
     row = await db.execute(
         text("""
             INSERT INTO sport_games (sport, source_game_id, season, week, game_type, game_date, start_utc,
                                      home_team_id, away_team_id, status, competition)
-            VALUES (:sport, :source_id, 2026, 1, :game_type, :day, :start, :home, :away, :status, :competition)
+            VALUES (:sport, :source_id, :season, :week, :game_type, :day, :start, :home, :away, :status, :competition)
             RETURNING id
         """),
         {"sport": sport, "source_id": source_id, "game_type": game_type, "day": day, "start": start,
+         "season": season, "week": week,
          "home": home, "away": away, "status": status, "competition": "epl" if sport == "soccer" else None},
     )
     return row.scalar_one()
