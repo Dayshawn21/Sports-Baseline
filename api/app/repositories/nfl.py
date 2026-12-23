@@ -1347,6 +1347,12 @@ _AVAILABILITY_CTE = f"""
         SELECT player_id, team_id, position, depth_rank
         FROM nfl_player_depth_charts WHERE season = :season AND week = :week
     ),
+    week_out AS MATERIALIZED (
+        SELECT a.team_id, a.position, a.depth_rank, p.name
+        FROM week_chart a
+        JOIN week_injuries ai ON ai.player_id = a.player_id AND ai.report_status = 'Out'
+        JOIN sport_players p ON p.id = a.player_id
+    ),
     week_depth AS (
         SELECT c.player_id, c.team_id, c.position, c.depth_rank,
                CASE WHEN own.report_status = 'Out' THEN NULL
@@ -1356,11 +1362,9 @@ _AVAILABILITY_CTE = f"""
         LEFT JOIN week_injuries own ON own.player_id = c.player_id
         CROSS JOIN LATERAL (
             SELECT ARRAY(
-                SELECT p.name FROM week_chart a
-                JOIN week_injuries ai ON ai.player_id = a.player_id AND ai.report_status = 'Out'
-                JOIN sport_players p ON p.id = a.player_id
-                WHERE a.team_id = c.team_id AND a.position = c.position AND a.depth_rank < c.depth_rank
-                ORDER BY a.depth_rank, p.name
+                SELECT o.name FROM week_out o
+                WHERE o.team_id = c.team_id AND o.position = c.position AND o.depth_rank < c.depth_rank
+                ORDER BY o.depth_rank, o.name
             ) AS names
         ) ahead
     ),
@@ -1882,15 +1886,17 @@ async def get_week_team_qb_injuries(db: AsyncSession, season: int, week: int) ->
     """
     rows = await db.execute(text(f"""
         WITH {_INJURY_REPORTS_CTE},
+        season_reports AS MATERIALIZED (
+            SELECT team_id, player_id, week, report_status FROM injury_reports WHERE season = :season
+        ),
         latest AS (
-            SELECT team_id, MAX(week) AS week FROM injury_reports
-            WHERE season = :season AND week <= :week GROUP BY team_id
+            SELECT team_id, MAX(week) AS week FROM season_reports WHERE week <= :week GROUP BY team_id
         )
         SELECT i.team_id, i.player_id, i.week, i.report_status
-        FROM injury_reports i
+        FROM season_reports i
         JOIN latest l ON l.team_id = i.team_id AND l.week = i.week
         JOIN sport_players p ON p.sport = 'nfl' AND p.id = i.player_id
-        WHERE i.season = :season AND p.position = 'QB'
+        WHERE p.position = 'QB'
     """), {"season": season, "week": week})
     injuries: dict[int, dict[int, QbInjury]] = {}
     for row in rows.fetchall():
