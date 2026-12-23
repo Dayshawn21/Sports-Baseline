@@ -37,6 +37,7 @@ from app.ingest.nflverse_rosters import NflverseRosterWeek
 from app.ingest.nflverse_snap_counts import NflverseSnapGame
 from app.ingest.nflverse_team_efficiency import NflverseTeamEfficiency
 from app.nfl.markets import NFL_V4_PROP_MARKETS, NflLineOnlyMarket, NflPropMarket
+from app.repositories.frozen_props import frozen_coverage_sql, latest_frozen_cte
 from sqlalchemy import RowMapping, bindparam, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -2625,19 +2626,10 @@ async def get_frozen_gradeable_lines(db: AsyncSession, season: int) -> list[Froz
     stat_columns = ", ".join(f"s.{column}" for column in _GRADED_STAT_COLUMNS)
     rows = await db.execute(
         text(f"""
-            WITH frozen AS (
-                SELECT DISTINCT ON (l.provider, l.provider_prop_id)
-                       l.id, l.market, l.segment, l.odds_type, l.line, l.fetched_at, l.player_id, l.game_id,
-                       p.p_over, p.p_under, p.model_version, p.over_probability_version
-                FROM sport_prop_predictions p
-                JOIN sport_prop_lines l ON l.sport = 'nfl' AND l.id = p.prop_line_id
-                JOIN sport_games g ON g.sport = 'nfl' AND g.id = l.game_id
-                WHERE p.sport = 'nfl' AND g.season = :season AND g.game_type = 'REG' AND g.status = 'completed'
-                  AND l.player_id IS NOT NULL AND l.provider_prop_id IS NOT NULL
-                  AND l.fetched_at < g.start_utc AND p.generated_at < g.start_utc
-                  AND {V4_MARKET_FILTER} AND {NOT_OTHER_MODEL}
-                ORDER BY l.provider, l.provider_prop_id, l.fetched_at DESC, l.id DESC, p.generated_at DESC, p.id DESC
-            )
+            WITH {latest_frozen_cte(
+                sport="nfl", season_filter="g.season = :season",
+                line_filter=V4_MARKET_FILTER, prediction_filter=NOT_OTHER_MODEL,
+            )}
             SELECT frozen.id, g.season, g.week, frozen.game_id, frozen.player_id, frozen.market,
                    frozen.segment, frozen.odds_type, frozen.line, frozen.fetched_at,
                    {stat_columns}, sc.offense_snaps,
@@ -2693,29 +2685,10 @@ async def get_frozen_coverage(db: AsyncSession, season: int) -> dict[int, tuple[
     has no v4 market filter of its own, so without the match a Rec Targets
     freeze stored under the same provider prop would count as v4 coverage.
     """
-    rows = await db.execute(text(f"""
-        WITH latest AS (
-            SELECT DISTINCT ON (l.provider, l.provider_prop_id) l.provider, l.provider_prop_id, l.market, g.week
-            FROM sport_prop_lines l
-            JOIN sport_games g ON g.sport = 'nfl' AND g.id = l.game_id
-            WHERE l.sport = 'nfl' AND g.season = :season AND g.game_type = 'REG' AND g.status = 'completed'
-              AND l.player_id IS NOT NULL AND l.provider_prop_id IS NOT NULL
-              AND l.fetched_at < g.start_utc AND l.segment = 'full_game' AND {V4_MARKET_FILTER}
-            ORDER BY l.provider, l.provider_prop_id, l.fetched_at DESC, l.id DESC
-        )
-        SELECT latest.week, COUNT(*),
-               COUNT(*) FILTER (WHERE EXISTS (
-                   SELECT 1 FROM sport_prop_lines fl
-                   JOIN sport_prop_predictions p ON p.sport = 'nfl' AND p.prop_line_id = fl.id
-                   JOIN sport_games g ON g.sport = 'nfl' AND g.id = fl.game_id
-                   WHERE fl.sport = 'nfl' AND fl.provider = latest.provider AND fl.provider_prop_id = latest.provider_prop_id
-                     AND fl.market = latest.market
-                     AND fl.fetched_at < g.start_utc AND p.generated_at < g.start_utc
-                     AND {NOT_OTHER_MODEL}
-               ))
-        FROM latest
-        GROUP BY latest.week ORDER BY latest.week
-    """), {"season": season, "non_v4_model_versions": NON_V4_MODEL_VERSIONS})
+    rows = await db.execute(text(frozen_coverage_sql(
+        sport="nfl", line_filter=f"l.segment = 'full_game' AND {V4_MARKET_FILTER}",
+        frozen_filter=f"fl.market = latest.market AND {NOT_OTHER_MODEL}",
+    )), {"season": season, "non_v4_model_versions": NON_V4_MODEL_VERSIONS})
     return {week: (int(lines), int(frozen)) for week, lines, frozen in rows.fetchall()}
 
 

@@ -25,6 +25,7 @@ from app.core.nba_team_stats import TEAM_STATS, TeamBoxGame, TeamBoxSide
 from app.core.prop_ranking_check import FrozenLine
 from app.ingest.hoopr_nba import NbaGame, NbaPlayerGame
 from app.nba.markets import NbaLineOnlyMarket, NbaPropMarket
+from app.repositories.frozen_props import frozen_coverage_sql, latest_frozen_cte
 
 CHUNK_SIZE = 1000
 
@@ -426,6 +427,7 @@ async def get_prop_line_counts(db: AsyncSession, game_ids: Sequence[int]) -> dic
 _LINE_ONLY_MARKET_FILTER = "l.market IN ({})".format(", ".join(f"'{market.value}'" for market in NbaLineOnlyMarket))
 # Every reader that projects, freezes or grades NBA lines applies this (20g2), as NFL's MODELLED_MARKET_FILTER.
 NBA_MODELLED_MARKET_FILTER = "l.market IN ({})".format(", ".join(f"'{market.value}'" for market in NbaPropMarket))
+_FULL_GAME_MODELLED_LINES = f"l.segment = 'full_game' AND {NBA_MODELLED_MARKET_FILTER}"
 
 
 async def get_line_only_lines(db: AsyncSession, game_id: int) -> list[dict[str, object]]:
@@ -622,19 +624,9 @@ async def get_frozen_gradeable_lines(db: AsyncSession, season: int) -> list[Froz
     """
     columns = ", ".join(f"s.{column}" for column in LINE_ONLY_COLUMNS)
     rows = await db.execute(text(f"""
-        WITH frozen AS (
-            SELECT DISTINCT ON (l.provider, l.provider_prop_id)
-                   l.id, l.market, l.odds_type, l.line, l.player_id, l.game_id, g.week,
-                   p.p_over, p.p_under, p.model_version, p.over_probability_version
-            FROM sport_prop_predictions p
-            JOIN sport_prop_lines l ON l.sport = 'nba' AND l.id = p.prop_line_id
-            JOIN sport_games g ON g.sport = 'nba' AND g.id = l.game_id
-            WHERE p.sport = 'nba' AND g.season = :season AND g.game_type = 'REG' AND g.week IS NOT NULL
-              AND g.status = 'completed' AND l.player_id IS NOT NULL AND l.provider_prop_id IS NOT NULL
-              AND l.segment = 'full_game' AND {NBA_MODELLED_MARKET_FILTER}
-              AND l.fetched_at < g.start_utc AND p.generated_at < g.start_utc
-            ORDER BY l.provider, l.provider_prop_id, l.fetched_at DESC, l.id DESC, p.generated_at DESC, p.id DESC
-        ),
+        WITH {latest_frozen_cte(
+            sport="nba", season_filter="g.season = :season", line_filter=_FULL_GAME_MODELLED_LINES, prediction_filter=None,
+        )},
         loaded_games AS (
             SELECT DISTINCT s.game_id FROM nba_player_game_stats s WHERE s.game_id IN (SELECT game_id FROM frozen)
         )
@@ -700,27 +692,9 @@ async def get_week_progress(db: AsyncSession, season: int, weeks: Sequence[int])
 
 async def get_frozen_coverage(db: AsyncSession, season: int) -> dict[int, tuple[int, int]]:
     """Per week: (gradeable full-game modelled lines on completed `REG` games, how many have any frozen pre-tip row)."""
-    rows = await db.execute(text(f"""
-        WITH latest AS (
-            SELECT DISTINCT ON (l.provider, l.provider_prop_id) l.provider, l.provider_prop_id, g.week
-            FROM sport_prop_lines l
-            JOIN sport_games g ON g.sport = 'nba' AND g.id = l.game_id
-            WHERE l.sport = 'nba' AND g.season = :season AND g.game_type = 'REG' AND g.week IS NOT NULL
-              AND g.status = 'completed' AND l.player_id IS NOT NULL AND l.provider_prop_id IS NOT NULL
-              AND l.fetched_at < g.start_utc AND l.segment = 'full_game' AND {NBA_MODELLED_MARKET_FILTER}
-            ORDER BY l.provider, l.provider_prop_id, l.fetched_at DESC, l.id DESC
-        )
-        SELECT latest.week, COUNT(*),
-               COUNT(*) FILTER (WHERE EXISTS (
-                   SELECT 1 FROM sport_prop_lines fl
-                   JOIN sport_prop_predictions p ON p.sport = 'nba' AND p.prop_line_id = fl.id
-                   JOIN sport_games g ON g.sport = 'nba' AND g.id = fl.game_id
-                   WHERE fl.sport = 'nba' AND fl.provider = latest.provider AND fl.provider_prop_id = latest.provider_prop_id
-                     AND fl.fetched_at < g.start_utc AND p.generated_at < g.start_utc
-               ))
-        FROM latest
-        GROUP BY latest.week ORDER BY latest.week
-    """), {"season": season})
+    rows = await db.execute(text(frozen_coverage_sql(
+        sport="nba", line_filter=_FULL_GAME_MODELLED_LINES, frozen_filter=None,
+    )), {"season": season})
     return {week: (int(lines), int(frozen)) for week, lines, frozen in rows.fetchall()}
 
 

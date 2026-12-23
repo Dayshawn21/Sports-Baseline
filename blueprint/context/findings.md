@@ -108,13 +108,13 @@ forward, never on the 2025 holdout again.
 **Suggested fix:** first move the shared fragments (`_player_teams_cte`, `MODELLED_MARKET_FILTER`, `NOT_OTHER_MODEL`, `_LATEST_LINES_CTE`, about 1266-1360) into a small shared module, then split by seam: context 42-240, writes 242-815, model inputs 816-1030, baselines 1146-1500, slate lines 1888-2242, line-only 2242-2360, ranking 2361-2650, replay 2653-2762, leaving games/week/profile in `nfl.py`. Keep public names re-exported so callers do not change in the same step.
 **Resolution:**
 
-### F-51 [P2] open - Frozen-ranking SQL is copied across five repositories
+### F-51 [P2] fixed - Frozen-ranking SQL is copied across five repositories
 
 **File:** api/app/repositories/nba.py:649-737; api/app/repositories/nhl.py:629-794; api/app/repositories/nfl.py:2554-2650; api/app/repositories/nfl_targets_ranking.py:12-68; api/app/repositories/nfl_volume_ranking.py:34-91
 **Found:** 2026-11-15 by /audit (scope: full; lens: quality)
 **Why it matters:** `get_frozen_gradeable_lines`, `get_finished_weeks` and `get_frozen_coverage` are the same shape in each sport, and the targets and volume CTEs are textually the same apart from market, odds types, prediction identity and two columns. The copies have already drifted (F-52), and the market filter is written two different ways (preformatted string in NBA, expanding bindparam in NHL).
 **Suggested fix:** after F-52 is decided, factor one SQL builder for the eligible/frozen/coverage CTEs that takes sport, market predicate, settle-table join and prediction-identity predicate as required arguments (no defaults for the sport or model filters).
-**Resolution:**
+**Resolution:** Fixed 2026-12-22 on `fix/shared-frozen-prediction-sql`: `app/repositories/frozen_props.py` holds the frozen and coverage SQL for NBA, NHL (and its projection chart) and NFL v4; `app/repositories/nfl_side_model_ranking.py` holds the stricter SQL for targets and volume. Two builders, because the families count coverage differently on purpose. Sport, market and model filters are required arguments. `get_finished_weeks` stays per sport (F-52). Awaiting /audit re-review.
 
 ### F-54 [P2] open - The served NBA/NHL game-type filter is retyped as a literal in about 13 queries
 
