@@ -1438,7 +1438,7 @@ def test_active_depth_skips_teammates_ahead_who_are_out_and_drops_an_out_player(
     statement = _flat(session.statement)
     assert "CASE WHEN own.report_status = 'Out' THEN NULL ELSE c.depth_rank - cardinality(ahead.names) END AS active_depth_rank" in statement
     assert "JOIN week_injuries ai ON ai.player_id = a.player_id AND ai.report_status = 'Out'" in statement
-    assert "WHERE a.team_id = c.team_id AND a.position = c.position AND a.depth_rank < c.depth_rank" in statement
+    assert "WHERE o.team_id = c.team_id AND o.position = c.position AND o.depth_rank < c.depth_rank" in statement
 
 
 def test_game_notes_line_movement_is_pre_kickoff_from_one_lowercase_book() -> None:

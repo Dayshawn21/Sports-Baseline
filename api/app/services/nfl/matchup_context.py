@@ -1,9 +1,11 @@
 """Bounded, read-only NFL display context shared by game notes and drawers."""
 from __future__ import annotations
 
+from bisect import bisect_left
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.nfl_matchup_context import PlayerUsageGame, player_usage, position_allowed
+from app.core.nfl_matchup_context import AllowedMeasure, AllowedMetric, PlayerUsageGame, player_usage, position_allowed
 from app.repositories import nfl as nfl_repo
 from app.schemas.nfl import (
     NflContextPlayerSchema, NflGameContextResponse, NflMatchupContextSchema,
@@ -27,9 +29,15 @@ async def _matchups(
     first = games[0]
     rows = await nfl_repo.get_context_allowed_games(db, first.season, first.week, max(kickoffs)) if kickoffs else []
     team_ids = {row.team_id for row in rows} | {team for game in games for team in (game.away_team_id, game.home_team_id)}
+    starts = sorted(row.game.start_utc for row in rows)
+    # Ranking the league is the costly part, and a week's games usually share one history.
+    by_history: dict[int | None, dict[int, dict[AllowedMeasure, AllowedMetric]]] = {}
     matchups: dict[int, NflMatchupContextSchema] = {}
     for game in games:
-        allowed = position_allowed(rows, team_ids, game.cutoff)
+        history = None if game.start_utc is None else bisect_left(starts, game.start_utc)
+        if history not in by_history:
+            by_history[history] = position_allowed(rows, team_ids, game.cutoff)
+        allowed = by_history[history]
         matchups[game.game_id] = NflMatchupContextSchema(
             away=NflMatchupTeamSchema(team_id=game.away_team_id, team=game.away_team,
                                      allowed=NflPositionAllowedSchema(**allowed[game.away_team_id])),

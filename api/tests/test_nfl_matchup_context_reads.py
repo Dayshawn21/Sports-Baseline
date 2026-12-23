@@ -3,7 +3,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import cast
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from fastapi import FastAPI
@@ -15,7 +15,7 @@ from sqlalchemy.sql.elements import TextClause
 from app.db.pool import get_db
 from app.repositories import nfl as repo
 from app.routers import nfl as nfl_router
-from app.services.nfl import game_notes, game_notes_cache
+from app.services.nfl import game_notes, game_notes_cache, matchup_context
 from app.services.nfl.matchup_context import build_game_context, build_week_matchup_context
 from tests.helpers.nfl_game_notes_cache import install_caches
 
@@ -394,3 +394,24 @@ def test_notes_and_game_endpoints_serialize_identical_matchup_and_keep_existing_
 def test_no_target_week_games_skips_all_aggregation(database):
     assert asyncio.run(build_week_matchup_context(database.session, 2026, 18)) == {}
     assert len(database.statements) == 1
+
+
+def test_week_games_share_one_league_ranking_unless_their_history_differs(database, monkeypatch):
+    database.player(20, position="RB", team=2)
+    database.game(1)
+    database.stats(20, 1, team=2, carries=10)
+    # A postponed week 3 game, played after game 102 kicks off but before the others.
+    database.game(2, week=3, start=datetime(2026, 10, 2, 17, tzinfo=UTC))
+    database.stats(20, 2, team=2, carries=30)
+    database.game(101, week=4, away=3, home=4, start=datetime(2026, 10, 5, 17, tzinfo=UTC))
+    database.game(102, week=4, away=1, home=3, start=datetime(2026, 10, 1, 17, tzinfo=UTC))
+    database.game(103, week=4, away=1, home=4, start=None)
+    rank = Mock(wraps=matchup_context.position_allowed)
+    monkeypatch.setattr(matchup_context, "position_allowed", rank)
+
+    week = asyncio.run(build_week_matchup_context(database.session, 2026, 4))
+
+    carries = {game_id: week[game_id].away.allowed.rb_carries for game_id in (100, 102, 103)}
+    assert (carries[100].value, carries[102].value, carries[103].reason) == (20, 10, "unknown_kickoff")
+    assert set(week) == {100, 101, 102, 103}
+    assert rank.call_count == 3
