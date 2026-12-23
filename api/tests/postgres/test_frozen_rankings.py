@@ -197,6 +197,38 @@ async def test_another_sports_rows_never_leak_in(db: AsyncSession, board: Board)
 
 
 @pytest.mark.parametrize("board", BOARDS)
+async def test_rows_linked_to_another_sports_game_are_left_out(db: AsyncSession, board: Board) -> None:
+    wrong_game, player = await _game(db, "soccer"), await _player(db, board.sport)
+    await _freeze(db, board, await _line(db, board, wrong_game, player))
+
+    assert await _graded(db, board) == []
+    assert await board.reader.get_frozen_coverage(db, 2026) == {}
+
+    # The same prop on the right game is not covered by that row either.
+    await _line(db, board, await _game(db, board.sport), player)
+    assert await board.reader.get_frozen_coverage(db, 2026) == {1: (1, 0)}
+
+
+@pytest.mark.parametrize("board", NFL_SIDE_MODELS)
+async def test_a_side_model_leaves_out_another_sports_player(db: AsyncSession, board: Board) -> None:
+    await _freeze(db, board, await _line(db, board, await _game(db, "nfl"), await _player(db, "soccer")))
+
+    assert await _graded(db, board) == []
+    assert await board.reader.get_frozen_coverage(db, 2026) == {}
+
+
+@pytest.mark.parametrize("board", BOARDS)
+async def test_two_providers_sharing_a_prop_id_are_separate_props(db: AsyncSession, board: Board) -> None:
+    game, player = await _game(db, board.sport), await _player(db, board.sport)
+    frozen = await _line(db, board, game, player)
+    await _freeze(db, board, frozen)
+    await _line(db, board, game, player, provider="underdog")
+
+    assert [line.line_id for line in await _graded(db, board)] == [frozen]
+    assert await board.reader.get_frozen_coverage(db, 2026) == {1: (2, 1)}
+
+
+@pytest.mark.parametrize("board", BOARDS)
 async def test_coverage_counts_each_prop_once_a_week(db: AsyncSession, board: Board) -> None:
     game, player = await _game(db, board.sport), await _player(db, board.sport)
     frozen_early = await _line(db, board, game, player, provider_prop_id="early", fetched_at=before_start(hours=9))

@@ -17,6 +17,7 @@ from app.core.nhl_prop_predictions import NhlFreezeLine, settle_frozen
 from app.core.prop_ranking_check import FrozenLine
 from app.ingest.nhl_api import NhlGame, NhlGoalieGame, NhlSkaterGame
 from app.nhl.markets import NhlLineOnlyMarket
+from app.repositories.frozen_props import frozen_coverage_sql, latest_frozen_cte
 
 CHUNK_SIZE = 1000
 _T = TypeVar("_T")
@@ -588,6 +589,7 @@ async def get_week_games(db: AsyncSession, season: int, week: int) -> list[dict[
 
 
 _MARKET_VALUES = [market.value for market in NhlLineOnlyMarket]
+_FULL_GAME_LINES = "l.segment = 'full_game' AND l.market IN :markets"
 _SKATER_SETTLE_COLUMNS = ", ".join(f"sk.{column} AS s_{column}" for column in _SKATER_VALUE_COLUMNS)
 _GOALIE_SETTLE_COLUMNS = ", ".join(
     f"gk.{column} AS g_{column}" for column in (*_GOALIE_VALUE_COLUMNS, "started", "time_on_ice_seconds")
@@ -601,19 +603,9 @@ async def get_frozen_gradeable_lines(db: AsyncSession, season: int) -> list[Froz
     skater or goalie box score. A game with no box-score rows in either table is not loaded yet.
     """
     statement = text(f"""
-        WITH frozen AS (
-            SELECT DISTINCT ON (l.provider, l.provider_prop_id)
-                   l.id, l.market, l.odds_type, l.line, l.player_id, l.game_id, g.week,
-                   p.p_over, p.p_under, p.model_version, p.over_probability_version
-            FROM sport_prop_predictions p
-            JOIN sport_prop_lines l ON l.sport = 'nhl' AND l.id = p.prop_line_id
-            JOIN sport_games g ON g.sport = 'nhl' AND g.id = l.game_id
-            WHERE p.sport = 'nhl' AND g.season = :season AND g.game_type = 'REG' AND g.week IS NOT NULL
-              AND g.status = 'completed' AND l.player_id IS NOT NULL AND l.provider_prop_id IS NOT NULL
-              AND l.segment = 'full_game' AND l.market IN :markets
-              AND l.fetched_at < g.start_utc AND p.generated_at < g.start_utc
-            ORDER BY l.provider, l.provider_prop_id, l.fetched_at DESC, l.id DESC, p.generated_at DESC, p.id DESC
-        ),
+        WITH {latest_frozen_cte(
+            sport="nhl", season_filter="g.season = :season", line_filter=_FULL_GAME_LINES, prediction_filter=None,
+        )},
         loaded_games AS (
             SELECT game_id FROM nhl_skater_game_stats WHERE game_id IN (SELECT game_id FROM frozen)
             UNION
@@ -666,20 +658,11 @@ async def get_player_projection_history(
     standard-line filters are added.
     """
     statement = text(f"""
-        WITH frozen AS (
-            SELECT DISTINCT ON (l.provider, l.provider_prop_id)
-                   l.id, l.game_id, g.season, g.game_date, l.market, l.line, l.fetched_at, l.player_id, p.projection
-            FROM sport_prop_predictions p
-            JOIN sport_prop_lines l ON l.sport = 'nhl' AND l.id = p.prop_line_id
-            JOIN sport_games g ON g.sport = 'nhl' AND g.id = l.game_id
-            WHERE p.sport = 'nhl' AND p.model_version = :model_version AND l.player_id = :player_id
-              AND g.season >= :first_season AND g.game_type = 'REG' AND g.week IS NOT NULL
-              AND g.status = 'completed' AND l.provider_prop_id IS NOT NULL
-              AND l.segment = 'full_game' AND l.market IN :markets
-              AND COALESCE(lower(l.odds_type), 'standard') = 'standard'
-              AND l.fetched_at < g.start_utc AND p.generated_at < g.start_utc
-            ORDER BY l.provider, l.provider_prop_id, l.fetched_at DESC, l.id DESC, p.generated_at DESC, p.id DESC
-        ),
+        WITH {latest_frozen_cte(
+            sport="nhl", season_filter="g.season >= :first_season",
+            line_filter=f"{_FULL_GAME_LINES} AND l.player_id = :player_id AND COALESCE(lower(l.odds_type), 'standard') = 'standard'",
+            prediction_filter="p.model_version = :model_version",
+        )},
         loaded_games AS (
             SELECT game_id FROM nhl_skater_game_stats WHERE game_id IN (SELECT game_id FROM frozen)
             UNION
@@ -736,27 +719,8 @@ async def get_finished_weeks(db: AsyncSession, season: int) -> set[int]:
 
 async def get_frozen_coverage(db: AsyncSession, season: int) -> dict[int, tuple[int, int]]:
     """Per week: (gradeable full-game lines on completed `REG` games, how many have any frozen pre-start row)."""
-    statement = text("""
-        WITH latest AS (
-            SELECT DISTINCT ON (l.provider, l.provider_prop_id) l.provider, l.provider_prop_id, g.week
-            FROM sport_prop_lines l
-            JOIN sport_games g ON g.sport = 'nhl' AND g.id = l.game_id
-            WHERE l.sport = 'nhl' AND g.season = :season AND g.game_type = 'REG' AND g.week IS NOT NULL
-              AND g.status = 'completed' AND l.player_id IS NOT NULL AND l.provider_prop_id IS NOT NULL
-              AND l.fetched_at < g.start_utc AND l.segment = 'full_game' AND l.market IN :markets
-            ORDER BY l.provider, l.provider_prop_id, l.fetched_at DESC, l.id DESC
-        )
-        SELECT latest.week, COUNT(*),
-               COUNT(*) FILTER (WHERE EXISTS (
-                   SELECT 1 FROM sport_prop_lines fl
-                   JOIN sport_prop_predictions p ON p.sport = 'nhl' AND p.prop_line_id = fl.id
-                   JOIN sport_games fg ON fg.sport = 'nhl' AND fg.id = fl.game_id
-                   WHERE fl.sport = 'nhl' AND fl.provider = latest.provider
-                     AND fl.provider_prop_id = latest.provider_prop_id
-                     AND fl.fetched_at < fg.start_utc AND p.generated_at < fg.start_utc
-               ))
-        FROM latest
-        GROUP BY latest.week ORDER BY latest.week
-    """).bindparams(bindparam("markets", expanding=True))
+    statement = text(frozen_coverage_sql(
+        sport="nhl", line_filter=_FULL_GAME_LINES, frozen_filter=None,
+    )).bindparams(bindparam("markets", expanding=True))
     rows = await db.execute(statement, {"season": season, "markets": _MARKET_VALUES})
     return {week: (int(lines), int(frozen)) for week, lines, frozen in rows.fetchall()}

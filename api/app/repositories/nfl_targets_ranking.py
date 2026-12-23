@@ -7,65 +7,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.nfl_targets_grading import TargetsSettlementInput, settle_targets
 from app.core.nfl_targets_projection import NFL_TARGETS_MODEL_VERSION
 from app.core.prop_ranking_check import FrozenLine
+from app.repositories.nfl_side_model_ranking import side_model_coverage_sql, side_model_frozen_sql
 
 
-_ELIGIBLE_LINES = """
-    eligible AS (
-        SELECT l.id, l.provider, l.provider_prop_id, l.player_id, l.game_id,
-               l.market, l.odds_type, l.line, l.fetched_at, g.week, g.start_utc
-        FROM sport_prop_lines l
-        JOIN sport_games g ON g.sport = 'nfl' AND g.id = l.game_id
-        JOIN sport_players pl ON pl.sport = 'nfl' AND pl.id = l.player_id
-        WHERE l.sport = 'nfl' AND l.market = 'receiving_targets'
-          AND l.segment = 'full_game' AND l.odds_type = 'standard'
-          AND l.provider_prop_id IS NOT NULL AND pl.position IN ('RB', 'WR', 'TE')
-          AND g.season = :season AND g.week BETWEEN 1 AND 18
-          AND g.game_type = 'REG' AND g.status = 'completed'
-          AND l.fetched_at < g.start_utc
-    )
-"""
+_MARKET_FILTER = "l.market = 'receiving_targets'"
+_ODDS_TYPE_FILTER = "l.odds_type = 'standard'"
+_IDENTITY_FILTER = "p.model_version = :model_version AND p.over_probability_version IS NULL"
 
-_PREDICTION_FILTER = """
-    p.sport = 'nfl' AND p.model_version = :model_version
-    AND p.over_probability_version IS NULL AND p.generated_at < l.start_utc
-"""
-
-_FROZEN_SQL = f"""
-    WITH {_ELIGIBLE_LINES}, frozen AS (
-        SELECT DISTINCT ON (l.provider, l.provider_prop_id)
-               l.*, p.p_over, p.p_under, p.model_version, p.over_probability_version
-        FROM eligible l
-        JOIN sport_prop_predictions p ON p.sport = 'nfl' AND p.prop_line_id = l.id
-        WHERE {_PREDICTION_FILTER}
-        ORDER BY l.provider, l.provider_prop_id, l.fetched_at DESC, l.id DESC,
-                 p.generated_at DESC, p.id DESC
-    )
-    SELECT frozen.*, s.targets, s.player_id IS NOT NULL AS player_has_stats,
-           sc.offense_snaps,
-           EXISTS (SELECT 1 FROM nfl_player_weekly_stats gs WHERE gs.game_id = frozen.game_id) AS game_has_stats
-    FROM frozen
-    LEFT JOIN nfl_player_weekly_stats s ON s.player_id = frozen.player_id AND s.game_id = frozen.game_id
-    LEFT JOIN nfl_player_snap_counts sc ON sc.player_id = frozen.player_id AND sc.game_id = frozen.game_id
-    ORDER BY frozen.week, frozen.id
-"""
-
-_COVERAGE_SQL = f"""
-    WITH {_ELIGIBLE_LINES}, latest AS (
-        SELECT DISTINCT ON (l.provider, l.provider_prop_id) l.*
-        FROM eligible l
-        ORDER BY l.provider, l.provider_prop_id, l.fetched_at DESC, l.id DESC
-    )
-    SELECT latest.week, COUNT(*) AS lines,
-           COUNT(*) FILTER (WHERE EXISTS (
-               SELECT 1 FROM eligible l
-               JOIN sport_prop_predictions p ON p.sport = 'nfl' AND p.prop_line_id = l.id
-               WHERE l.provider = latest.provider AND l.provider_prop_id = latest.provider_prop_id
-                 AND l.player_id = latest.player_id AND l.game_id = latest.game_id AND l.market = latest.market
-                 AND {_PREDICTION_FILTER}
-           )) AS frozen
-    FROM latest
-    GROUP BY latest.week ORDER BY latest.week
-"""
+_FROZEN_SQL = side_model_frozen_sql(
+    market_filter=_MARKET_FILTER, odds_type_filter=_ODDS_TYPE_FILTER, identity_filter=_IDENTITY_FILTER,
+    prediction_columns="p.p_over, p.p_under, p.model_version, p.over_probability_version", stat_column="targets",
+)
+_COVERAGE_SQL = side_model_coverage_sql(
+    market_filter=_MARKET_FILTER, odds_type_filter=_ODDS_TYPE_FILTER, identity_filter=_IDENTITY_FILTER,
+)
 
 
 def _frozen_line(row: RowMapping) -> FrozenLine:

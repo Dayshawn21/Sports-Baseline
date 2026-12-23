@@ -387,4 +387,4 @@ def test_frozen_coverage_counts_gradeable_modelled_lines_per_week() -> None:
         assert f"{alias}.sport = 'nba'" in session.statement
     assert "g.status = 'completed'" in session.statement and "g.game_type = 'REG'" in session.statement
     assert "l.segment = 'full_game'" in session.statement and NBA_MODELLED_MARKET_FILTER in session.statement
-    assert "p.generated_at < g.start_utc" in session.statement
+    assert "p.generated_at < fg.start_utc" in session.statement
