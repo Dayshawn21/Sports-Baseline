@@ -104,10 +104,15 @@ _CONTEXT_ELIGIBLE_GAMES = """
 """
 
 # Snap-only participants keep a partially loaded position/team sum unavailable.
+# MATERIALIZED is load-bearing: Postgres underestimates eligible_games, and joining
+# it straight to the stats table scans that table's whole index once per game.
 _CONTEXT_RECORDED = """
-    participants AS (
-        SELECT s.player_id, s.game_id, s.team_id
-        FROM nfl_player_weekly_stats s
+    season_stats AS MATERIALIZED (
+        SELECT player_id, game_id, team_id, season, week
+        FROM nfl_player_weekly_stats WHERE season = :season AND week < :week
+    ), participants AS (
+        SELECT s.player_id, s.game_id, s.team_id, g.season, g.week
+        FROM season_stats s
         JOIN eligible_games g ON g.id = s.game_id AND g.season = s.season AND g.week = s.week
         LEFT JOIN nfl_player_snap_counts sc ON sc.player_id = s.player_id AND sc.game_id = s.game_id
              AND sc.team_id = s.team_id AND sc.season = g.season AND sc.week = g.week
@@ -115,7 +120,7 @@ _CONTEXT_RECORDED = """
           AND (sc.offense_snaps > 0 OR (sc.offense_snaps IS NULL
                AND (sc.offense_pct IS NULL OR sc.offense_pct > 0)))
         UNION
-        SELECT sc.player_id, sc.game_id, sc.team_id
+        SELECT sc.player_id, sc.game_id, sc.team_id, g.season, g.week
         FROM nfl_player_snap_counts sc
         JOIN eligible_games g ON g.id = sc.game_id AND g.season = sc.season AND g.week = sc.week
         WHERE sc.team_id IN (g.home_team_id, g.away_team_id)
@@ -125,10 +130,9 @@ _CONTEXT_RECORDED = """
                s.targets, s.rushing_attempts AS carries, s.rushing_yards,
                s.receptions, s.receiving_yards
         FROM participants a
-        JOIN eligible_games g ON g.id = a.game_id
         JOIN sport_players p ON p.sport = 'nfl' AND p.id = a.player_id
         LEFT JOIN nfl_player_weekly_stats s ON s.player_id = a.player_id AND s.game_id = a.game_id
-             AND s.team_id = a.team_id AND s.season = g.season AND s.week = g.week
+             AND s.team_id = a.team_id AND s.season = a.season AND s.week = a.week
     )
 """
 
@@ -198,31 +202,26 @@ async def get_context_player_history(
     if not player_ids or game.start_utc is None:
         return []
     statement = text(f"""
-        WITH {_CONTEXT_ELIGIBLE_GAMES}, {_CONTEXT_RECORDED}, selected AS (
-            SELECT player_id, game_id, MIN(team_id) AS team_id
-            FROM recorded WHERE player_id IN :player_ids
-            GROUP BY player_id, game_id HAVING COUNT(*) = 1
-        ), team_totals AS (
-            SELECT game_id, team_id,
-                   CASE WHEN COUNT(targets) = COUNT(*) AND MIN(targets) >= 0
-                        THEN SUM(targets) END AS team_targets,
-                   CASE WHEN COUNT(carries) = COUNT(*) AND MIN(carries) >= 0
-                        THEN SUM(carries) END AS team_carries
-            FROM recorded WHERE game_id IN (SELECT game_id FROM selected)
-            GROUP BY game_id, team_id
+        WITH {_CONTEXT_ELIGIBLE_GAMES}, {_CONTEXT_RECORDED}, shared AS (
+            SELECT player_id, game_id, team_id, targets, carries,
+                   COUNT(*) OVER (PARTITION BY player_id, game_id) AS player_teams,
+                   CASE WHEN COUNT(targets) OVER team = COUNT(*) OVER team AND MIN(targets) OVER team >= 0
+                        THEN SUM(targets) OVER team END AS team_targets,
+                   CASE WHEN COUNT(carries) OVER team = COUNT(*) OVER team AND MIN(carries) OVER team >= 0
+                        THEN SUM(carries) OVER team END AS team_carries
+            FROM recorded WINDOW team AS (PARTITION BY game_id, team_id)
         )
         SELECT s.player_id, g.id AS game_id, g.season, g.week, g.start_utc,
-               t.team_code AS team, r.targets, r.carries, totals.team_targets,
-               totals.team_carries, sc.offense_pct
-        FROM selected s
+               t.team_code AS team, s.targets, s.carries, s.team_targets,
+               s.team_carries, sc.offense_pct
+        FROM shared s
         JOIN eligible_games g ON g.id = s.game_id
         JOIN sport_teams t ON t.sport = 'nfl' AND t.id = s.team_id
-        JOIN recorded r ON r.player_id = s.player_id AND r.game_id = s.game_id AND r.team_id = s.team_id
-        LEFT JOIN team_totals totals ON totals.game_id = s.game_id AND totals.team_id = s.team_id
         LEFT JOIN nfl_player_snap_counts sc ON sc.player_id = s.player_id AND sc.game_id = s.game_id
              AND sc.team_id = s.team_id AND sc.season = g.season AND sc.week = g.week
-        WHERE sc.offense_snaps > 0 OR (sc.offense_snaps IS NULL AND
-              (sc.offense_pct > 0 OR r.targets IS NOT NULL OR r.carries IS NOT NULL))
+        WHERE s.player_id IN :player_ids AND s.player_teams = 1
+          AND (sc.offense_snaps > 0 OR (sc.offense_snaps IS NULL AND
+               (sc.offense_pct > 0 OR s.targets IS NOT NULL OR s.carries IS NOT NULL)))
         ORDER BY s.player_id, g.start_utc, g.id
     """).bindparams(bindparam("player_ids", expanding=True))
     rows = await db.execute(statement, {"season": game.season, "week": game.week,
