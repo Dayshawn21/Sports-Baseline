@@ -2,8 +2,8 @@
 
 **From build-plan:** feature 75
 **Build attempt:** 1
-**Status:** approved 2026-12-25; Steps 1 to 4 built; Step 5 code built,
-neither 2026 run made
+**Status:** approved 2026-12-25; Steps 1 to 4 built; Study A scored on
+2026, Study B not yet run
 **Branch:** `feature/tennis-model-comparison`
 
 ## Goal
@@ -435,6 +435,63 @@ The served v6 models were trained with the leaked ranking; that is out of scope 
 
 The gate asks only for a mean below zero. The pass is inside one standard error,
 is the best of eight settings, and was behind the close in 2025.
+
+### Step 5 Study A verdict (2026-12-25, commit `a9258db6`, scored once)
+
+| Rule | Difference, n = 8,048 | Result |
+|---|---:|---|
+| A1, LightGBM helps | -0.0186 +/- 0.0016 | passes |
+| A2, logistic helps | -0.0193 +/- 0.0016 | passes |
+| A3, logistic is as good (margin 0.005) | -0.0007 +/- 0.0007 | passes |
+
+**Follow-up from the decision table:** replace LightGBM with the logistic model for
+no-price matches, unless Study B changes the picture. That needs its own spec and
+approval. Nothing served has changed.
+
+- Logistic is shown to be as good, not better.
+- Both arms were retrained without the ranking input. The served v6 files, which
+  use it, were not scored.
+- A pass on 2026 makes a candidate, not an adoption (see holdout honesty).
+- Leaving out March to May gives the same picture, so the remaining repeats do not
+  drive the result.
+
+Output file SHA-256
+`e3368f4c285c33e822bce06352ec1aeec28aec435333c9a4935bb9e528344b19`. In full:
+
+```text
+Tennis model comparison (75) - VERDICT, Study A, 2026 scored once
+  commit a9258db67e61cfeae7805921c3a08680684c9e40
+  settings {"logistic_c": {"ATP": 1.0, "WTA": 1.0}}
+  Study B data: Valuebetennis open data (valuebetennis.com), CC BY 4.0.
+
+Study A, no price: 2026, ATP+WTA, n=8048 (log loss, negative favors the first)
+  A1 LightGBM helps       -0.0186 +/- 0.0016  PASS
+  A2 logistic helps       -0.0193 +/- 0.0016  PASS
+  A3 logistic is as good  -0.0007 +/- 0.0007  PASS
+  Follow-up: replace LightGBM with logistic
+
+Context only, never decisive
+  group         n                  elo LL / Brier                 lgbm LL / Brier             logistic LL / Brier
+  ATP+WTA    8048                 0.6399 / 0.2247                 0.6213 / 0.2167                 0.6206 / 0.2164
+  ATP        3939                 0.6380 / 0.2238                 0.6219 / 0.2168                 0.6199 / 0.2161
+  WTA        4109                 0.6417 / 0.2255                 0.6208 / 0.2165                 0.6213 / 0.2167
+  ATP, n=3939
+    lgbm - elo       -0.0162 +/- 0.0023
+    logistic - elo   -0.0181 +/- 0.0023
+    logistic - lgbm  -0.0020 +/- 0.0010
+  WTA, n=4109
+    lgbm - elo       -0.0209 +/- 0.0023
+    logistic - elo   -0.0204 +/- 0.0024
+    logistic - lgbm  +0.0005 +/- 0.0010
+  without March to May, n=5367
+    lgbm - elo       -0.0186 +/- 0.0020
+    logistic - elo   -0.0192 +/- 0.0019
+    logistic - lgbm  -0.0006 +/- 0.0009
+Calibration (bin, mean predicted / actual p1 win rate)
+  elo: 0.0-0.1 0.07/0.11 (n=71)  0.1-0.2 0.16/0.23 (n=354)  0.2-0.3 0.25/0.36 (n=733)  0.3-0.4 0.35/0.40 (n=1144)  0.4-0.5 0.45/0.49 (n=1318)  0.5-0.6 0.55/0.56 (n=1466)  0.6-0.7 0.65/0.63 (n=1218)  0.7-0.8 0.75/0.71 (n=953)  0.8-0.9 0.84/0.80 (n=591)  0.9-1.0 0.93/0.90 (n=200)
+  lgbm: 0.0-0.1 0.08/0.11 (n=38)  0.1-0.2 0.16/0.12 (n=182)  0.2-0.3 0.26/0.27 (n=572)  0.3-0.4 0.35/0.38 (n=1103)  0.4-0.5 0.45/0.46 (n=1644)  0.5-0.6 0.55/0.57 (n=1751)  0.6-0.7 0.65/0.65 (n=1320)  0.7-0.8 0.75/0.78 (n=912)  0.8-0.9 0.84/0.84 (n=389)  0.9-1.0 0.92/0.94 (n=137)
+  logistic: 0.0-0.1 0.07/0.14 (n=29)  0.1-0.2 0.16/0.13 (n=229)  0.2-0.3 0.26/0.30 (n=655)  0.3-0.4 0.35/0.37 (n=1126)  0.4-0.5 0.45/0.47 (n=1503)  0.5-0.6 0.55/0.58 (n=1573)  0.6-0.7 0.65/0.64 (n=1343)  0.7-0.8 0.75/0.76 (n=977)  0.8-0.9 0.84/0.84 (n=499)  0.9-1.0 0.93/0.94 (n=114)
+```
 
 ### Known limit: 2026 price-file scores (Study B)
 
