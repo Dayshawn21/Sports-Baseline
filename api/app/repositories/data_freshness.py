@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.data_freshness import FeedObservation
+from app.core.data_freshness import FeedObservation, preseason_key
 
 
 def _team(table: str, column: str, sport: str) -> str:
@@ -59,13 +59,13 @@ async def newest_writes(db: AsyncSession, names: list[str]) -> list[FeedObservat
 
 async def game_starts(db: AsyncSession, now: datetime, window: timedelta) -> dict[str, list[datetime]]:
     rows = await db.execute(text("""
-        SELECT sport, COALESCE(start_utc, game_date::timestamptz) FROM sport_games
+        SELECT sport, game_type = 'PRE', COALESCE(start_utc, game_date::timestamptz) FROM sport_games
         WHERE COALESCE(start_utc, game_date::timestamptz) BETWEEN :start AND :end
         UNION ALL
-        SELECT 'tennis', COALESCE(start_utc, match_date::timestamptz) FROM matches
+        SELECT 'tennis', FALSE, COALESCE(start_utc, match_date::timestamptz) FROM matches
         WHERE COALESCE(start_utc, match_date::timestamptz) BETWEEN :start AND :end
     """), {"start": now - window, "end": now + window})
     starts: dict[str, list[datetime]] = {}
-    for sport, start in rows.all():
-        starts.setdefault(sport, []).append(start)
+    for sport, preseason, start in rows.all():
+        starts.setdefault(preseason_key(sport) if preseason else sport, []).append(start)
     return starts
