@@ -327,8 +327,9 @@ per command; read this file before running, scheduling or changing one.
   - **Quota:** one request a run, the dry run included; it makes none when no
     game is in the window. The trial key (`PINNODDS_API_KEY`) allows 100 a day,
     100 an hour and 20 a minute, shared with the tennis probe, and sends no
-    remaining-count header. `soccer-odds.yml` runs every 6 hours at :35, so 4
-    a day; it registers only after a push and needs the `PINNODDS_API_KEY`
+    remaining-count header. `soccer-odds.yml` runs every 6 hours at :35, with
+    backup slots 3 hours later because GitHub skips scheduled runs, so at most
+    8 a day; it registers only after a push and needs the `PINNODDS_API_KEY`
     repository secret.
   - **No retry.** A 429 writes nothing and exits 75 (the job fails, so it
     shows in Actions); any other failure is reduced to a category
