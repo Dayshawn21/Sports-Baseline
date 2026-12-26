@@ -102,6 +102,15 @@ carries, for any ID.
   matches, the same rule as the approved overrides. Found by the first
   normalized dry run, after the registry draft was reviewed.
 
+## Local tour labels
+
+From v5, an `ATP` provider identity links to local rows labelled `ATP` or
+`CHALLENGER`, because men first seen in a Challenger draw keep that label. Up to
+v4 those men never got a candidate rating. `WTA` links to `WTA` rows only. An
+exact name wins over an alias, and one name held by two local rows is a
+conflict. The experiment pins do not hash this code, so changing it needs a new
+identity version and a new experiment.
+
 ## Local overrides
 
 Each override targets the local row that carries the `livetennis_id`, so the
@@ -110,6 +119,9 @@ local rows keep their data and simply receive no candidate snapshot.
 
 | Provider | Local rows | Target | Why |
 |---|---|---|---|
+| ATP `T0BW` James (Kent) Trotter | 275, 108300 | 108300 | livetennis 479, 49 matches and latest; birth date and country exact |
+| ATP `B0GI` Alexandr / Alexander Binda | 465, 73871 | 465 | livetennis 656, 19 of 22 matches and latest; local birth date discrepancy recorded |
+| ATP `B0V0` Nikita Belozertsev / Bilozertsev | 24877, 64337 | 64337 | livetennis 934, 9 of 10 matches and latest, birth date exact |
 | ATP `D0LJ` Diego Dedura(-Palomero) | 138604, 419, 17602 | 138604 | livetennis 330, latest matches, birth date 2008-03-12 vs implied 2008-03-13 |
 | WTA `213873` Gabriela (Andrea) Knutson | 2503, 53141 | 53141 | livetennis 805, all local matches; its stored birth date (1989) disagrees with the provider's (1997), recorded, not corrected |
 | WTA `216133` Xinyu / Xin Yu Wang | 2153, 9331 | 9331 | livetennis 791, all local matches, birth date exact |
@@ -155,11 +167,12 @@ skips. Never update this file automatically to match a changed runtime.
 | `tennis-elo-source-v1` | `tennis-elo-identities-v1` | Closed 2026-10-29, stopped with no verdict. Activated 2026-10-21; the WTA alias fix (`e4fe60b7`) changed the registry and stopped accrual on 2026-10-28. Its 52 pairs and 6 freeze cycles stay stored unchanged and are never pooled with v2 or scored. |
 | `tennis-elo-source-v2` | `tennis-elo-identities-v2` | Closed 2026-11-06, stopped with no verdict and no rows. Activated 2026-10-29T20:00:36Z, but its `identity_sha256` was hashed from a Windows CRLF checkout of the registry, so the Linux runner never matched it and every scheduled freeze from 2026-10-30 stopped on the pin guard. No v2 freeze cycle or comparison was ever stored. |
 | `tennis-elo-source-v3` | `tennis-elo-identities-v3` | Closed 2026-11-29, stopped with no verdict. Pinned 2026-11-06 after the Rajeshwaran Revathi alias (`WTA 266722 -> 266652`), activated 2026-11-06T19:56:33Z. From 2026-11-21 TennisMyLife renumbered Lisa Zaar and Nauhany Vitoria Leme Da Silva on their BJK Cup play-off rows, so every candidate refresh blocked. Its rows stay stored unchanged and are never pooled with v4 or scored. |
-| `tennis-elo-source-v4` | `tennis-elo-identities-v4` | Pinned 2026-11-29 with the two aliases (`WTA 323018 -> 221369`, `WTA 267382 -> 266644`) in the base and `identity_contract` `tennis-elo-identity-contract-v1`. Coefficient, gate and incumbent pins are unchanged from v3; the rule adds only the `identity` entry. Activated 2026-12-02T04:19:55Z (owner-approved); first eligible UTC day 2026-12-03. |
+| `tennis-elo-source-v4` | `tennis-elo-identities-v4` | Pinned 2026-11-29 with the two aliases (`WTA 323018 -> 221369`, `WTA 267382 -> 266644`) in the base and `identity_contract` `tennis-elo-identity-contract-v1`. Coefficient, gate and incumbent pins are unchanged from v3; the rule adds only the `identity` entry. Activated 2026-12-02T04:19:55Z (owner-approved); first eligible UTC day 2026-12-03. Closed by v5, stopped with no verdict: Challenger-labelled men could not get a rating, so its Challenger coverage (34 of 75) could not realistically reach 90%. Its rows stay stored unchanged and are never pooled with v5 or scored. |
+| `tennis-elo-source-v5` | `tennis-elo-identities-v5` | Pinned 2026-12-26 with the wider local tour labels and three overrides (`ATP T0BW -> 108300`, `B0GI -> 465`, `B0V0 -> 64337`). Contract, coefficient, gate and incumbent pins are unchanged from v4; the rule changes only the experiment name. Inactive until a reviewed activation, which needs migration `0062` first. |
 
-v4 pins the identity contract, so a later verified alias or override goes into
+v5 pins the identity contract, so a later verified alias or override goes into
 `tennis_elo_identity_amendments.csv` with a future `effective_from` and accrual
-continues. Anything outside the contract still closes v4.
+continues. Anything outside the contract still closes v5.
 
 ### Identity amendments
 

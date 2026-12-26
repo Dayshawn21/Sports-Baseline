@@ -115,6 +115,49 @@ def test_one_provider_id_resolving_to_multiple_local_players_is_a_conflict(rows)
     assert result.ambiguous == 1 and len(result.conflicts) == 1
 
 
+def _relabelled(labels):
+    """INDEX with the given local player IDs stored under another tour label."""
+    return PlayerNameIndex({(name, labels.get(pid, tour)): pid for (name, tour), pid in INDEX.canonical.items()}, {})
+
+
+def test_challenger_labelled_men_link_from_the_atp_namespace(rows):
+    result = ingest.map_players([matches(rows)], _relabelled({11: "CHALLENGER"}))
+    assert result.linked == {("ATP", "A001"): 11, ("ATP", "B002"): 22}
+    assert (result.unmapped, result.conflicts) == (0, [])
+
+
+def test_an_alias_or_override_may_target_a_challenger_labelled_man(rows):
+    index = _relabelled({11: "CHALLENGER"})
+    variant = replace(matches(rows), winner_name="P One")
+    aliased = ingest.map_players([variant], PlayerNameIndex(index.canonical, {"p one": 11}))
+    overridden = ingest.map_players([variant], index, {("ATP", "A001"): 11})
+    assert aliased.linked == overridden.linked == {("ATP", "A001"): 11, ("ATP", "B002"): 22}
+
+
+def test_an_exact_name_wins_over_an_alias_for_the_same_name(rows):
+    names = {pid: name for (name, _tour), pid in INDEX.canonical.items()}
+    index = PlayerNameIndex({**INDEX.canonical, ("other man", "CHALLENGER"): 33}, {names[11]: 33})
+    result = ingest.map_players([matches(rows)], index)
+    assert result.linked == {("ATP", "A001"): 11, ("ATP", "B002"): 22} and result.conflicts == []
+
+
+def test_wta_players_never_link_to_a_challenger_labelled_row(rows):
+    index = _relabelled({11: "CHALLENGER", 22: "CHALLENGER"})
+    woman = replace(matches(rows), namespace="WTA", family="WTA")
+    assert ingest.map_players([woman], index).linked == {}
+    blocked = ingest.map_players([woman], index, {("WTA", "A001"): 11})
+    assert blocked.linked == {} and len(blocked.conflicts) == 1
+
+
+def test_a_name_held_by_an_atp_and_a_challenger_row_is_a_conflict(rows):
+    first = matches(rows)
+    name = next(n for (n, _tour), pid in INDEX.canonical.items() if pid == 11)
+    index = PlayerNameIndex({**INDEX.canonical, (name, "CHALLENGER"): 33}, {})
+    result = ingest.map_players([first], index)
+    assert ("ATP", "A001") not in result.linked
+    assert result.ambiguous == 1 and len(result.conflicts) == 1
+
+
 def test_multiple_provider_ids_cannot_share_a_local_player(rows):
     first = matches(rows)
     result = ingest.map_players([first, replace(first, winner_id="OTHER", match_number=20)], INDEX)

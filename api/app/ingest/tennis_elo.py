@@ -20,7 +20,7 @@ from typing import cast
 import httpx
 
 from app.core.tennis_elo import (
-    REQUIRED_COLUMNS, EffectiveIdentity, Family, IdentityAmendment, IdentityRegistry, PlayerKey,
+    REQUIRED_COLUMNS, EffectiveIdentity, Family, IdentityAmendment, IdentityRegistry, Namespace, PlayerKey,
     TennisEloContractError, TennisEloMatch, TennisEloReplay, normalize_identities, parse_amendments,
     parse_identity_registry, parse_row, resolve_identity,
 )
@@ -245,6 +245,20 @@ def collect_matches(
     return list(unique.values()), counts
 
 
+# Men first seen in a Challenger draw keep that label on their player row.
+LOCAL_TOURS: dict[Namespace, tuple[str, ...]] = {"ATP": ("ATP", "CHALLENGER"), "WTA": ("WTA",)}
+
+
+def _local_ids(index: PlayerNameIndex, name: str, namespace: Namespace) -> set[int]:
+    """Exact names across the namespace's local labels win; an alias is only a fallback."""
+    norm = normalize_name(name)
+    exact = {index.canonical[(norm, tour)] for tour in LOCAL_TOURS[namespace] if (norm, tour) in index.canonical}
+    if exact:
+        return exact
+    alias = resolve_name(index, norm, namespace)
+    return set() if alias is None else {alias}
+
+
 def map_players(
     matches: list[TennisEloMatch], index: PlayerNameIndex, overrides: Mapping[PlayerKey, int] | None = None,
 ) -> MappingResult:
@@ -254,8 +268,8 @@ def map_players(
     for match in matches:
         names[match.winner_key].add(match.winner_name)
         names[match.loser_key].add(match.loser_name)
-    namespace_ids = {tour: {pid for (_name, ns), pid in index.canonical.items() if ns == tour}
-                     for tour in ("ATP", "WTA")}
+    namespace_ids = {namespace: {pid for (_name, tour), pid in index.canonical.items() if tour in tours}
+                     for namespace, tours in LOCAL_TOURS.items()}
     linked, conflicts, unmapped = {}, [], 0
     ambiguous: set[PlayerKey] = set()
     reverse: dict[int, list[PlayerKey]] = defaultdict(list)
@@ -268,9 +282,8 @@ def map_players(
                 linked[key] = overrides[key]
                 reverse[overrides[key]].append(key)
             continue
-        resolved = {pid for name in variants
-                    if (pid := resolve_name(index, normalize_name(name), key[0])) is not None
-                    and pid in namespace_ids[key[0]]}
+        resolved = {pid for name in variants for pid in _local_ids(index, name, key[0])
+                    if pid in namespace_ids[key[0]]}
         if not resolved:
             unmapped += 1
         elif len(resolved) > 1:

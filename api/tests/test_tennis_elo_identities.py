@@ -153,7 +153,7 @@ def test_reviewed_manifest_is_pinned_to_the_identity_registry(rows, tmp_path, mo
     write_registry(registry_dir, [alias("Z999", "A001", "ATP")], [])
     writes, _, _ = setup_run(monkeypatch, tmp_path, rows[:1])
     preview = asyncio.run(ingest.run(cache_dir=tmp_path, registry_dir=registry_dir))
-    assert "Identity registry tennis-elo-identities-v4" in capsys.readouterr().out
+    assert "Identity registry tennis-elo-identities-v5" in capsys.readouterr().out
     write_registry(registry_dir, [alias("Z999", "A001", "ATP"), alias("Y888", "B002", "ATP")], [])
     with pytest.raises(ValueError, match="identity registry changed"):
         asyncio.run(ingest.run(cache_dir=tmp_path, registry_dir=registry_dir, dry_run=False,
@@ -175,6 +175,11 @@ def test_tracked_registry_parses_and_only_verified_rows_apply(tmp_path):
     shutil.copytree(source, tmp_path / "copy")
     assert ingest.load_identity_registry(tmp_path / "copy").sha256 == loaded.sha256
     assert isinstance(loaded.registry, IdentityRegistry)
+
+
+def test_tracked_registry_links_split_players_to_the_row_their_matches_use():
+    local = ingest.load_identity_registry().registry.local_overrides
+    assert [local[("ATP", pid)] for pid in ("T0BW", "B0GI", "B0V0")] == [108300, 465, 64337]
 
 
 def test_tracked_registry_folds_the_renumbered_2026_bjk_cup_ids_onto_their_older_ids():
@@ -284,7 +289,7 @@ def test_stored_prefix_proves_amendments_were_only_appended():
         assert not extends_prefix(changed, count, digest)
 
 
-def test_tracked_amendments_file_starts_empty_for_v4():
+def test_tracked_amendments_file_starts_empty_for_v5():
     with (ingest.REGISTRY_DIR / "tennis_elo_identity_amendments.csv").open(encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
         assert tuple(reader.fieldnames or ()) == AMENDMENT_COLUMNS
