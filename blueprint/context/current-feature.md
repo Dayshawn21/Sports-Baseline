@@ -2,7 +2,7 @@
 
 **From build-plan:** feature 75
 **Build attempt:** 1
-**Status:** approved 2026-12-25; Step 1 built
+**Status:** approved 2026-12-25; Steps 1 and 2 built
 **Branch:** `feature/tennis-model-comparison`
 
 ## Goal
@@ -195,7 +195,7 @@ was too big, so split it.
   - the step is committed by itself with this spec, and its hash is recorded
     under Results before Step 2 starts
 
-- [ ] **Step 2 - Offset logistic solver.** Add `app/core/offset_logistic.py`:
+- [x] **Step 2 - Offset logistic solver.** Add `app/core/offset_logistic.py`:
   `fit(x, y, offset, c)` and `predict(x, beta, offset)`, by Newton's method in
   numpy with an L2 penalty and no intercept. Study A passes a zero offset.
   Standardize by scale only, never by centering, so symmetry holds.
@@ -319,4 +319,5 @@ and mirroring.
 
 ## Results
 
-*None yet. The pre-registration hash goes here first.*
+- **Pre-registration:** `b55d6137` (2026-12-25), before any arm was fitted
+  or scored. No verdict yet.
