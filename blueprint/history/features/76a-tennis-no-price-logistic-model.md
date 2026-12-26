@@ -266,8 +266,8 @@ no computed ELO.
 ## Landing note
 
 The same commit archives two fix specs that `master` still held as current:
-`tennis-elo-v5-challenger-links.md` and `tennis-box-scores-challenger.md`. Each has one
-step open.
+`tennis-elo-v5-challenger-links.md` and `tennis-box-scores-challenger.md`. The first has
+one step open: activating v5.
 
 ## Try it now
 

@@ -1,7 +1,7 @@
 # Fix: Tennis box-score ingest skips Challenger-labelled players
 
 **Type:** Fix
-**Status:** merged 2026-12-26 (#102). Archived with step 3 open: the one-time backfill needs a separate yes.
+**Status:** complete. Merged 2026-12-26 (#102); backfill run the same day.
 **Branch:** `fix/tennis-box-scores-challenger`
 
 ## The problem
@@ -71,7 +71,7 @@ the linking code, so step 1 proves this instead of assuming it.
 - [x] **Step 2 - Dry run and docs.** Run `tennismylife --since 2026-01-01
   --dry-run`, note the Challenger coverage in `docs/commands.md`, and run Verify.
   *Done when:* the matched count is near 29,275 and Verify passes.
-- [ ] **Step 3 - Backfill (separate owner yes; writes to the shared database).**
+- [x] **Step 3 - Backfill (separate owner yes; writes to the shared database).**
   After the merge, run `tennismylife --since 2026-01-01` once. The daily job looks
   back 21 days, so on its own it would never add the older matches.
   *Done when:* about 3,100 rows are added, stored rows keep their players, a
@@ -96,3 +96,9 @@ the linking code, so step 1 proves this instead of assuming it.
   0. Unknown sides: 139 Challenger, 20 qualifying, 6 ATP, 6 WTA.
 - **Verify's parts:** 7,693 API tests and 2,163 web tests passed, 432 skipped
   (`tests/postgres` needs a database), and `ruff` and web verify passed.
+- **Step 3 (as reported by the session that ran it):** the backfill ran on 2026-12-26
+  at about 18:42 UTC with the owner's approval. 29,275 rows upserted, 3,359 of them new
+  (3,104 for 345 Challenger-labelled players), 0 removed and 0 moved to another player.
+  Completed 2026 Challenger player-matches showing stats went from 3,130 to 3,615 of
+  4,556. TennisMyLife now publishes real match dates instead of tournament start dates,
+  so 16,275 stored `match_date` values changed too.
