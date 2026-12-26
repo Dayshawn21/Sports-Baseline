@@ -1,7 +1,7 @@
 # Fix: Candidate tennis ELO skips Challenger-labelled players; close shadow v4, start v5
 
 **Type:** Fix
-**Status:** in progress - step 1 built; steps 2 to 6 wait for the player row merge
+**Status:** in progress - steps 1 to 4 built; migration and activation each wait for a separate yes
 **Branch:** `fix/tennis-elo-v5-challenger-links`
 
 ## The problem
@@ -99,14 +99,14 @@ still passing. That is the silent change the pre-registration forbids.
   a conflict; existing ATP and WTA links are unchanged.
   *Done when:* the new tests fail before the change and pass after it.
 
-- [ ] **Step 2 - Overrides (Part B), after the row merge.** Add Trotter and
+- [x] **Step 2 - Overrides (Part B), after the row merge.** Add Trotter and
   recheck every override target against the merged `players` rows: it exists,
   and it holds the `livetennis_id` and the upcoming matches.
   *Done when:* the registry tests pass, and a fresh local dry run
   (`python -m app.ingest.tennis_elo`, needs a yes for the download) shows 0
   ambiguous and 0 conflicts, with the linked count recorded here.
 
-- [ ] **Step 3 - Pin v5.** `EXPERIMENT`, `IDENTITY_VERSION`, `SPEC_APPROVED_ON`;
+- [x] **Step 3 - Pin v5.** `EXPERIMENT`, `IDENTITY_VERSION`, `SPEC_APPROVED_ON`;
   migration `0062` (the check admits v1 to v5; downgrade refuses with v5 rows)
   with `tests/test_migration_0062.py`; `tennis_elo_experiment.json` rewritten from
   `runtime_pins` with `activated_at: null`; the data README's linking rule and
@@ -114,7 +114,7 @@ still passing. That is the silent change the pre-registration forbids.
   number if `0062` is used by then.
   *Done when:* pytest passes, including the committed-pins guard.
 
-- [ ] **Step 4 - Verify and measure.** Run Verify, then a read-only count of how
+- [x] **Step 4 - Verify and measure.** Run Verify, then a read-only count of how
   many past v4-eligible matches would have had both ratings under the new links.
   *Done when:* Verify passes and Challenger is at least 90%. If it is lower,
   stop and explain the rest before activating.
@@ -160,3 +160,36 @@ in December, so 300 takes roughly two months at that rate, less in season.
   rows: 1,594 to 1,984 linked, 0 conflicts, 0 existing links changed or lost.
 - Verify's parts all passed: web verify, `ruff check`, and pytest with 7,531
   passed and 424 skipped (`tests/postgres` skips without a database).
+
+### Step 2 (2026-12-26)
+
+- The player row merge landed first (#99, Neon 05:06 UTC). It kept local 138604
+  for Diego Dedura, so every existing override target is still valid.
+- A fresh download first blocked the refresh on two split players that only the
+  wider linking reaches. `master`'s code has 0 conflicts on the same files, so v4
+  is not affected. Two overrides beyond the approved Trotter one resolve them
+  under the registry's existing rule:
+  - `ATP B0GI` Binda to 465 (`livetennis_id` 656, 19 of 22 matches). Its local
+    birth date is 34 days off the provider's, recorded, not corrected.
+  - `ATP B0V0` Belozertsev to 64337 (`livetennis_id` 934, 9 of 10 matches, exact
+    birth date).
+- Dry run after that: 2,063 linked against 1,657 on `master`, 0 ambiguous, 0
+  conflicts, 0 inserted. The download went to a scratch cache.
+- A new spelling fork among these players can block a later day. After
+  activation, the fix is an `override` amendment, not a new experiment.
+
+### Step 3 (2026-12-26)
+
+- Pins that moved from v4: `experiment_version` and `identity_sha256`
+  (`d02a8b17...5675`) only. `RULE_SHA256` is `e6cb11c1...73cd`.
+- `SPEC_APPROVED_ON` is 2026-12-26 (UTC day of the owner's approval), so the fixed
+  clock in the comparison tests moved 30 days, as it did for v4.
+
+### Step 4 (2026-12-26)
+
+- v4's eligible matches replayed on the new links, no outcomes read: Challenger 75
+  of 75 (34 under v4), ATP 8 of 8. This counts a player as rated if the source
+  has an earlier result by tournament date, so live coverage may be lower.
+- Verify's parts pass: web verify with 2,163 tests, `ruff check`, and pytest in
+  parallel parts with 7,688 passed and 432 skipped (`tests/postgres` needs a
+  database).
