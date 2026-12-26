@@ -8,8 +8,8 @@ Later features added what 45e left out: a gray `nhl-reference-v1` projection and
 gap in every market that has one, P(over) in four markets, player pages, and a
 forward ranking check with its own Model page. Since 56e, a PrizePicks line whose
 slice that check adopted is shown as a validated pick on the props board and on
-Today. Everything else NHL serves is still gray reference, including the slate,
-game and player pages.
+Today, and since 56f on the game and player pages. Everything else NHL serves is
+still gray reference, including the slate and every projection.
 
 Feature 45f extends both pages with stored ESPN injuries and starting goalies;
 see [NHL context](nhl-context.md) for source, temporal and operating rules.
@@ -25,6 +25,10 @@ The SPA uses hash routes:
 
 - `/#/nhl?date=2026-10-23`: dated slate, team/game search and game links.
 - `/#/nhl/game/57029`: matchup and Player Props tabs; Player Props opens first.
+  Rows keep player-name order; a validated line is tagged in Other lines.
+- `/#/nhl/player/364134?date=2026-12-26&market=shots_on_goal`: one player's lines,
+  form and projection by market. A validated line's row carries the tag, with its
+  own P(over) and margin in green.
 - `/#/nhl/props?date=2026-10-24&market=points`: the Props view, one date's stored
   PrizePicks lines for one market with the reference projection, gap and P(over).
   Rows with a validated pick lead by margin until puck drop; the rest follow puck
@@ -42,7 +46,8 @@ to display; NHL context additionally requires migration 0050 as above.
 |---|---|
 | `GET /nhl/slate?date=YYYY-MM-DD` | Selected date, nearest previous/next served date, games and markets |
 | `GET /nhl/games/{game_id}` | Same game fields as the slate, plus line history |
-| `GET /nhl/games/{game_id}/line-only-props` | Game ID and eligible stored offerings |
+| `GET /nhl/games/{game_id}/line-only-props` | Game ID, eligible stored offerings and the game's `adoptedPicks` |
+| `GET /nhl/players/{player_id}/props?date=YYYY-MM-DD` | One player's lines, projection and recent games by market; each line has an `adoptedPick`, null unless it is one |
 | `GET /nhl/props?date=YYYY-MM-DD` | The prop board: the slate's date selection and previous/next dates, each served game with its line-only offerings (identical to that game's endpoint) and its `adoptedPicks` |
 | `GET /nhl/props/validated` | The default date's adopted picks alone, largest margin first; an empty list when nothing qualifies |
 
@@ -89,10 +94,14 @@ Blocked Shots, Hits, Faceoffs Won, Time On Ice, Power Play Points, Goals Allowed
 and Plus/Minus. Time On Ice lines stay in provider minutes; box scores store
 seconds. Offerings use neutral gray styling; only an adopted pick is green.
 
-### Adopted picks (56e)
+### Adopted picks (56e, 56f)
 
 `adoptedPicks` names lines by `providerPropId` with the side, probability,
-break-even and margin. A line is one only when all of these hold:
+break-even and margin. The player endpoint puts the same object on the line itself
+as `adoptedPick`. The board, game and player pages share one decision, so they
+agree on the same stored lines; the board is cached and can lag the other two
+briefly. The web never works out a pick, and drops the tag at puck drop without a
+refetch. A line is a pick only when all of these hold:
 
 - Its slice (payout and side) reads `adopt` in the stored `nhl_model_ranking`
   row for that season, under the served model version, P(over) version and rule.
@@ -106,6 +115,9 @@ break-even and margin. A line is one only when all of these hold:
   games that pull covers, and the pull is under 24 hours old. A game missing from
   the newest pull loses its picks until a later pull lists it again.
 
+The newest pull is read before the lines. A pull stored between the two reads
+would otherwise make every line look withdrawn.
+
 The break-even assumes a goblin leg pays 1.32x; PrizePicks does not publish leg
 payouts.
 
@@ -117,6 +129,9 @@ own fetch timestamp; missing prices, history, scores or props remain explicit.
 Five-minute browser query freshness does not promise five-minute source data.
 Partial markets and source outages never trigger another provider or sport.
 
+The game endpoint reads the stored check only while the game is still to start, and
+the newest pull only when a slice is adopted. The player endpoint reads the newest
+pull on every request, because it learns its game from the lines.
 Reads use batched database queries over selected games and stored histories.
 They do not invoke provider APIs, ingest, model inference, statistical history
 reports, scoring or database writes. The 512 MB production API must continue

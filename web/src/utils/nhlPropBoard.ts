@@ -41,7 +41,8 @@ export function lastStartMs(games: readonly NhlPropBoardGame[], now: number): nu
   }, 0)
 }
 
-function picksByRow(game: NhlPropBoardGame, now: number): Map<string, NhlRowPick[]> {
+/** One game's picks by row key, largest margin first; none once the puck has dropped or when the start is unknown. */
+export function nhlPicksByRow(game: Pick<NhlPropBoardGame, 'startUtc' | 'lines' | 'adoptedPicks'>, now: number): Map<string, NhlRowPick[]> {
   const picks = new Map<string, NhlRowPick[]>()
   const start = boardStartTime(game.startUtc)
   if (!game.adoptedPicks?.length || start === Infinity || start <= now) return picks
@@ -67,7 +68,7 @@ export function nhlPropBoard(games: readonly NhlPropBoardGame[], now: number): N
   const rowsByMarket = new Map<NhlLineOnlyMarket, NhlBoardRow[]>(NHL_LINE_ONLY_MARKETS.map(market => [market, []]))
   for (const entry of games) {
     const { lines, adoptedPicks: _adoptedPicks, ...game } = entry
-    const picks = picksByRow(entry, now)
+    const picks = nhlPicksByRow(entry, now)
     for (const { market, rows } of nhlPropListGroups(lines)) {
       rowsByMarket.get(market)?.push(...rows.map(row => ({ key: `${game.gameId}:${row.key}`, game, row, picks: picks.get(row.key) ?? [] })))
     }
@@ -75,12 +76,17 @@ export function nhlPropBoard(games: readonly NhlPropBoardGame[], now: number): N
   return [...rowsByMarket].map(([market, rows]) => ({ market, rows: rows.sort(compareNhlRows) }))
 }
 
-/** What the board says before its rows: which kinds of line are validated, or that none is. */
-export function nhlBoardLead(rows: readonly NhlBoardRow[]): string {
-  const kinds = [...new Set(rows.flatMap(({ picks }) => picks.map(pick => `${pick.oddsType} ${pick.side}s`)))].sort()
-  if (kinds.length === 0) return 'Reference only, no picks.'
+/** Which kinds of line are validated, named from the picks shown; null when none is. */
+export function nhlPicksLead(picks: readonly Pick<NhlRowPick, 'oddsType' | 'side'>[]): string | null {
+  const kinds = [...new Set(picks.map(pick => `${pick.oddsType} ${pick.side}s`))].sort()
+  if (kinds.length === 0) return null
   const named = kinds.join(' and ')
   return `${named[0].toUpperCase()}${named.slice(1)} marked Validated passed a forward check; everything else is reference.`
+}
+
+/** What the board says before its rows. */
+export function nhlBoardLead(rows: readonly NhlBoardRow[]): string {
+  return nhlPicksLead(rows.flatMap(({ picks }) => picks)) ?? 'Reference only, no picks.'
 }
 
 /** Null while a game is upcoming or its start is unknown. */

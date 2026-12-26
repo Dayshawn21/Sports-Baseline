@@ -11,6 +11,7 @@
 .nhl-props-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 16px; margin: 16px 0; }
 .nhl-props-heading h2 { margin: 0; color: var(--text-primary); font: 700 22px var(--font-display); }
 .nhl-props-heading p { margin: 0; color: var(--text-secondary); font-size: 12px; }
+.nhl-props-lead { margin: 0 0 16px; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
 .nhl-props-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; max-width: 660px; margin: 0 0 24px; }
 .nhl-props-counts > div { display: flex; flex-direction: column-reverse; gap: 4px; }
 .nhl-props-counts dt { color: var(--text-secondary); font-size: 12px; }
@@ -31,6 +32,8 @@
 .nhl-prop-table td small { display: block; margin-top: 2px; }
 .nhl-prop-table td.nhl-prop-line { color: var(--text-primary); font: 500 14px/1.4 var(--font-num); }
 .nhl-prop-table .nhl-prop-updated-mobile, .nhl-prop-table .nhl-prop-alt-mobile { display: none; }
+.nhl-prop-table .nhl-prop-validated { margin-bottom: 6px; }
+.nhl-prop-table .prop-alt { display: inline-block; }
 .nhl-prop-link { color: inherit; text-decoration: underline; text-decoration-color: var(--border-card); text-underline-offset: 3px; }
 .nhl-prop-link:hover, .nhl-prop-link:focus-visible { text-decoration-color: currentColor; }
 

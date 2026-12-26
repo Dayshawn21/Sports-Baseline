@@ -150,13 +150,6 @@ class NhlMarketProjectionSchema(_CamelModel):
     flags: list[NhlProjectionFlag]
 
 
-class NhlLineOnlyPropsResponse(_CamelModel):
-    game_id: int
-    over_probability_version: str | None = None
-    lines: list[NhlLineOnlyLineSchema]
-    projections: list[NhlMarketProjectionSchema]
-
-
 class NhlAdoptedPickSchema(_CamelModel):
     """A line whose slice the forward check adopted, so it may be shown as a pick (56e)."""
 
@@ -167,6 +160,14 @@ class NhlAdoptedPickSchema(_CamelModel):
     break_even: float
     # Probability minus break-even, the order picks are shown in.
     margin: float
+
+
+class NhlLineOnlyPropsResponse(_CamelModel):
+    game_id: int
+    over_probability_version: str | None = None
+    lines: list[NhlLineOnlyLineSchema]
+    projections: list[NhlMarketProjectionSchema]
+    adopted_picks: list[NhlAdoptedPickSchema] = Field(default_factory=list)
 
 
 class NhlValidatedPickSchema(NhlAdoptedPickSchema):
@@ -219,6 +220,8 @@ class NhlPlayerLineSchema(_CamelModel):
     p_under: float | None = None
     # Only integer_line or no_over_probability: the rung's own reason for a missing probability.
     flags: list[NhlProjectionFlag] = Field(default_factory=list)
+    # Set only on a line whose slice the forward check adopted.
+    adopted_pick: NhlAdoptedPickSchema | None = None
 
 
 class NhlPlayerGameSchema(_CamelModel):

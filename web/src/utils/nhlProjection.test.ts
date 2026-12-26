@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import type { NhlProjection, NhlProjectionFlag } from '~/types/nhl'
 import {
-  NHL_PROBABILITY_CAPTION, NHL_PROJECTION_CAPTION, NHL_WHOLE_LINE_NOTE, nhlAlternateLabels, nhlCoversProbability, nhlGapLabel, nhlLineProbabilityNote,
+  NHL_PROBABILITY_CAPTION, NHL_PROBABILITY_PICK_CAPTION, NHL_PROJECTION_CAPTION, NHL_WHOLE_LINE_NOTE, nhlAlternateLabels, nhlCoversProbability, nhlGapLabel, nhlLineProbabilityNote,
   nhlPercentLabel, nhlProbabilityCaption, nhlProbabilityNote, nhlProjectionNote, nhlProjectionValue,
 } from '~/utils/nhlProjection'
 
@@ -97,6 +97,7 @@ it('builds the P(over) caption only when a row is covered', () => {
   expect(nhlProbabilityCaption('shots_on_goal', [{ coversProbability: false, standardWholeLine: false }])).toBeNull()
   expect(nhlProbabilityCaption('shots_on_goal', [covered])).toBe(`${NHL_PROBABILITY_CAPTION}. Shown for the standard line only.`)
   expect(nhlProbabilityCaption('shots_on_goal', [covered, whole])).toBe(`${NHL_PROBABILITY_CAPTION}. Shown for the standard line only. ${NHL_WHOLE_LINE_NOTE}`)
-  expect(nhlProbabilityCaption('shots_on_goal', [covered], true)).toBe(`${NHL_PROBABILITY_CAPTION}. Shown for the standard line and any Validated line.`)
+  expect(nhlProbabilityCaption('shots_on_goal', [covered], true)).toBe(`${NHL_PROBABILITY_PICK_CAPTION}. Shown for the standard line and any Validated line.`)
+  expect(NHL_PROBABILITY_PICK_CAPTION).toBe('P(over): model estimate for that line, a pick only where marked Validated')
   expect(nhlProbabilityCaption('time_on_ice', [covered])).toBe(`${NHL_PROBABILITY_CAPTION}. Shown for the standard line only. ${nhlProbabilityNote('time_on_ice')}`)
 })

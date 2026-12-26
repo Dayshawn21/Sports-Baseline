@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NhlAdoptedPick, NhlLineOnlyLine, NhlLineOnlyMarket, NhlPropBoardGame } from '~/types/nhl'
-import { lastStartMs, nhlBoardGameStatus, nhlBoardLead, nhlBoardMarket, nhlBoardPath, nhlPropBoard, type NhlBoardGameContext } from './nhlPropBoard'
+import { lastStartMs, nhlBoardGameStatus, nhlBoardLead, nhlBoardMarket, nhlBoardPath, nhlPicksByRow, nhlPicksLead, nhlPropBoard, type NhlBoardGameContext } from './nhlPropBoard'
 
 const NOW = new Date('2026-10-24T20:00:00Z')
 const NOW_MS = NOW.getTime()
@@ -103,6 +103,27 @@ describe('adopted picks', () => {
     expect(lead([pick('g'), pick('h')])).toBe('Goblin overs marked Validated passed a forward check; everything else is reference.')
     expect(lead([pick('g'), pick('s')])).toBe('Goblin overs and standard overs marked Validated passed a forward check; everything else is reference.')
     expect(lead([])).toBe('Reference only, no picks.')
+  })
+})
+
+describe('one game\'s picks', () => {
+  const lines = [line({ oddsType: 'goblin', line: 0.5, providerPropId: 'g' }), line({ playerId: 2, playerName: 'Bo' })]
+  const adoptedPicks: NhlAdoptedPick[] = [{ providerPropId: 'g', side: 'over', probability: 0.88, breakEven: 0.76, margin: 0.12 }]
+  const at = (startUtc: string | null) => nhlPicksByRow({ startUtc, lines, adoptedPicks }, NOW_MS)
+
+  it('are keyed by the row they belong to', () => {
+    expect([...at('2026-10-25T00:00:00Z')]).toEqual([['shots_on_goal:1', [{ ...adoptedPicks[0], oddsType: 'goblin', line: 0.5 }]]])
+  })
+
+  it('are gone at puck drop, with no start time, and from an older API', () => {
+    expect(at('2026-10-24T20:00:00Z').size).toBe(0)
+    expect(at(null).size).toBe(0)
+    expect(nhlPicksByRow({ startUtc: '2026-10-25T00:00:00Z', lines }, NOW_MS).size).toBe(0)
+  })
+
+  it('have no lead when none is shown', () => {
+    expect(nhlPicksLead([])).toBeNull()
+    expect(nhlPicksLead([{ oddsType: 'goblin', side: 'over' }])).toBe('Goblin overs marked Validated passed a forward check; everything else is reference.')
   })
 })
 

@@ -26,8 +26,7 @@ from app.schemas.nhl import (
     NhlValidatedPropsResponse,
 )
 from app.schemas.prop_ranking import PropRankingRuleSchema
-from app.services.nhl.line_only_props import line_team
-from app.services.nhl.projections import ProjectionInputs, core_projection
+from app.services.nhl.projections import ProjectionInputs, core_projection, line_team
 from app.services.nhl.ranking_snapshot import RANKING_REPORT
 
 logger = logging.getLogger(__name__)
@@ -68,6 +67,12 @@ async def load_adopted(db: AsyncSession, season: int) -> frozenset[Slice]:
                        RANKING_REPORT, season)
         return NOTHING_ADOPTED
     return frozenset((row.odds_type, row.side) for row in check.slices if row.verdict == "adopt")
+
+
+async def load_game_adopted(db: AsyncSession, game: Mapping[str, object], now: dt.datetime) -> frozenset[Slice]:
+    """`load_adopted` for one game's page, skipped when the game can no longer have a pick."""
+    start = cast("dt.datetime | None", game["start_utc"])
+    return NOTHING_ADOPTED if start is None or start <= now else await load_adopted(db, int(str(game["season"])))
 
 
 def _live_line(

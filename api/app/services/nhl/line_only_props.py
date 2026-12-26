@@ -7,20 +7,16 @@ from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.nhl_names import nhl_team_code
 from app.core.nhl_projection import served_over_probability_version
 from app.nhl.markets import NhlLineOnlyMarket
 from app.repositories import nhl
 from app.schemas.nhl import NhlLineOnlyLineSchema, NhlLineOnlyPropsResponse, NhlMarketProjectionSchema
-from app.services.nhl.projections import RUNG_FLAGS, ProjectionInputs, line_projection, load_projection_inputs
+from app.services.nhl.projections import (
+    RUNG_FLAGS, ProjectionInputs, line_projection, line_team, load_projection_inputs,
+)
+from app.services.nhl.prop_adoption import game_picks, load_game_adopted
 
 _MARKET_ORDER = {market: index for index, market in enumerate(NhlLineOnlyMarket)}
-
-
-def line_team(game: Mapping[str, object], line: Mapping[str, object]) -> str | None:
-    """The provider's team when it is one of the game's; never the player's current roster team."""
-    team = nhl_team_code(cast(str | None, line["team"]))
-    return team if team in (game["home_team"], game["away_team"]) else None
 
 
 def line_only_props(
@@ -60,7 +56,13 @@ async def build_line_only_props(
     game = await nhl.get_game(db, game_id)
     if game is None:
         return None
-    lines = await nhl.get_line_only_lines(db, game_id)
     clock = as_of if as_of is not None else dt.datetime.now(dt.timezone.utc)
+    # The board's read order: the pull before the lines, and both before the context.
+    adopted = await load_game_adopted(db, game, clock)
+    newest_pull = await nhl.get_newest_prop_pull(db) if adopted else None
+    lines = await nhl.get_line_only_lines(db, game_id)
     history, contexts = await load_projection_inputs(db, [game], {game_id: lines}, clock)
-    return line_only_props(game, lines, ProjectionInputs(history, contexts.get(game_id)))
+    inputs = ProjectionInputs(history, contexts.get(game_id))
+    return line_only_props(game, lines, inputs).model_copy(update={
+        "adopted_picks": game_picks(game, lines, inputs, adopted, newest_pull, clock),
+    })

@@ -3,7 +3,7 @@ import type { PropAltValue } from '~/utils/nbaBoardRows'
 import type { NhlProjection } from '~/types/nhl'
 import type { NhlPropListRow } from '~/utils/nhlLineOnly'
 import type { NhlRowPick } from '~/utils/nhlPropBoard'
-import { nhlGapLabel, nhlPercentLabel, nhlProjectionNotes, nhlProjectionValue } from '~/utils/nhlProjection'
+import { nhlAlternateLabels, nhlGapLabel, nhlPercentLabel, nhlProjectionNotes, nhlProjectionValue } from '~/utils/nhlProjection'
 import { DASH, splitStandardLine } from '~/utils/propRows'
 
 /** An adopted pick's side, and its own model probability and margin over the payout's break-even. */
@@ -62,5 +62,13 @@ export function nhlRowValues(row: NhlPropListRow, picks: readonly NhlRowPick[] =
       }
     }),
     standardPick: validatedLine(picks.find(pick => pick.oddsType === 'standard' && pick.line === standard?.line)),
+  }
+}
+
+/** The game page's Other lines cell: a chip for each validated alternate, then the rest as gray labels. */
+export function nhlOtherLines(row: NhlPropListRow, picks: readonly NhlRowPick[]): { validated: NhlAltValue[], labels: string[] } {
+  return {
+    validated: nhlRowValues(row, picks).alts.filter(alt => alt.validated),
+    labels: nhlAlternateLabels(row.rungs.filter(rung => !picks.some(pick => pick.oddsType === rung.oddsType && pick.line === rung.line))),
   }
 }

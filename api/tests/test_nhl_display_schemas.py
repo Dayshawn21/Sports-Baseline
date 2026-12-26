@@ -34,7 +34,7 @@ def test_detail_and_slate_camel_case_and_missing_data_contract() -> None:
     assert wire["games"][0]["awayRecord"] == {"wins": 8, "losses": 4, "otLosses": 2}
     assert game.model_dump(by_alias=True)["lineHistory"] == []
     assert NhlLineOnlyPropsResponse(game_id=1, lines=[], projections=[]).model_dump(by_alias=True) == {
-        "gameId": 1, "overProbabilityVersion": None, "lines": [], "projections": [],
+        "gameId": 1, "overProbabilityVersion": None, "lines": [], "projections": [], "adoptedPicks": [],
     }
 
 

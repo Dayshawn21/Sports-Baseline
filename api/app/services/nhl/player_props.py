@@ -15,16 +15,18 @@ from app.core.slate_dates import slate_date
 from app.nhl.markets import NhlLineOnlyMarket
 from app.repositories import nhl
 from app.schemas.nhl import (
-    NhlPlayerGameRefSchema, NhlPlayerGameSchema, NhlPlayerInjurySchema, NhlPlayerLineSchema,
+    NhlAdoptedPickSchema, NhlPlayerGameRefSchema, NhlPlayerGameSchema, NhlPlayerInjurySchema, NhlPlayerLineSchema,
     NhlPlayerMarketSchema, NhlPlayerPropsResponse, NhlProjectionSchema,
 )
 from app.schemas.nhl_context import NhlGameContextSchema, NhlGoalieContext
 from app.services.nhl.projections import RUNG_FLAGS, ProjectionInputs, line_projection, rounded_probability
+from app.services.nhl.prop_adoption import game_picks, load_game_adopted
 from app.services.nhl.slate import assemble_games
 
 RECENT_GAMES = 10
 _MARKET_ORDER = {market: index for index, market in enumerate(NhlLineOnlyMarket)}
 _ODDS_ORDER = {"standard": 0, "goblin": 1, "demon": 2}
+PicksById = Mapping[str, NhlAdoptedPickSchema]
 
 
 def game_sides(game: Mapping[str, object], lines: Sequence[Mapping[str, object]]) -> tuple[str | None, str | None]:
@@ -48,7 +50,9 @@ def _games(market: NhlLineOnlyMarket, rows: Sequence[Mapping[str, object]], limi
     ]
 
 
-def _rung(market: NhlLineOnlyMarket, projection: NhlProjectionSchema, row: Mapping[str, object]) -> NhlPlayerLineSchema:
+def _rung(
+    market: NhlLineOnlyMarket, projection: NhlProjectionSchema, row: Mapping[str, object], picks: PicksById,
+) -> NhlPlayerLineSchema:
     line = float(str(row["line"]))
     read = None if projection.value is None else over_read(market, projection.value, line)
     return NhlPlayerLineSchema.model_validate({
@@ -57,12 +61,14 @@ def _rung(market: NhlLineOnlyMarket, projection: NhlProjectionSchema, row: Mappi
         "p_over": None if read is None else rounded_probability(read.p_over),
         "p_under": None if read is None else rounded_probability(read.p_under),
         "flags": [] if read is None else list(read.flags),
+        "adopted_pick": picks.get(str(row["provider_prop_id"])) if picks else None,
     })
 
 
 def _market(
     market: NhlLineOnlyMarket, rows: Sequence[Mapping[str, object]], recent: Sequence[Mapping[str, object]],
     against: Sequence[Mapping[str, object]], player: Mapping[str, object], team: str | None, inputs: ProjectionInputs,
+    picks: PicksById,
 ) -> NhlPlayerMarketSchema:
     rungs = sorted(rows, key=lambda row: (float(str(row["line"])), _ODDS_ORDER[str(row["odds_type"])]))
     # The value does not depend on the line, so any rung gives the market's one projection.
@@ -72,7 +78,7 @@ def _market(
     )
     return NhlPlayerMarketSchema(
         market=market,
-        lines=[_rung(market, projection, row) for row in rungs],
+        lines=[_rung(market, projection, row, picks) for row in rungs],
         projection=projection.model_copy(update={
             "gap": None, "p_over": None, "p_under": None,
             "flags": [flag for flag in projection.flags if flag not in RUNG_FLAGS],
@@ -84,12 +90,13 @@ def _market(
 def _markets(
     lines: Sequence[Mapping[str, object]], recent: Sequence[Mapping[str, object]],
     against: Sequence[Mapping[str, object]], player: Mapping[str, object], team: str | None, inputs: ProjectionInputs,
+    picks: PicksById,
 ) -> list[NhlPlayerMarketSchema]:
     by_market: dict[NhlLineOnlyMarket, list[Mapping[str, object]]] = {}
     for line in lines:
         by_market.setdefault(NhlLineOnlyMarket(str(line["market"])), []).append(line)
     return [
-        _market(market, rows, recent, against, player, team, inputs)
+        _market(market, rows, recent, against, player, team, inputs, picks)
         for market, rows in sorted(by_market.items(), key=lambda item: _MARKET_ORDER[item[0]])
     ]
 
@@ -109,7 +116,7 @@ def player_props_response(
     player: Mapping[str, object], date: dt.date, game: Mapping[str, object] | None,
     lines: Sequence[Mapping[str, object]], recent: Sequence[Mapping[str, object]],
     against: Sequence[Mapping[str, object]], context: NhlGameContextSchema | None,
-    history: Sequence[NhlHistoryRow],
+    history: Sequence[NhlHistoryRow], picks: Sequence[NhlAdoptedPickSchema] = (),
 ) -> NhlPlayerPropsResponse:
     player_id = int(str(player["player_id"]))
     identity = {
@@ -127,7 +134,7 @@ def player_props_response(
         injury=injury, goalies=goalies, over_probability_version=served_over_probability_version(),
         markets=_markets(
             lines, recent, against if opponent is not None else [], player, team,
-            ProjectionInputs({player_id: history}, context),
+            ProjectionInputs({player_id: history}, context), {pick.provider_prop_id: pick for pick in picks},
         ),
     )
 
@@ -141,10 +148,14 @@ async def build_player_props(
     clock = as_of if as_of is not None else dt.datetime.now(dt.timezone.utc)
     default = slate_date(None, today, await nhl.get_game_dates(db))
     date = player_props_date(requested, default, await nhl.get_player_line_dates(db, player_id))
+    # Before the lines: a pull stored between the two reads must not make every line look withdrawn.
+    newest_pull = await nhl.get_newest_prop_pull(db)
     lines = await nhl.get_player_lines(db, player_id, date)
     game = await nhl.get_game(db, int(str(lines[0]["game_id"]))) if lines else None
     if game is None:
         return player_props_response(player, date, None, [], [], [], None, [])
+    # Before the context read: once that fails, nothing else can query in this transaction.
+    adopted = await load_game_adopted(db, game, clock)
     (assembled,) = await assemble_games(db, [game], as_of=clock)
     goalie = any(NhlLineOnlyMarket(str(line["market"])) in GOALIE_MARKETS for line in lines)
     history = {"goalie": goalie, "before": date, "first_season": NHL_FIRST_HISTORY_SEASON}
@@ -152,4 +163,6 @@ async def build_player_props(
     _, opponent = game_sides(game, lines)
     against = [] if opponent is None else await nhl.get_player_played_games(db, player_id, opponent=opponent, **history)
     prior = (await nhl.get_prior_history(db, [player_id], date)).get(player_id, [])
-    return player_props_response(player, date, game, lines, recent, against, assembled.context, prior)
+    own_lines = [line for line in lines if line["game_id"] == game["game_id"]]
+    picks = game_picks(game, own_lines, ProjectionInputs({player_id: prior}, assembled.context), adopted, newest_pull, clock)
+    return player_props_response(player, date, game, lines, recent, against, assembled.context, prior, picks)

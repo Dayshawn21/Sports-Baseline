@@ -4,6 +4,9 @@ import type { NhlPropListRow, NhlPropRung } from '~/utils/nhlLineOnly'
 
 export const NHL_PROJECTION_CAPTION = 'Reference projection: 20-game average, not a pick on its own'
 export const NHL_PROBABILITY_CAPTION = 'P(over): model estimate for that line, not a pick on its own'
+/** Replaces the caption above wherever a Validated line shows, which it would contradict. */
+export const NHL_PROBABILITY_PICK_CAPTION = 'P(over): model estimate for that line, a pick only where marked Validated'
+export const NHL_MARGIN_NOTE = "Margin is the model's probability minus the payout's break-even, which assumes a goblin leg pays 1.32x."
 export const NHL_WHOLE_LINE_NOTE = 'Whole-number lines show no P(over).'
 
 // These flags belong to one line, not to a market's projection, so the projection note leaves them out.
@@ -83,5 +86,5 @@ export function nhlProbabilityCaption(
   if (!rows.some(row => row.coversProbability)) return null
   const wholeNote = rows.some(row => row.standardWholeLine) ? ` ${NHL_WHOLE_LINE_NOTE}` : ''
   const weakNote = nhlProbabilityNote(market)
-  return `${NHL_PROBABILITY_CAPTION}. Shown for the standard line ${hasPicks ? 'and any Validated line' : 'only'}.${wholeNote}${weakNote ? ` ${weakNote}` : ''}`
+  return `${hasPicks ? NHL_PROBABILITY_PICK_CAPTION : NHL_PROBABILITY_CAPTION}. Shown for the standard line ${hasPicks ? 'and any Validated line' : 'only'}.${wholeNote}${weakNote ? ` ${weakNote}` : ''}`
 }

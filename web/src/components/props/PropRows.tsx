@@ -76,18 +76,23 @@ export function LastFiveBars({ lastFive, title }: { lastFive: LastFive, title?: 
   </span>
 }
 
+/** One goblin or demon line; only an adopted one is tagged and green. */
+export function AltChip({ alt }: { alt: PropAltChip }) {
+  return <span className={`prop-alt${alt.validated ? ' is-validated' : ''}`}>
+    {alt.validated && <><ValidatedTag /> <b>{alt.validated.side}</b> </>}
+    {alt.line} <span className={`prop-alt__type is-${alt.type}`}>{alt.type}</span>
+    {alt.validated ? <b> {alt.validated.detail}</b> : alt.detail !== null && <span className="prop-alt__detail"> {alt.detail}</span>}
+    {alt.watch && <WatchButton line={alt.watch} size="chip" />}
+  </span>
+}
+
 function AltsRow({ alts, detailLabel }: { alts: PropAltChip[], detailLabel?: string }) {
   // Each chip names its own type; only what its extra number means needs saying on screen.
   const shownDetail = detailLabel && alts.some(alt => alt.detail !== null) ? detailLabel : null
   return <div className="prop-row__alts" role="cell">
     <span className="visually-hidden">Goblin / demon</span>
     {shownDetail && <span className="prop-row__alts-label">With {shownDetail}</span>}
-    {alts.map((alt, index) => <span key={index} className={`prop-alt${alt.validated ? ' is-validated' : ''}`}>
-      {alt.validated && <><ValidatedTag /> <b>{alt.validated.side}</b> </>}
-      {alt.line} <span className={`prop-alt__type is-${alt.type}`}>{alt.type}</span>
-      {alt.validated ? <b> {alt.validated.detail}</b> : alt.detail !== null && <span className="prop-alt__detail"> {alt.detail}</span>}
-      {alt.watch && <WatchButton line={alt.watch} size="chip" />}
-    </span>)}
+    {alts.map((alt, index) => <AltChip key={index} alt={alt} />)}
   </div>
 }
 

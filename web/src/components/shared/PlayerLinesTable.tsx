@@ -13,12 +13,14 @@ export interface PlayerLinesCell {
 export interface PlayerLinesRow {
   key: string
   type: string
+  /** Under the type, such as NHL's Validated tag. */
+  tag?: ReactNode
   /** Under the type tag, such as tennis's "review". */
   typeNote?: string
   line: string
   gap?: string
   pOver?: ReactNode
-  pUnder?: string
+  pUnder?: ReactNode
   trailing?: PlayerLinesCell[]
   selected?: boolean
   /** A full-width note under the row, such as an NBA probability caveat. */
@@ -61,7 +63,7 @@ export function PlayerLinesTable({ title = 'PrizePicks lines', columns, trailing
         <tbody>{rows.map(row => <Fragment key={row.key}>
           <tr data-prop-id={row.propId} className={row.selected ? 'is-selected' : undefined}>
             <td>
-              <Tag>{row.type}</Tag>
+              <Tag>{row.type}</Tag>{row.tag}
               {row.selected && <span className="nfl-prop-detail__this">This line</span>}
               {row.typeNote && <small>{row.typeNote}</small>}
             </td>

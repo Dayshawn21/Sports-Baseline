@@ -9,6 +9,7 @@ from typing import cast
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.nhl_names import nhl_team_code
 from app.core.nhl_player_values import GOALIE_MARKETS
 from app.core.nhl_projection import Availability, GoalieAvailability, NhlLineProjection, project_line
 from app.core.nhl_projection_backtest import NhlHistoryRow
@@ -59,6 +60,12 @@ def core_projection(
     # The stored roster position is what 56b replayed, so it wins over the provider's label.
     position = prior[-1].position if prior else provider_position
     return project_line(prior, market, line, position, player_id, availability(market, player_id, team, inputs.context))
+
+
+def line_team(game: Mapping[str, object], line: Mapping[str, object]) -> str | None:
+    """The provider's team when it is one of the game's; never the player's current roster team."""
+    team = nhl_team_code(cast(str | None, line["team"]))
+    return team if team in (game["home_team"], game["away_team"]) else None
 
 
 RUNG_FLAGS = frozenset({"integer_line", "no_over_probability"})

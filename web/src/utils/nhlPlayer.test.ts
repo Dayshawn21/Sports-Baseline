@@ -3,7 +3,7 @@ import type { NhlPlayerGame, NhlPlayerInjury, NhlPlayerLine, NhlPlayerMarket } f
 import { formDateText, formEmptyText, formHistoryDate, formOptions, formSample, formShortNote, type FormRow } from '~/utils/nflFormWindow'
 import { nhlContextSource } from '~/utils/nhlContext'
 import { nhlTimeLabel } from '~/utils/nhlGame'
-import { NHL_HISTORY_FROM_YEAR, NHL_SEASON_START_MONTH, nhlChartLine, nhlFormRow, nhlFormSample, nhlLogLabel, nhlLogValue, nhlNotLoadedCount, nhlOpposingGoalieTag, nhlPlayerFooter, nhlPlayerInjuryReport, nhlPlayerPath, nhlProjectionHero, nhlPlayerStatus, nhlSampleNote } from '~/utils/nhlPlayer'
+import { NHL_HISTORY_FROM_YEAR, NHL_SEASON_START_MONTH, nhlChartLine, nhlFormRow, nhlFormSample, nhlLogLabel, nhlLogValue, nhlNotLoadedCount, nhlOpposingGoalieTag, nhlPlayerFooter, nhlPlayerInjuryReport, nhlPlayerPath, nhlProjectionHero, nhlPlayerStatus, nhlRungPick, nhlSampleNote } from '~/utils/nhlPlayer'
 
 const game = (day: number, value: number | null, opponent: string | null = 'WSH'): NhlPlayerGame => ({ gameDate: `2026-10-${String(day).padStart(2, '0')}`, opponent, value })
 const rung = (line: number, oddsType: NhlPlayerLine['oddsType']): NhlPlayerLine => ({ line, oddsType, fetchedAt: '2026-11-02T15:00:00Z', gap: null, pOver: null, pUnder: null, flags: [] })
@@ -150,6 +150,29 @@ describe('nhlProjectionHero', () => {
 
   it('names the flag when there is no number', () => {
     expect(nhlProjectionHero(market())).toMatchObject({ value: null, delta: null, reason: 'No projection: too few games.' })
+  })
+})
+
+describe('nhlRungPick', () => {
+  const START = '2026-12-27T00:00:00Z'
+  const before = Date.parse(START) - 1
+  const adopted = { providerPropId: 'g', side: 'over' as const, probability: 0.8857, breakEven: 0.7576, margin: 0.1281 }
+  const goblin: NhlPlayerLine = { ...rung(0.5, 'goblin'), pOver: 0.8857, pUnder: 0.1143, adoptedPick: adopted }
+
+  it('gives the served pick its side, own probability and margin', () => {
+    expect(nhlRungPick(goblin, START, before)).toEqual({ oddsType: 'goblin', side: 'over', probability: '88.6%', margin: '+12.8\u00a0pts' })
+    expect(nhlRungPick({ ...goblin, oddsType: 'standard', adoptedPick: { ...adopted, side: 'under', probability: 0.62, margin: 0.0426 } }, START, before))
+      .toEqual({ oddsType: 'standard', side: 'under', probability: '62.0%', margin: '+4.3\u00a0pts' })
+  })
+
+  it('is null for a line that is not a pick, however likely, and for an older API', () => {
+    expect(nhlRungPick({ ...goblin, adoptedPick: null }, START, before)).toBeNull()
+    expect(nhlRungPick({ ...rung(0.5, 'goblin'), pOver: 0.99 }, START, before)).toBeNull()
+  })
+
+  it('is gone at puck drop, or when the start is unknown', () => {
+    expect(nhlRungPick(goblin, START, Date.parse(START))).toBeNull()
+    expect(nhlRungPick(goblin, null, before)).toBeNull()
   })
 })
 

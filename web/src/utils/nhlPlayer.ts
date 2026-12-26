@@ -1,9 +1,11 @@
-import type { NhlPlayerGame, NhlPlayerInjury, NhlPlayerMarket, NhlPlayerProps } from '~/types/nhl'
+import type { NhlAdoptedPick, NhlPlayerGame, NhlPlayerInjury, NhlPlayerLine, NhlPlayerMarket, NhlPlayerProps } from '~/types/nhl'
 import type { NhlContextSource } from '~/types/nhlContext'
+import { fmtSigned } from '~/utils/format'
 import type { FormRow, FormWindow } from '~/utils/nflFormWindow'
 import { nhlTimeLabel } from '~/utils/nhlGame'
 import { nhlMarketLabel, nhlPropLineLabel } from '~/utils/nhlLineOnly'
 import { latestTime } from '~/utils/playerPage'
+import { boardStartTime } from '~/utils/propBoardRows'
 import { nhlGapLabel, nhlProjectionNote } from '~/utils/nhlProjection'
 import { nhlContextSource, nhlGoalieLabel } from '~/utils/nhlContext'
 import { heroDelta, mainLine, sampleCaption, type PlayerProjectionHero } from '~/utils/playerProjection'
@@ -103,6 +105,24 @@ export function nhlProjectionHero(market: NhlPlayerMarket): PlayerProjectionHero
     reason: value === null ? `No projection: ${note === null ? 'not served for this market today' : note.charAt(0).toLowerCase() + note.slice(1)}.` : note,
     sample: sampleCaption(value, projection.gamesInSample),
     facts: [],
+  }
+}
+
+export interface NhlRungPick {
+  oddsType: NhlPlayerLine['oddsType']
+  side: NhlAdoptedPick['side']
+  probability: string
+  margin: string
+}
+
+/** The server's pick on this line as the lines table prints it; null once the puck has dropped or when the start is unknown. */
+export function nhlRungPick(rung: NhlPlayerLine, startUtc: string | null, now: number): NhlRungPick | null {
+  const pick = rung.adoptedPick
+  const start = boardStartTime(startUtc)
+  if (!pick || start === Infinity || start <= now) return null
+  return {
+    oddsType: rung.oddsType, side: pick.side,
+    probability: `${(pick.probability * 100).toFixed(1)}%`, margin: fmtSigned(pick.margin * 100, 1, '\u00a0pts'),
   }
 }
 

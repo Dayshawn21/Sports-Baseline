@@ -155,6 +155,8 @@ export interface NhlLineOnlyProps {
   /** The P(over) fit behind the numbers; null when none is served. */
   overProbabilityVersion: string | null
   lines: NhlLineOnlyLine[]
+  /** Missing from an API older than the picks. */
+  adoptedPicks?: NhlAdoptedPick[]
 }
 
 /** A line whose slice the forward check adopted: the only NHL prop line that may turn green (56e). */
@@ -217,6 +219,8 @@ export interface NhlPlayerLine {
   pUnder: number | null
   /** Only `integer_line` or `no_over_probability`: why this rung has no probability. */
   flags: NhlProjectionFlag[]
+  /** Set only on an adopted line; missing from an API older than the picks. */
+  adoptedPick?: NhlAdoptedPick | null
 }
 
 /** `value` is null when the box score left the stat unloaded, never zero; time on ice is minutes. Goalie markets count started games only. */

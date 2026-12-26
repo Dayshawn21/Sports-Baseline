@@ -261,6 +261,25 @@
   color: var(--text-muted);
 }
 
+.player-lines__intro {
+  margin: 0 0 var(--space-1);
+  color: var(--text-muted);
+  font: 400 11px/1.5 var(--font-body);
+}
+
+/* Under the type, so the tag does not widen the table past its panel. */
+.player-lines .prop-tag {
+  display: block;
+  width: max-content;
+  margin-top: 4px;
+}
+
+.nfl-prop-detail__table .player-lines__pick,
+.nfl-prop-detail__table .player-lines__pick small {
+  color: var(--positive);
+  font-weight: 700;
+}
+
 .player-lines__tier-note {
   margin: var(--space-2) 0 0;
   color: var(--text-muted);

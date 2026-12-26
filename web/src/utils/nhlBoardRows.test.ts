@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NhlLineOnlyLine, NhlProjection } from '~/types/nhl'
-import { nhlRowValues, sharedModelNotes } from '~/utils/nhlBoardRows'
+import { nhlOtherLines, nhlRowValues, sharedModelNotes } from '~/utils/nhlBoardRows'
 import { nhlPropListGroups } from '~/utils/nhlLineOnly'
 import { DASH } from '~/utils/propRows'
 
@@ -60,6 +60,23 @@ describe('nhlRowValues with adopted picks', () => {
   it('never puts a pick on another standard line beside the one the row prints', () => {
     const values = nhlRowValues(row(lines), [{ ...picked, providerPropId: 'z', oddsType: 'standard', line: 3.5 }])
     expect(values).toMatchObject({ standardLine: '2.5', standardPick: null })
+  })
+})
+
+describe('nhlOtherLines', () => {
+  const lines = [line(), line({ providerPropId: 'b', oddsType: 'goblin', line: 0.5 }), line({ providerPropId: 'd', oddsType: 'goblin', line: 1.5 }), line({ providerPropId: 'c', oddsType: 'demon', line: 3.5 })]
+  const picked = { providerPropId: 'b', oddsType: 'goblin' as const, line: 0.5, side: 'over' as const, probability: 0.8857, breakEven: 0.7576, margin: 0.1281 }
+
+  it('takes the picked rung out of the gray labels and into a chip', () => {
+    const others = nhlOtherLines(row(lines), [picked])
+    expect(others.validated.map(alt => [alt.line, alt.type, alt.validated?.side])).toEqual([['0.5', 'goblin', 'OVER']])
+    expect(others.labels).toEqual(['Goblin 1.5 (+0.6)', 'Demon 3.5 (+0.6)'])
+  })
+
+  it('leaves every rung gray without a pick, or when the pick is the standard line', () => {
+    const gray = { validated: [], labels: ['Goblin 0.5 (+0.6)', 'Goblin 1.5 (+0.6)', 'Demon 3.5 (+0.6)'] }
+    expect(nhlOtherLines(row(lines), [])).toEqual(gray)
+    expect(nhlOtherLines(row(lines), [{ ...picked, providerPropId: 'a', oddsType: 'standard', line: 2.5 }])).toEqual(gray)
   })
 })
 

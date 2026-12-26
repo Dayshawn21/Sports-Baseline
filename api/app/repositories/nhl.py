@@ -366,7 +366,7 @@ async def get_prop_line_counts(db: AsyncSession, game_ids: Sequence[int]) -> dic
 
 async def get_line_only_lines(db: AsyncSession, game_id: int) -> list[dict[str, object]]:
     return await _prop_read(db, [game_id], """
-        SELECT provider, provider_prop_id, player_id, player_name, position, team,
+        SELECT line_id, provider, provider_prop_id, player_id, player_name, position, team,
                market, odds_type, line, fetched_at
         FROM latest ORDER BY player_name, player_id, market, odds_type, line, provider_prop_id
     """)
@@ -430,7 +430,7 @@ async def get_player_line_dates(db: AsyncSession, player_id: int) -> list[date]:
 
 async def get_player_lines(db: AsyncSession, player_id: int, game_date: date) -> list[dict[str, object]]:
     return await _player_prop_read(db, _PLAYER_PROPS, """
-        SELECT game_id, provider, provider_prop_id, player_id, player_name, position, team,
+        SELECT line_id, game_id, provider, provider_prop_id, player_id, player_name, position, team,
                market, odds_type, line, fetched_at
         FROM latest ORDER BY market, line, odds_type, provider_prop_id
     """, {"player_id": player_id, "game_date": game_date})
