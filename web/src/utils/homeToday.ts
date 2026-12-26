@@ -1,7 +1,7 @@
 import type { MatchPrediction, PropLine } from '~/types/tennis'
 import { startLabel, type HomeSportView } from '~/utils/home'
 import type { HomeNextGame } from '~/utils/homeSources'
-import { fmtSigned } from '~/utils/format'
+import { TZ_LABEL, fmtSigned } from '~/utils/format'
 import { SPORTS } from '~/utils/sportNav'
 import { compareLines, enrichTennisPropLines, marketTitle, payoutTier } from '~/utils/tennisPropBoard'
 import { propPlayerPath } from '~/utils/tennisPlayerProps'
@@ -45,7 +45,7 @@ export function validatedPicks(props: PropLine[], matches: MatchPrediction[], no
         payout: payoutTier(line),
         tour: line.tour,
         matchup: line.matchup ?? '',
-        when: `${startLabel(Date.parse(line.startTime!), now)} CT`,
+        when: `${startLabel(Date.parse(line.startTime!), now)} ${TZ_LABEL}`,
         probability: pct(pick.probability),
         breakEven: pct(pick.breakEven),
         margin: fmtSigned(pick.margin * 100, 1, ' pts'),

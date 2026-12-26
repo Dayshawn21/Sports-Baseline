@@ -4,6 +4,7 @@ import { PlayerEvidence } from '~/components/shared/PlayerEvidence'
 import { PlayerLinesTable, type PlayerLinesRow } from '~/components/shared/PlayerLinesTable'
 import { PlayerProjectionHero } from '~/components/shared/PlayerProjectionHero'
 import type { NhlPlayerMarket, NhlPlayerProps } from '~/types/nhl'
+import { TZ_LABEL } from '~/utils/format'
 import { nhlTimeLabel } from '~/utils/nhlGame'
 import { nhlMarketLabel, nhlPropLineLabel } from '~/utils/nhlLineOnly'
 import { ODDS_TYPE_LABELS } from '~/utils/nflLabels'
@@ -28,7 +29,7 @@ function Rungs({ market }: { market: NhlPlayerMarket }) {
       trailing: [{ content: <time dateTime={rung.fetchedAt}>{nhlTimeLabel(rung.fetchedAt, true)}</time> }],
     }
   })
-  return <PlayerLinesTable columns={covers ? ['gap', 'pOver', 'pUnder'] : ['gap']} trailing={['Updated (CT)']} rows={rows}
+  return <PlayerLinesTable columns={covers ? ['gap', 'pOver', 'pUnder'] : ['gap']} trailing={[`Updated (${TZ_LABEL})`]} rows={rows}
     intro={covers && <p className="nfl-player-muted">{NHL_PROBABILITY_CAPTION}.{weakNote && ` ${weakNote}`}</p>} />
 }
 

@@ -1,14 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { defaultSlateDates, defaultTennisDay, tennisDateNeighbors, utcDatesForCentralDay } from '~/utils/tennisDates'
+import { defaultSlateDates, defaultTennisDay, tennisDateNeighbors, utcDatesForLocalDay } from '~/utils/tennisDates'
 
-describe('utcDatesForCentralDay', () => {
+describe('utcDatesForLocalDay', () => {
   it('covers the chosen UTC date and the next, where Central evenings are stored', () => {
-    expect(utcDatesForCentralDay('2026-09-25')).toEqual(['2026-09-25', '2026-09-26'])
+    expect(utcDatesForLocalDay('2026-09-25')).toEqual(['2026-09-25', '2026-09-26'])
+  })
+
+  it('covers the previous UTC date east of UTC, where early mornings are stored', () => {
+    expect(utcDatesForLocalDay('2026-09-25', 'Europe/Berlin')).toEqual(['2026-09-24', '2026-09-25'])
+    expect(utcDatesForLocalDay('2026-09-25', 'Asia/Tokyo')).toEqual(['2026-09-24', '2026-09-25'])
+  })
+
+  it('needs only the one date in UTC', () => {
+    expect(utcDatesForLocalDay('2026-09-25', 'UTC')).toEqual(['2026-09-25'])
+  })
+
+  it('holds across daylight saving changes', () => {
+    expect(utcDatesForLocalDay('2026-03-08', 'America/New_York')).toEqual(['2026-03-08', '2026-03-09'])
+    expect(utcDatesForLocalDay('2026-03-29', 'Europe/London')).toEqual(['2026-03-29'])
+    expect(utcDatesForLocalDay('2026-10-25', 'Europe/London')).toEqual(['2026-10-24', '2026-10-25'])
   })
 
   it('rolls over month and year ends', () => {
-    expect(utcDatesForCentralDay('2026-09-30')).toEqual(['2026-09-30', '2026-10-01'])
-    expect(utcDatesForCentralDay('2026-12-31')).toEqual(['2026-12-31', '2027-01-01'])
+    expect(utcDatesForLocalDay('2026-09-30')).toEqual(['2026-09-30', '2026-10-01'])
+    expect(utcDatesForLocalDay('2026-12-31')).toEqual(['2026-12-31', '2027-01-01'])
   })
 })
 

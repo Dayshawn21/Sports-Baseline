@@ -17,7 +17,7 @@ import type { PropsHealth, UnifiedSort } from '~/utils/unifiedTennis'
 import { assessPropsHealth, composeUnifiedMatches } from '~/utils/unifiedTennis'
 import type { TourTab } from '~/utils/tennisSlate'
 import { featuredPicks, isGroupedSort, leanDigest, slateRows, tennisDigest, tennisRemainingLine } from '~/utils/tennisSlate'
-import { ctDayKey } from '~/utils/format'
+import { localDayKey } from '~/utils/format'
 import { parseSlateDate, slateDateLabel } from '~/utils/slateDates'
 import { tennisLegend } from '~/utils/slateLegend'
 import { countPart, slatePeriodLine } from '~/utils/slatePeriod'
@@ -77,8 +77,8 @@ export default function TennisIntelligencePage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const date = parseSlateDate(searchParams.get('date')) ?? undefined
-  // No date (or an invalid one) loads today and tomorrow CT, then opens on one of them.
-  const today = ctDayKey(Date.now())
+  // No date (or an invalid one) loads local today and tomorrow, then opens on one of them.
+  const today = localDayKey(Date.now())
   const candidateDays = date ? undefined : [today, tennisDateNeighbors(today).next]
   const adminView = useAdminView()
   const [chosenSource, setSource] = useState<PropSource>('prizepicks')

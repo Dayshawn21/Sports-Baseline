@@ -1,5 +1,5 @@
 import { withAlpha } from '~/utils/color'
-import { fmtSigned, fmtTimeCT, fmtTournament, tourColor } from '~/utils/format'
+import { fmtSigned, fmtLocalTime, fmtTournament, tourColor } from '~/utils/format'
 import { fmtAmerican, fmtPct } from '~/utils/odds'
 import type { BankrollPick } from '~/types/tennis'
 import './parlays.css'
@@ -58,7 +58,7 @@ export function SinglePickCard({ pick, rank }: { pick: BankrollPick; rank: numbe
           {' · '}
           {pick.p1Name.split(' ').pop()} vs {pick.p2Name.split(' ').pop()}
           {pick.tournament && <> · {fmtTournament(pick.tournament, 25)}</>}
-          {fmtTimeCT(pick.startUtc) && <span style={{ color: 'var(--text-muted)' }}> · {fmtTimeCT(pick.startUtc)}</span>}
+          {fmtLocalTime(pick.startUtc) && <span style={{ color: 'var(--text-muted)' }}> · {fmtLocalTime(pick.startUtc)}</span>}
         </div>
 
         <div style={{

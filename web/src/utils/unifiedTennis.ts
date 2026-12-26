@@ -1,6 +1,6 @@
 import type { BankrollPick, BestPick, MatchBestPicks, MatchPrediction, PropLine } from '~/types/tennis'
 import { compareLines, isTennisRateable } from '~/utils/tennisPropBoard'
-import { CENTRAL_TZ } from '~/utils/format'
+import { localDayKey } from '~/utils/format'
 
 export interface UnifiedTennisMatch {
   /** Stable React key. Prop-only groups have no matchId, so this is not the id. */
@@ -33,13 +33,6 @@ export const UNIFIED_SORT_OPTIONS: Array<{ value: UnifiedSort; label: string }> 
   { value: 'confidence', label: 'Confidence' },
   { value: 'items', label: 'Most picks' },
 ]
-
-const CT_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
-  timeZone: CENTRAL_TZ,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-})
 
 const CONFIDENCE_RANK: Record<string, number> = {
   LOCK: 3,
@@ -114,10 +107,10 @@ function matchTour(match: UnifiedTennisMatch): string | null {
   return match.prediction?.tour ?? match.bestMatch?.tour ?? null
 }
 
-function dateCT(value: string | null): string | null {
+function localDate(value: string | null): string | null {
   if (!value) return null
   const parsed = Date.parse(value)
-  return Number.isNaN(parsed) ? null : CT_DATE_FMT.format(new Date(parsed))
+  return Number.isNaN(parsed) ? null : localDayKey(parsed)
 }
 
 function isUpcoming(value: string | null, now: number): boolean {
@@ -490,13 +483,13 @@ export function composeUnifiedMatches(
   })
 
   // Props carry a matchId only when upstream linked them. Anything unlinked is
-  // recovered by player name on the same CT date, and whatever still has no home
+  // recovered by player name on the same local date, and whatever still has no home
   // becomes a prop-only card rather than being silently dropped.
   const nameIndex = new Map<string, UnifiedTennisMatch>()
   byMatchId.forEach((match) => {
     const source = match.prediction ?? match.bestMatch
     if (!source) return
-    const day = dateCT(source.startUtc)
+    const day = localDate(source.startUtc)
     for (const name of [source.p1Name, source.p2Name]) {
       const key = normalizeName(name)
       if (key) nameIndex.set(`${key}|${day ?? ''}`, match)
@@ -509,7 +502,7 @@ export function composeUnifiedMatches(
       getMatch(prop.matchId).props.push(prop)
       return
     }
-    const key = `${normalizeName(prop.playerName)}|${dateCT(prop.startTime) ?? ''}`
+    const key = `${normalizeName(prop.playerName)}|${localDate(prop.startTime) ?? ''}`
     const viaName = normalizeName(prop.playerName) ? nameIndex.get(key) : undefined
     if (viaName) {
       viaName.props.push(prop)
@@ -523,7 +516,7 @@ export function composeUnifiedMatches(
   orphanProps.forEach((prop) => {
     const name = normalizeName(prop.playerName)
     if (!name) return
-    const key = `p-${name}|${dateCT(prop.startTime) ?? ''}`
+    const key = `p-${name}|${localDate(prop.startTime) ?? ''}`
     let group = byPlayer.get(key)
     if (!group) {
       group = {
@@ -563,7 +556,7 @@ export function composeUnifiedMatches(
     const candidate = { ...match, bestPicks, props: compatibleProps }
     if (bestPicks.length === 0 && compatibleProps.length === 0) return []
     if (filters.tour && matchTour(candidate) !== filters.tour) return []
-    if (filters.date && dateCT(matchStart(candidate)) !== filters.date) return []
+    if (filters.date && localDate(matchStart(candidate)) !== filters.date) return []
     if (filters.upcomingOnly && !isUpcoming(matchStart(candidate), now)) return []
     return [candidate]
   })

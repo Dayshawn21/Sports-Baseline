@@ -12,7 +12,7 @@ import { useAdminView } from '~/hooks/useAdmin'
 import { useNflCurrentWeek } from '~/hooks/useNfl'
 import { useNflModelClv, useNflModelFit, useNflModelPropLines, useNflModelRanking } from '~/hooks/useNflModelTrackRecord'
 import type { NflModelClv, NflModelRanking } from '~/types/nfl'
-import { fmtDateCT, fmtTimeCT } from '~/utils/format'
+import { fmtLocalDate, fmtLocalTime } from '~/utils/format'
 import { NFL_TARGETS_RANKING_MODEL, NFL_VOLUME_RANKING_MODEL, summaryCounts } from '~/utils/nflTrackRecord'
 import './nfl-model.css'
 
@@ -47,7 +47,7 @@ export default function NflModelPage() {
   return <div className="page-shell nfl-model"><div className="page-container is-wide">
     <PageHead
       title="Track record"
-      meta={season !== null && <>{season} season{gradedAt && <> · last graded {fmtDateCT(gradedAt)} {fmtTimeCT(gradedAt)}</>}</>}
+      meta={season !== null && <>{season} season{gradedAt && <> · last graded {fmtLocalDate(gradedAt)} {fmtLocalTime(gradedAt)}</>}</>}
       stats={season !== null && <Summary ranking={ranking.data} clv={clv.data} />}
     />
     {season === null

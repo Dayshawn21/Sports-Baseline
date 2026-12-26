@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import path from 'path'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -27,6 +28,10 @@ export default defineConfig(({ mode }) => ({
       '/api': { target: API_TARGET, changeOrigin: true, rewrite: (p) => p.replace(/^\/api/, '') },
       '/health': { target: API_TARGET, changeOrigin: true },
     },
+  },
+  // Times follow the device's zone, so tests pin one; Chicago exercises daylight saving and a UTC date split.
+  test: {
+    env: { TZ: 'America/Chicago' },
   },
   build: {
     outDir: 'build',

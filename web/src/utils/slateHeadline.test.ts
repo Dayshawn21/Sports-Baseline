@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { slateRemainingLine } from '~/utils/slateHeadline'
-import { dayClockCt } from '~/utils/slatePeriod'
+import { dayClockLocal } from '~/utils/slatePeriod'
 
 // Monday 2026-11-09, 8:20 AM CT.
 const NOW = Date.parse('2026-11-09T14:20:00Z')
@@ -45,8 +45,8 @@ describe('slateRemainingLine', () => {
   })
 })
 
-describe('dayClockCt', () => {
+describe('dayClockLocal', () => {
   it('writes a Central weekday and clock', () => {
-    expect(dayClockCt(Date.parse(MNF))).toBe('Mon 7:15 PM CT')
+    expect(dayClockLocal(Date.parse(MNF))).toBe('Mon 7:15 PM CT')
   })
 })

@@ -1,6 +1,7 @@
 import { Select } from 'antd'
 import { useMemo } from 'react'
 import { WatchlistPanel } from '~/components/watchlist/WatchlistPanel'
+import { TZ_LABEL } from '~/utils/format'
 import { rungBoardLines } from '~/utils/watchlist'
 import { useSearchParams } from 'react-router-dom'
 import NhlPropBoardMarket from '~/components/nhl/NhlPropBoardMarket'
@@ -74,7 +75,7 @@ export default function NhlPropBoardPage() {
         placeholder={goalieWaiting ?? 'Starting goalie'}
         options={NHL_GOALIE_FILTERS.map(option => ({ value: option.value, label: option.value === 'any' ? 'Any starting goalie' : `Starting goalie: ${option.label}` }))} />
     </BoardFilterBar>}
-    <BoardLegend>Stored PrizePicks full-game lines beside a 20-game average projection and its gap to the standard line (projection minus line). A goalie shows a projection only for a confirmed or expected starter. Rows follow puck drop, then player name, and are not ranked. Dates follow the Eastern game calendar; puck drop is CT.</BoardLegend>
+    <BoardLegend>Stored PrizePicks full-game lines beside a 20-game average projection and its gap to the standard line (projection minus line). A goalie shows a projection only for a confirmed or expected starter. Rows follow puck drop, then player name, and are not ranked. Dates follow the Eastern game calendar; puck drop is {TZ_LABEL}.</BoardLegend>
     <div className="board-watch">
       <div>
         {games.length === 0 ? <div className="nfl-empty">No NHL games on this date.</div>

@@ -1,6 +1,6 @@
 import type { BriefFact, ForecastStatus, MatchBriefContent } from '~/types/matchBrief'
 import type { NflGameDetail, NflGameNotes, NflQbChange, NflSlateGame, NflTeamContext } from '~/types/nfl'
-import { fmtDateCT, fmtSigned, fmtTimeCT } from '~/utils/format'
+import { fmtLocalDate, fmtSigned, fmtLocalTime } from '~/utils/format'
 import { isFinalStatus } from '~/utils/gameState'
 import { bookLabel } from '~/utils/matchOdds'
 import { NFL_GAME_MODEL_CAVEAT, qbChanges } from '~/utils/nflGameModel'
@@ -92,7 +92,7 @@ function weatherFact(game: NflSlateGame): BriefFact | null {
   ].filter(Boolean)
   if (parts.length === 0) return null
   const roof = weather.venueType === 'retractable' ? ' (retractable roof)' : ''
-  return { text: `Kickoff forecast${roof}: ${parts.join(', ')}`, asOf: `forecast ${fmtDateCT(weather.fetchedAt)} ${fmtTimeCT(weather.fetchedAt)}` }
+  return { text: `Kickoff forecast${roof}: ${parts.join(', ')}`, asOf: `forecast ${fmtLocalDate(weather.fetchedAt)} ${fmtLocalTime(weather.fetchedAt)}` }
 }
 
 /** Latest stored time of the report, or null unless every entry was stored before kickoff. */
@@ -120,7 +120,7 @@ function injuryFact(game: NflSlateGame, notes: NflGameNotes | undefined): BriefF
   if (listed.length === 0) return null
   return {
     text: `Injury report${listed.length > 1 ? 's list' : ' lists'} ${listed.join(', ')}`,
-    asOf: `report stored ${fmtDateCT(storedAt)} ${fmtTimeCT(storedAt)}`,
+    asOf: `report stored ${fmtLocalDate(storedAt)} ${fmtLocalTime(storedAt)}`,
   }
 }
 

@@ -7,19 +7,19 @@ import { edgePctLabel } from '~/utils/nflSignal'
 import { fmtAmerican } from '~/utils/odds'
 import { gapSharePercent, signedGapUnits } from '~/utils/gapUnits'
 import { gameState, isFinalStatus, type GamePhase } from '~/utils/gameState'
-import { dayClockCt, latestTime, rowOddsAge } from '~/utils/slatePeriod'
+import { dayClockLocal, latestTime, rowOddsAge } from '~/utils/slatePeriod'
 import { CONFIDENT_SAMPLE_GAMES, compareBoardTiers, edgeShare, type NflBoardCategory, type NflBoardLine } from '~/utils/nflPropBoard'
 import { groupNflPropRows } from '~/utils/nflPropRows'
-import { CENTRAL_TZ } from '~/utils/format'
+import { LOCAL_TZ, TZ_LABEL } from '~/utils/format'
 
 const PRIME_TIME_HOUR = 18
 const PRIME_TIME_DAYS = new Set(['Sunday', 'Monday'])
 const UNSCHEDULED_KEY = 'unscheduled'
 const PRIME_TIME_KEY = 'prime-time'
 
-const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: CENTRAL_TZ, weekday: 'long' })
-const HOUR_24 = new Intl.DateTimeFormat('en-US', { timeZone: CENTRAL_TZ, hour: 'numeric', hourCycle: 'h23' })
-const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: CENTRAL_TZ, hour: 'numeric', minute: '2-digit' })
+const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, weekday: 'long' })
+const HOUR_24 = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, hour: 'numeric', hourCycle: 'h23' })
+const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, hour: 'numeric', minute: '2-digit' })
 
 export interface NflKickoffWindow {
   key: string
@@ -34,7 +34,7 @@ export interface NflSlateSummary {
   finals: number
   /** Null while game notes are unavailable. */
   outOrDoubtful: number | null
-  /** Latest pre-kickoff odds fetch in CT; null without notes or stored movement. */
+  /** Latest pre-kickoff odds fetch in local time; null without notes or stored movement. */
   oddsUpdated: string | null
   /** The same fetch as epoch milliseconds, for the stale-odds check. */
   oddsUpdatedMs: number | null
@@ -52,7 +52,7 @@ function windowOf(time: number): { key: string, title: string, day: string } {
     return { key: PRIME_TIME_KEY, title: 'Prime time', day }
   }
   const clock = CLOCK.format(time)
-  return { key: `${day} ${clock}`, title: `${day} · ${clock} CT`, day }
+  return { key: `${day} ${clock}`, title: `${day} · ${clock} ${TZ_LABEL}`, day }
 }
 
 function gamesLabel(count: number): string {
@@ -65,7 +65,7 @@ function primeTimeLabel(days: Set<string>): string {
 }
 
 /**
- * Groups a week into kickoff windows by Central-time weekday and kickoff. Sunday and Monday
+ * Groups a week into kickoff windows by local weekday and kickoff. Sunday and Monday
  * night games share one "Prime time" window; a game with no kickoff time goes last.
  */
 export function kickoffWindows(games: NflSlateGame[]): NflKickoffWindow[] {
@@ -110,7 +110,7 @@ export function nflSlateSummary(games: NflSlateGame[], notes: NflGameNotes[] | u
     finals: games.filter(game => isFinalStatus(game.status)).length,
     outOrDoubtful: notes === undefined ? null : notes.flatMap(game => game.injuries)
       .filter(injury => injury.injuryStatus === 'Out' || injury.injuryStatus === 'Doubtful').length,
-    oddsUpdated: oddsUpdatedMs === null ? null : dayClockCt(oddsUpdatedMs),
+    oddsUpdated: oddsUpdatedMs === null ? null : dayClockLocal(oddsUpdatedMs),
     oddsUpdatedMs,
   }
 }
@@ -151,7 +151,7 @@ export interface NflSlateDigestItem {
   /** The raw market, for links; `market` is the display label. */
   marketKey: string
   matchup: string
-  /** Central kickoff time. */
+  /** Local kickoff time. */
   when: string
   line: string
   model: string
@@ -187,7 +187,7 @@ export function gapScaledLabel(share: number | null): string | null {
 
 function digestKickoff(startUtc: string | null): string {
   const time = startUtc === null ? NaN : Date.parse(startUtc)
-  return Number.isNaN(time) ? 'Kickoff time not set' : dayClockCt(time)
+  return Number.isNaN(time) ? 'Kickoff time not set' : dayClockLocal(time)
 }
 
 /** The week's largest gaps, from a board built as of now (which already drops started games). */
@@ -234,7 +234,7 @@ export interface NflSlateRowModel {
   state: NflSlateRowState
   /** "Final", "Result pending", "Live", "Postponed" or "Canceled"; null while upcoming. */
   stateLabel: string | null
-  /** Central weekday and clock ("Sun 12:00 PM CT"; prime time spans two days); "--" when unscheduled. */
+  /** Local weekday and clock ("Sun 12:00 PM CT"; prime time spans two days); "--" when unscheduled. */
   kickoff: string
   away: NflSlateRowTeam
   home: NflSlateRowTeam
@@ -360,7 +360,7 @@ function modelLines(game: NflSlateGame): NflSlateRowModel['model'] {
 
 function rowKickoff(game: NflSlateGame): string {
   const time = kickoffTime(game)
-  return time === null ? MISSING : dayClockCt(time)
+  return time === null ? MISSING : dayClockLocal(time)
 }
 
 /** One slate row, from the slate game and its game notes. `staleSince` is the slate's newest fetch while its odds are stale. */

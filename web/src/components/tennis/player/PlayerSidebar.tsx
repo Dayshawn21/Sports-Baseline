@@ -4,7 +4,7 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import ErrorState from '~/components/shared/ErrorState'
 import { usePlayerProps } from '~/hooks/useTennisPlayer'
 import type { PastProp, PlayerDetail, PlayerMatches, WinLoss } from '~/types/tennis'
-import { dateWithYear, fmtDateCT, fmtTimeCT, shortDate } from '~/utils/format'
+import { dateWithYear, fmtLocalDate, fmtLocalTime, shortDate } from '~/utils/format'
 import { marketTitle } from '~/utils/tennisPropBoard'
 import { recordText } from '~/utils/tennisPlayer'
 
@@ -100,7 +100,7 @@ function PropsCard({ playerId, name }: { playerId: number, name: string }) {
 
 /** Data freshness and aliases, in the footer every player page ends with. */
 export function PlayerIdentityFooter({ player }: { player: PlayerDetail }) {
-  const computed = player.statsComputedAt ? `${fmtDateCT(player.statsComputedAt)} ${fmtTimeCT(player.statsComputedAt)}` : '--'
+  const computed = player.statsComputedAt ? `${fmtLocalDate(player.statsComputedAt)} ${fmtLocalTime(player.statsComputedAt)}` : '--'
   return <PlayerFooter>
     ELO as of {player.elo.asOf ? shortDate(player.elo.asOf) : '--'} · Stats computed {computed}
     {player.aliases.length > 0 && ` · Also listed as ${player.aliases.join(', ')}`}

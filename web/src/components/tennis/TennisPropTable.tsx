@@ -8,7 +8,7 @@ import { propCard, type TennisPropCardModel } from '~/utils/tennisPropCards'
 import { propMatchPath } from '~/utils/tennisMatchView'
 import { hasReasons } from '~/utils/tennisPropReasons'
 import { tourTone } from '~/utils/tennisSlate'
-import { dayClockCt } from '~/utils/slatePeriod'
+import { dayClockLocal } from '~/utils/slatePeriod'
 import { DASH, dash } from '~/utils/propRows'
 import type { WatchDraft } from '~/utils/watchlist'
 import '~/components/tennis/tennis-slate.css'
@@ -51,7 +51,7 @@ function watchDraft(row: TennisBoardLine, playerName: string, label: string, pat
 /** The match, linked where the page is not already that match's, then the tournament and start. */
 function rowMeta(row: TennisBoardLine, card: TennisPropCardModel, matchPath: string | null): ReactNode {
   const startMs = startMsOf(row.startTime)
-  const start = startMs === null ? card.startText : dayClockCt(startMs)
+  const start = startMs === null ? card.startText : dayClockLocal(startMs)
   if (matchPath === null || !row.matchup) return `${card.meta || 'Match unavailable'} · ${start}`
   // The row already names the player, so the link names only the opponent.
   const ownName = `${row.playerName} vs `

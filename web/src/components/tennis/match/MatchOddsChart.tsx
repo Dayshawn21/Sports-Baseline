@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { MatchDetail, MatchOddsMarket } from '~/types/tennis'
 import { useMatchOddsHistory } from '~/hooks/useMatchOddsHistory'
-import { fmtStartCT } from '~/utils/format'
+import { fmtLocalStart } from '~/utils/format'
 import { fmtPct } from '~/utils/odds'
 import {
   bookLabel,
@@ -77,9 +77,9 @@ function Footer({ series, model, market, scale }: { series: BookSeries | null; m
   }
   return (
     <div className="tennis-match-plot__foot">
-      <span>{fmtStartCT(new Date(scale.tMin).toISOString())}</span>
+      <span>{fmtLocalStart(new Date(scale.tMin).toISOString())}</span>
       <span>{summary}</span>
-      <span>{fmtStartCT(new Date(scale.tMax).toISOString())}</span>
+      <span>{fmtLocalStart(new Date(scale.tMax).toISOString())}</span>
     </div>
   )
 }
