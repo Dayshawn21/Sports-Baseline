@@ -384,7 +384,12 @@ per command; read this file before running, scheduling or changing one.
     also need at least 3 matches in the past 24 h, and prop lines at least 12.
     `tennis matches` keeps the 72 h window: a shorter one can hide a stopped
     ingest when GitHub skips the backup checks. It may therefore alert briefly
-    after a season's last matches. An empty PrizePicks tennis
+    after a season's last matches. NHL and NBA odds are judged only with a game
+    starting in the next 20 h (NHL) or 24 h (NBA). Their jobs store only
+    unstarted games about two days ahead, so a league break leaves nothing to
+    write. The window is the job's reach minus the allowed age, so after a break
+    the job gets that full age to write first. An outage during a break
+    therefore alerts on the day games resume, not during it. An empty PrizePicks tennis
     board on a busier slate still alerts (it happened 2026-12-07 and 12-08), so
     read the prop run's `Total props` before treating that alert as an outage.
   - **Schedule:** `data-freshness.yml` runs at 14:00 UTC daily, with backup
