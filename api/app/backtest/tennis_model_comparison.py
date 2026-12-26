@@ -4,10 +4,12 @@ Rules are pre-registered in app/core/tennis_model_comparison.py. Study A (no pri
 reads one frozen `train_model.py --export-only` CSV; Study B (against the close)
 reads the Valuebetennis files 26c uses. The count modes never print or tally a
 result, and the development modes drop every 2026 row before anything is fitted.
+The verdict modes score 2026 once each, and each needs its own yes in chat.
 
 Data: Valuebetennis open data (https://www.valuebetennis.com), CC BY 4.0.
 
-Run from api/: python -m app.backtest.tennis_model_comparison [--count | --count-unpriced | --dev-a | --dev-b]
+Run from api/: python -m app.backtest.tennis_model_comparison [--count | --count-unpriced | --dev-a | --dev-b |
+    --verdict-a | --verdict-b]
 """
 from __future__ import annotations
 
@@ -327,6 +329,21 @@ def _finish_development(study: str, result: Development, inputs: list[Path], sav
         save_settings(SETTINGS_PATH, study, result.settings, input_hashes(inputs))
 
 
+def _verdict(args: argparse.Namespace, price_files: list[Path]) -> None:
+    # Imported here because that module imports this one.
+    from app.backtest import tennis_model_verdicts as verdicts
+
+    try:
+        if args.verdict_a:
+            print(verdicts.run("A", [args.export], confirmed=args.confirm_read_2026,
+                               load=lambda: no_price_rows(args.export)[0]))
+        else:
+            print(verdicts.run("B", price_files, confirmed=args.confirm_read_2026,
+                               load=lambda: market_rows(load_valuebetennis(args.data_dir)[0])[0]))
+    except verdicts.Refused as refusal:
+        sys.exit(f"Refused, nothing scored: {refusal}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compare simpler and market-aware tennis models offline (75)")
     mode = parser.add_mutually_exclusive_group()
@@ -334,6 +351,9 @@ def main() -> None:
     mode.add_argument("--count-unpriced", action="store_true", help="read-only database count of matches with no price")
     mode.add_argument("--dev-a", action="store_true", help="Study A development on 2025; never reads 2026")
     mode.add_argument("--dev-b", action="store_true", help="Study B development on 2023-2025; never reads 2026")
+    mode.add_argument("--verdict-a", action="store_true", help="score Study A on 2026; runs once")
+    mode.add_argument("--verdict-b", action="store_true", help="score Study B on 2026; runs once")
+    parser.add_argument("--confirm-read-2026", action="store_true", help="required by the verdict modes")
     parser.add_argument("--save-settings", action="store_true", help="store the chosen settings for the verdict runs")
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR, help="the Valuebetennis folder")
     parser.add_argument("--export", type=Path, default=EXPORT_PATH, help="the frozen train_model.py export")
@@ -349,6 +369,9 @@ def main() -> None:
         _finish_development("A", develop_no_price(frame[frame["window"] != "verdict"]), [args.export], args.save_settings)
         return
     price_files = sorted(args.data_dir.glob(FILE_PATTERN))
+    if args.verdict_a or args.verdict_b:
+        _verdict(args, price_files)
+        return
     matches, _ = load_valuebetennis(args.data_dir)
     if args.dev_b:
         frame, _ = development_market_rows(matches)

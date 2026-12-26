@@ -2,7 +2,8 @@
 
 **From build-plan:** feature 75
 **Build attempt:** 1
-**Status:** approved 2026-12-25; Steps 1 to 4 built
+**Status:** approved 2026-12-25; Steps 1 to 4 built; Step 5 code built,
+neither 2026 run made
 **Branch:** `feature/tennis-model-comparison`
 
 ## Goal
@@ -251,6 +252,10 @@ was too big, so split it.
   differs, when the settings do not match the committed ones, or when `api/app`
   has uncommitted changes. `--verdict-b` also refuses when no arm passed its gate.
   **Each real run needs a separate yes in chat.**
+  The clean check also covers `api/models/` and `api/train_model.py`. A run also
+  refuses when its result file exists: each run saves its output to
+  `api/data/tennis-model-comparison/verdict-a.txt` or `verdict-b.txt` before
+  printing it, so neither can be repeated by accident.
 
   *Done when:*
   - tests cover every refusal
@@ -275,6 +280,7 @@ was too big, so split it.
 | `api/app/core/offset_logistic.py` | new: solver |
 | `api/app/backtest/tennis_model_comparison.py` | new: rows, arms, CLI |
 | `api/tests/test_tennis_model_comparison.py`, `test_tennis_model_comparison_inputs.py`, `test_offset_logistic.py` | new |
+| `api/app/backtest/tennis_model_verdicts.py`, `api/tests/test_tennis_model_verdicts.py` | new: the one-time 2026 runs and their refusals |
 | `api/app/core/tennis_match_repeats.py`, `api/tests/test_tennis_match_repeats.py` | new: which stored copy of a match counts |
 | `api/train_model.py` | export only: drop repeated copies, add player ids |
 | `.gitignore`, `docs/commands.md`, `blueprint/build-plan.md` | one entry each |
