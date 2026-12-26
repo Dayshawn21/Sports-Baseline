@@ -2,8 +2,8 @@
 
 **From build-plan:** feature 75
 **Build attempt:** 1
-**Status:** approved 2026-12-25; Steps 1 to 4 built; Study A scored on
-2026, Study B not yet run
+**Status:** approved 2026-12-25; Steps 1 to 5 done, both studies
+scored on 2026; the write-up (Step 6) is left
 **Branch:** `feature/tennis-model-comparison`
 
 ## Goal
@@ -247,7 +247,7 @@ was too big, so split it.
   - both development reports, the chosen settings and Study B's gate result are
     recorded under Results and committed before Step 5
 
-- [ ] **Step 5 - Verdict runs, once each.** Add `--verdict-a` and `--verdict-b`.
+- [x] **Step 5 - Verdict runs, once each.** Add `--verdict-a` and `--verdict-b`.
   Each requires `--confirm-read-2026`. Both refuse to run when an input hash
   differs, when the settings do not match the committed ones, or when `api/app`
   has uncommitted changes. `--verdict-b` also refuses when no arm passed its gate.
@@ -445,7 +445,7 @@ is the best of eight settings, and was behind the close in 2025.
 | A3, logistic is as good (margin 0.005) | -0.0007 +/- 0.0007 | passes |
 
 **Follow-up from the decision table:** replace LightGBM with the logistic model for
-no-price matches, unless Study B changes the picture. That needs its own spec and
+no-price matches. Study B does not change this. That needs its own spec and
 approval. Nothing served has changed.
 
 - Logistic is shown to be as good, not better.
@@ -491,6 +491,46 @@ Calibration (bin, mean predicted / actual p1 win rate)
   elo: 0.0-0.1 0.07/0.11 (n=71)  0.1-0.2 0.16/0.23 (n=354)  0.2-0.3 0.25/0.36 (n=733)  0.3-0.4 0.35/0.40 (n=1144)  0.4-0.5 0.45/0.49 (n=1318)  0.5-0.6 0.55/0.56 (n=1466)  0.6-0.7 0.65/0.63 (n=1218)  0.7-0.8 0.75/0.71 (n=953)  0.8-0.9 0.84/0.80 (n=591)  0.9-1.0 0.93/0.90 (n=200)
   lgbm: 0.0-0.1 0.08/0.11 (n=38)  0.1-0.2 0.16/0.12 (n=182)  0.2-0.3 0.26/0.27 (n=572)  0.3-0.4 0.35/0.38 (n=1103)  0.4-0.5 0.45/0.46 (n=1644)  0.5-0.6 0.55/0.57 (n=1751)  0.6-0.7 0.65/0.65 (n=1320)  0.7-0.8 0.75/0.78 (n=912)  0.8-0.9 0.84/0.84 (n=389)  0.9-1.0 0.92/0.94 (n=137)
   logistic: 0.0-0.1 0.07/0.14 (n=29)  0.1-0.2 0.16/0.13 (n=229)  0.2-0.3 0.26/0.30 (n=655)  0.3-0.4 0.35/0.37 (n=1126)  0.4-0.5 0.45/0.47 (n=1503)  0.5-0.6 0.55/0.58 (n=1573)  0.6-0.7 0.65/0.64 (n=1343)  0.7-0.8 0.75/0.76 (n=977)  0.8-0.9 0.84/0.84 (n=499)  0.9-1.0 0.93/0.94 (n=114)
+```
+
+### Step 5 Study B verdict (2026-12-25, commit `e1a48909`, scored once)
+
+| Arm | Minus the close, n = 2,625 | Result |
+|---|---:|---|
+| Market LightGBM | -0.0007 +/- 0.0006 | not shown to beat the close |
+| Market logistic | not scored | failed its development gate |
+
+**Combined follow-up from `follow_up`:** replace LightGBM with logistic; no 2027
+shadow.
+
+- Beating the close needed a lead of more than 2.24 standard errors. This is
+  about 1.2, so a small real edge is neither shown nor ruled out.
+- The WTA split (-0.0015 +/- 0.0008) and the +3.1% ROI on 72 bets are context.
+  Neither was a registered test, so neither is evidence of an edge.
+
+Output file SHA-256
+`0b14ef42fe847aaf174694831a22a1c047a40a4c72d9554538c146f02c9ffe1f`. In full:
+
+```text
+Tennis model comparison (75) - VERDICT, Study B, 2026 scored once
+  commit e1a489094ca8e6784cf3c851a5d6f15fec96d89d
+  settings {"candidates": ["market_lgbm"], "market_lgbm": {"leaves": 4, "rounds": 100}, "market_logistic": {"c": 0.001}}
+  Study B data: Valuebetennis open data (valuebetennis.com), CC BY 4.0.
+
+Study B, against the close: 2026, ATP+WTA, n=2625 (log loss, negative beats the close)
+  market_lgbm: not shown to beat the close  -0.0007 +/- 0.0006
+
+Context only, never decisive
+  group         n                close LL / Brier            served_v3 LL / Brier          market_lgbm LL / Brier
+  ATP+WTA    2625                 0.5878 / 0.2023                 0.5887 / 0.2028                 0.5871 / 0.2021
+  ATP        1311                 0.5877 / 0.2017                 0.5867 / 0.2013                 0.5877 / 0.2017
+  WTA        1314                 0.5879 / 0.2029                 0.5907 / 0.2043                 0.5865 / 0.2024
+  ATP market_lgbm - close +0.0001 +/- 0.0008
+  WTA market_lgbm - close -0.0015 +/- 0.0008
+Calibration (bin, mean predicted / actual p1 win rate)
+  close: 0.0-0.1 0.06/0.04 (n=51)  0.1-0.2 0.16/0.11 (n=143)  0.2-0.3 0.25/0.24 (n=273)  0.3-0.4 0.35/0.34 (n=391)  0.4-0.5 0.45/0.46 (n=435)  0.5-0.6 0.56/0.55 (n=431)  0.6-0.7 0.65/0.67 (n=389)  0.7-0.8 0.75/0.75 (n=297)  0.8-0.9 0.84/0.87 (n=158)  0.9-1.0 0.93/0.93 (n=57)
+  market_lgbm: 0.0-0.1 0.06/0.04 (n=57)  0.1-0.2 0.16/0.12 (n=152)  0.2-0.3 0.25/0.24 (n=272)  0.3-0.4 0.35/0.36 (n=388)  0.4-0.5 0.45/0.45 (n=433)  0.5-0.6 0.56/0.55 (n=424)  0.6-0.7 0.65/0.66 (n=394)  0.7-0.8 0.75/0.75 (n=279)  0.8-0.9 0.85/0.87 (n=168)  0.9-1.0 0.93/0.95 (n=58)
+Flat stakes at the close, market_lgbm, 3+ points: bets 72  units +2.21  ROI +3.1%
 ```
 
 ### Known limit: 2026 price-file scores (Study B)
