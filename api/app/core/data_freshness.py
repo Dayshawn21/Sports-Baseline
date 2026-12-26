@@ -42,6 +42,15 @@ TENNIS_SLATE_ACTIVITY = ActivityWindow(_hours(24), _hours(0), min_games=3)
 # Counting only ATP and WTA matches would skip Challenger weeks that do have lines.
 TENNIS_PROPS_ACTIVITY = ActivityWindow(_hours(24), _hours(0), min_games=12)
 
+# The NHL and NBA odds jobs write only for unstarted games in range, so a league break
+# leaves them nothing to store. Each `after` is the job's reach minus the feed's allowed
+# age: a game back in range gives the job that full age to write before the feed is judged.
+# NHL reads a rolling 48 hours of start times: 48 - 28.
+NHL_ODDS_ACTIVITY = ActivityWindow(_hours(0), _hours(20))
+# NBA reads Eastern game dates through UTC today + 2, so a tip at 16:00 UTC or later is in
+# range for at least 64 hours: 64 - 40.
+NBA_ODDS_ACTIVITY = ActivityWindow(_hours(0), _hours(24))
+
 # Each allowed age is 1.25 x the longest gap between writes from 2026-11-17 to 12-01
 # (GitHub starts schedules late and skips some), rounded up to an even hour.
 # Upsert-only feeds keep just their latest time, so their gaps come from the
@@ -53,12 +62,12 @@ FEEDS: tuple[FeedRule, ...] = (
     FeedRule("tennis prop lines", "tennis", _hours(32), TENNIS_PROPS_ACTIVITY),
     FeedRule("tennis predictions", "tennis", _hours(40), TENNIS_SLATE_ACTIVITY),
     FeedRule("nba games", "nba", _hours(36)),
-    FeedRule("nba odds", "nba", _hours(40)),
+    FeedRule("nba odds", "nba", _hours(40), NBA_ODDS_ACTIVITY),
     FeedRule("nba prop lines", "nba", _hours(36)),
     FeedRule("nba injuries", "nba", _hours(20)),
     FeedRule("nba ranking snapshot", "nba", _hours(36)),
     FeedRule("nhl games", "nhl", _hours(36)),
-    FeedRule("nhl odds", "nhl", _hours(28)),
+    FeedRule("nhl odds", "nhl", _hours(28), NHL_ODDS_ACTIVITY),
     FeedRule("nhl prop lines", "nhl", _hours(34)),
     FeedRule("nhl context", "nhl", _hours(24)),
     FeedRule("nhl ranking snapshot", "nhl", _hours(36)),

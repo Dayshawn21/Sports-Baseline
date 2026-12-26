@@ -102,6 +102,62 @@ def test_stopped_match_ingest_alerts_on_daily_checks_alone(first_check_hours):
     assert "stale" in statuses
 
 
+def _utc(month, day, hour, minute=0):
+    return datetime(2026, month, day, hour, minute, tzinfo=timezone.utc)
+
+
+def _odds_status(sport, newest, starts, now):
+    return _one(_feed(f"{sport} odds"), newest, {sport: starts}, now).status
+
+
+# No NHL games were played on 2026-12-23, 24 or 25 Eastern.
+NHL_BREAK = [_utc(12, 23, 0), _utc(12, 23, 3), _utc(12, 26, 23), _utc(12, 27, 0)]
+NHL_LAST_WRITE_BEFORE_BREAK = _utc(12, 23, 1, 44)
+
+
+@pytest.mark.parametrize("now", [_utc(12, 24, 19, 52), _utc(12, 24, 22, 42)])
+def test_nhl_odds_do_not_alert_during_the_christmas_break(now):
+    """The 2026-12-24 false alarm: the odds job had no game in its next two days."""
+    assert _odds_status("nhl", NHL_LAST_WRITE_BEFORE_BREAK, NHL_BREAK, now) == "inactive"
+
+
+# The job reads a rolling window, so the 12-26 23:00 game comes into range at 12-24 23:00.
+@pytest.mark.parametrize("hours_in_range", range(28))
+def test_nhl_odds_get_their_full_allowed_age_once_games_are_back_in_range(hours_in_range):
+    now = _utc(12, 24, 23) + timedelta(hours=hours_in_range)
+    assert _odds_status("nhl", NHL_LAST_WRITE_BEFORE_BREAK, NHL_BREAK, now) != "stale"
+
+
+@pytest.mark.parametrize("last_write", [_utc(12, 22, 10, 45), _utc(12, 25, 1, 47)], ids=["before", "during"])
+def test_nhl_odds_outage_around_a_break_alerts_before_the_first_game_back(last_write):
+    assert _odds_status("nhl", last_write, NHL_BREAK, _utc(12, 26, 19, 50)) == "stale"
+
+
+# Eastern evening slates on consecutive nights, checked at the times GitHub really runs the check.
+@pytest.mark.parametrize("sport", ["nhl", "nba"])
+@pytest.mark.parametrize("check", [_utc(12, 10, 14), _utc(12, 10, 19, 50), _utc(12, 10, 22, 45), _utc(12, 11, 2, 20)])
+def test_stopped_odds_feed_alerts_on_ordinary_game_days(sport, check):
+    starts = [_utc(12, day, hour) for day in range(8, 14) for hour in (0, 1, 3)]
+    assert _odds_status(sport, check - timedelta(hours=41), starts, check) == "stale"
+
+
+# An example All-Star gap: last tip 02-12 03:30 UTC, first game back 02-20 Eastern at noon (17:00 UTC). The job
+# compares dates, so that game comes into range at 00:00 UTC on 02-18.
+NBA_BREAK = [_utc(2, 12, 0), _utc(2, 12, 3, 30), _utc(2, 20, 17), _utc(2, 21, 0)]
+NBA_LAST_WRITE_BEFORE_BREAK = _utc(2, 12, 2, 40)
+
+
+@pytest.mark.parametrize("hours_after_last_write", range(41, 178, 4))
+def test_nba_odds_do_not_alert_during_a_break_or_their_allowed_age_after_it(hours_after_last_write):
+    """From the last write until 40 hours after a game is back in range."""
+    now = NBA_LAST_WRITE_BEFORE_BREAK + timedelta(hours=hours_after_last_write)
+    assert _odds_status("nba", NBA_LAST_WRITE_BEFORE_BREAK, NBA_BREAK, now) != "stale"
+
+
+def test_nba_odds_outage_during_a_break_alerts_before_the_first_game_back():
+    assert _odds_status("nba", NBA_LAST_WRITE_BEFORE_BREAK, NBA_BREAK, _utc(2, 20, 14)) == "stale"
+
+
 def test_results_keep_rule_order():
     results = evaluate(
         [PROPS, ODDS],
