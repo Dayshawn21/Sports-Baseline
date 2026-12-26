@@ -13,6 +13,38 @@ from app.repositories.player_match_stats import get_box_score_candidates
 from app.repositories.props import Prop
 
 
+def _same_match(a: str, b: str) -> str:
+    """SQL for two rows describing one match: the same two players at nearly the same time.
+
+    The feeds' start times for one match differ by up to 5.4h, and the closest
+    real rematch (a qualifying final, then the main draw) starts 25h later. Tour
+    is not compared, because livetennis files some women's matches as ATP.
+    """
+    return f"""
+        LEAST({a}.p1_id, {a}.p2_id) = LEAST({b}.p1_id, {b}.p2_id)
+        AND GREATEST({a}.p1_id, {a}.p2_id) = GREATEST({b}.p1_id, {b}.p2_id)
+        AND CASE WHEN {a}.start_utc IS NULL OR {b}.start_utc IS NULL
+                 THEN ABS({a}.match_date - {b}.match_date) <= 1
+                 ELSE ABS(EXTRACT(EPOCH FROM ({a}.start_utc - {b}.start_utc))) <= 12 * 3600 END
+    """
+
+
+def not_a_repeat(alias: str) -> str:
+    """SQL predicate dropping a completed match stored again under another key.
+
+    March to May 2026 is stored twice, by the retired Sofascore ingest and by a
+    later livetennis backfill. The first stored row with a winner is kept: that is
+    the Sofascore one, which has the finished score, the right surface, and the
+    odds and props. Every read that counts or lists completed matches needs this.
+    """
+    return f"""NOT EXISTS (
+        SELECT 1 FROM matches kept
+        WHERE kept.status = 'completed'
+          AND (kept.winner_id IS NULL, kept.id) < ({alias}.winner_id IS NULL, {alias}.id)
+          AND {_same_match("kept", alias)}
+    )"""
+
+
 @dataclass
 class Match:
     id: int
@@ -111,10 +143,11 @@ async def get_meetings(
 ) -> list[MatchMeeting]:
     """Completed matches between two players dated before `before`, newest first."""
     rows = await db.execute(
-        text("""
+        text(f"""
             SELECT match_date, tournament, round, surface, score, winner_id, p1_id
-            FROM matches
+            FROM matches m
             WHERE status = 'completed'
+              AND {not_a_repeat("m")}
               AND ((p1_id = :a AND p2_id = :b) OR (p1_id = :b AND p2_id = :a))
               AND match_date < :before
             ORDER BY match_date DESC, id DESC
@@ -134,7 +167,7 @@ async def get_recent_completed_matches(
     if not player_ids:
         return {}
     rows = await db.execute(
-        text("""
+        text(f"""
             WITH player_matches AS (
                 SELECT m.id, m.match_date, m.score, m.p1_id AS player_id, FALSE AS is_p2,
                        p2.name AS opponent_name,
@@ -145,6 +178,7 @@ async def get_recent_completed_matches(
                   AND m.status = 'completed'
                   AND m.winner_id IS NOT NULL
                   AND m.match_date < :before_date
+                  AND {not_a_repeat("m")}
                 UNION ALL
                 SELECT m.id, m.match_date, m.score, m.p2_id AS player_id, TRUE AS is_p2,
                        p1.name AS opponent_name,
@@ -155,6 +189,7 @@ async def get_recent_completed_matches(
                   AND m.status = 'completed'
                   AND m.winner_id IS NOT NULL
                   AND m.match_date < :before_date
+                  AND {not_a_repeat("m")}
             ), ranked AS (
                 SELECT *, ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY match_date DESC, id DESC) AS row_number
                 FROM player_matches
@@ -365,6 +400,28 @@ async def upsert_match(
     return row.scalar_one()
 
 
+async def is_stored_under_another_key(
+    db: AsyncSession, match_key: str, p1_id: int, p2_id: int, match_date: date, start_utc: datetime | None,
+) -> bool:
+    """Whether a match with a new key is already stored, with its winner, under a different one."""
+    row = await db.execute(
+        text(f"""
+            WITH incoming AS (
+                SELECT CAST(:p1 AS bigint) AS p1_id, CAST(:p2 AS bigint) AS p2_id,
+                       CAST(:dt AS date) AS match_date, CAST(:start_utc AS timestamptz) AS start_utc
+            )
+            SELECT NOT EXISTS (SELECT 1 FROM matches WHERE match_key = :key)
+               AND EXISTS (
+                    SELECT 1 FROM matches stored CROSS JOIN incoming
+                    WHERE stored.status = 'completed' AND stored.winner_id IS NOT NULL
+                      AND {_same_match("stored", "incoming")}
+               )
+        """),
+        {"key": match_key, "p1": p1_id, "p2": p2_id, "dt": match_date, "start_utc": start_utc},
+    )
+    return bool(row.scalar_one())
+
+
 async def upsert_odds(
     db: AsyncSession,
     match_id: int,
@@ -491,16 +548,17 @@ async def get_player_match_history(
     """
     # Single query for aggregate stats
     agg_row = await db.execute(
-        text("""
+        text(f"""
             SELECT
                 MAX(match_date) AS last_match_date,
                 COUNT(*) AS total_matches,
                 COUNT(*) FILTER (WHERE match_date >= :dt - 10) AS m10d,
                 COUNT(*) FILTER (WHERE match_date >= :dt - 30) AS m30d
-            FROM matches
+            FROM matches m
             WHERE (p1_id = :pid OR p2_id = :pid)
               AND status = 'completed'
               AND match_date < :dt
+              AND {not_a_repeat("m")}
         """),
         {"pid": player_id, "dt": before_date},
     )
@@ -516,11 +574,12 @@ async def get_player_match_history(
 
     # Streak + last surface: fetch last 20 results
     streak_rows = await db.execute(
-        text("""
-            SELECT winner_id, surface FROM matches
+        text(f"""
+            SELECT winner_id, surface FROM matches m
             WHERE (p1_id = :pid OR p2_id = :pid)
               AND status = 'completed'
               AND match_date < :dt
+              AND {not_a_repeat("m")}
               AND winner_id IS NOT NULL
             ORDER BY match_date DESC, id DESC
             LIMIT 20
@@ -651,13 +710,15 @@ async def get_player_match_history_batch(
         return {}
 
     agg_rows = await db.execute(
-        text("""
+        text(f"""
             WITH pm AS (
-                SELECT p1_id AS player_id, match_date FROM matches
+                SELECT p1_id AS player_id, match_date FROM matches m
                 WHERE p1_id = ANY(:pids) AND status = 'completed' AND match_date < :dt
+                  AND {not_a_repeat("m")}
                 UNION ALL
-                SELECT p2_id AS player_id, match_date FROM matches
+                SELECT p2_id AS player_id, match_date FROM matches m
                 WHERE p2_id = ANY(:pids) AND status = 'completed' AND match_date < :dt
+                  AND {not_a_repeat("m")}
             )
             SELECT
                 player_id,
@@ -675,13 +736,15 @@ async def get_player_match_history_batch(
         agg_data[r[0]] = {"last_match_date": r[1], "total_matches": r[2], "m10d": r[3], "m30d": r[4]}
 
     streak_rows = await db.execute(
-        text("""
+        text(f"""
             WITH pm AS (
-                SELECT p1_id AS player_id, match_date, winner_id, surface, id FROM matches
+                SELECT p1_id AS player_id, match_date, winner_id, surface, id FROM matches m
                 WHERE p1_id = ANY(:pids) AND status = 'completed' AND match_date < :dt AND winner_id IS NOT NULL
+                  AND {not_a_repeat("m")}
                 UNION ALL
-                SELECT p2_id AS player_id, match_date, winner_id, surface, id FROM matches
+                SELECT p2_id AS player_id, match_date, winner_id, surface, id FROM matches m
                 WHERE p2_id = ANY(:pids) AND status = 'completed' AND match_date < :dt AND winner_id IS NOT NULL
+                  AND {not_a_repeat("m")}
             ),
             ranked AS (
                 SELECT *, ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY match_date DESC, id DESC) AS rn
@@ -764,11 +827,12 @@ class CompletedMatchScore:
 async def get_completed_match_scores(db: AsyncSession, since: date) -> list[CompletedMatchScore]:
     """Completed ATP and WTA matches with a score, on or after `since`."""
     rows = await db.execute(
-        text("""
+        text(f"""
             SELECT m.id, m.tour, COALESCE(m.best_of, 3), m.p1_id, m.p2_id, m.score
             FROM matches m
             WHERE m.status = 'completed' AND m.winner_id IS NOT NULL AND m.score IS NOT NULL
               AND m.tour IN ('ATP', 'WTA') AND m.match_date >= :since
+              AND {not_a_repeat("m")}
             ORDER BY m.match_date, m.id
         """),
         {"since": since},
@@ -905,7 +969,7 @@ async def get_player_matches(
 ) -> list[PlayerMatchLogRow]:
     """The player's completed matches with a winner, newest first."""
     rows = await db.execute(
-        text("""
+        text(f"""
             SELECT m.id, m.match_date, m.tournament, m.round, m.surface, COALESCE(m.best_of, 3),
                    o.id, o.name,
                    CASE WHEN m.p1_id = :pid THEN m.p2_rank ELSE m.p1_rank END,
@@ -916,6 +980,7 @@ async def get_player_matches(
               AND m.status = 'completed'
               AND m.winner_id IS NOT NULL
               AND (CAST(:since AS date) IS NULL OR m.match_date >= CAST(:since AS date))
+              AND {not_a_repeat("m")}
             ORDER BY m.match_date DESC, m.id DESC
             LIMIT :limit
         """),
@@ -1084,6 +1149,7 @@ _COMPLETED_RESULTS_WHERE = "status = 'completed' AND winner_id IS NOT NULL"
 
 
 async def count_completed_results(db: AsyncSession) -> int:
+    """How many decided rows are stored, repeats included: a cheap sign of new results."""
     row = await db.execute(text(f"SELECT COUNT(*) FROM matches WHERE {_COMPLETED_RESULTS_WHERE}"))
     return row.scalar() or 0
 
@@ -1092,8 +1158,8 @@ async def get_completed_results(db: AsyncSession) -> Sequence[Row]:
     """Every decided match as (match_date, p1_id, p2_id, winner_id, surface), oldest first."""
     rows = await db.execute(text(f"""
         SELECT match_date, p1_id, p2_id, winner_id, surface
-        FROM matches
-        WHERE {_COMPLETED_RESULTS_WHERE}
+        FROM matches m
+        WHERE {_COMPLETED_RESULTS_WHERE} AND {not_a_repeat("m")}
         ORDER BY match_date
     """))
     return rows.fetchall()

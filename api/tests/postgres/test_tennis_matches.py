@@ -1,12 +1,14 @@
 """Tennis match, odds, prediction and head-to-head SQL against a real Postgres."""
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.repositories import matches, players, predictions
+from app.ingest import livetennis
+from app.repositories import matches, players, predictions, tennis_match_context
 from app.repositories.matches import MarketTotal
 from app.repositories.props import Prop
 from tests.postgres.seed import (
@@ -126,8 +128,8 @@ async def test_match_history_counts_only_finished_matches_before_the_date(db: As
     async def played(key: str, days_ago: int, winner: int | None, surface: str, status: str = "completed") -> None:
         # Alternate sides, so a query reading only p1 would miss half of them.
         sides = (ana, bea) if days_ago % 2 else (bea, ana)
-        await add_match(db, key, *sides, day=DAY - timedelta(days=days_ago), status=status,
-                        winner=winner, surface=surface)
+        await add_match(db, key, *sides, day=DAY - timedelta(days=days_ago),
+                        start=before_start(days=days_ago), status=status, winner=winner, surface=surface)
 
     await played("today", 0, bea, "grass")
     await played("cancelled", 1, None, "grass", status="cancelled")
@@ -148,7 +150,7 @@ async def test_recent_results_are_the_newest_few_told_from_each_players_side(db:
     ana, bea = await _pair(db)
     for days_ago, score in ((3, "6-1 6-2"), (2, "6-3 6-4"), (1, "7-5 6-0")):
         await add_match(db, f"d{days_ago}", ana, bea, day=DAY - timedelta(days=days_ago),
-                        status="completed", winner=ana, score=score)
+                        start=before_start(days=days_ago), status="completed", winner=ana, score=score)
 
     recent = await matches.get_recent_completed_matches(db, [ana, bea], DAY, limit=2)
 
@@ -273,3 +275,103 @@ async def test_the_main_total_is_the_freshest_full_match_line(db: AsyncSession) 
 
     assert await matches.get_market_totals(db, [prop]) == {match_id: MarketTotal(22.5, -120, 100)}
     assert await matches.get_opponent_ids(db, [prop]) == {(ana, match_id): bea, (bea, match_id): ana}
+
+
+async def _repeated(db: AsyncSession, ana: int, bea: int) -> tuple[int, int]:
+    """Ana's one win as the two feeds stored it: sides flipped, a day apart, the second cut short."""
+    first = await add_match(db, "sofascore:1", ana, bea, day=DAY - timedelta(days=4), start=before_start(days=5),
+                            status="completed", winner=ana, score="6-3 6-4", surface="Clay")
+    second = await add_match(db, "livetennis:1", bea, ana, day=DAY - timedelta(days=5),
+                             start=before_start(days=5) + timedelta(hours=3), status="completed",
+                             winner=ana, score="3-6 4-5", surface="Hard")
+    return first, second
+
+
+async def test_a_match_stored_by_two_feeds_counts_once_everywhere(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    first, _ = await _repeated(db, ana, bea)
+
+    history = await matches.get_player_match_history(db, ana, DAY)
+    assert (history["experience"], history["matches_10d"], history["streak"], history["last_surface"]) == (
+        1.0, 1.0, 1.0, "Clay")
+    assert (await matches.get_player_match_history_batch(db, [ana], DAY))[ana] == history
+    assert [tuple(row) for row in await matches.get_completed_results(db)] == [
+        (DAY - timedelta(days=4), ana, bea, ana, "Clay")]
+    assert [m.score for m in await matches.get_meetings(db, ana, bea, DAY)] == ["6-3 6-4"]
+    assert [r.score for r in (await matches.get_recent_completed_matches(db, [bea], DAY))[bea]] == ["3-6 4-6"]
+    assert [r.match_id for r in await matches.get_player_matches(db, bea)] == [first]
+    assert [r.match_id for r in await matches.get_completed_match_scores(db, DAY - timedelta(days=30))] == [first]
+    workload = await tennis_match_context.get_workload_matches(db, [ana, bea], DAY)
+    assert {player: [m.match_id for m in played] for player, played in workload.items()} == {ana: [first], bea: [first]}
+
+
+async def test_a_rematch_the_next_day_is_not_a_repeat(db: AsyncSession) -> None:
+    # A lucky loser can meet the same opponent in qualifying and again a day later.
+    ana, bea = await _pair(db)
+    await add_match(db, "livetennis:1", ana, bea, day=DAY - timedelta(days=2), start=before_start(days=2),
+                    status="completed", winner=ana)
+    await add_match(db, "livetennis:2", ana, bea, day=DAY - timedelta(days=1), start=before_start(hours=22),
+                    status="completed", winner=ana)
+
+    assert len(await matches.get_completed_results(db)) == 2
+    assert (await matches.get_player_match_history(db, ana, DAY))["experience"] == 2.0
+
+
+async def test_the_copy_with_a_winner_is_kept_whatever_tour_it_was_filed_under(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    await add_match(db, "sofascore:1", ana, bea, status="completed", tour="WTA")
+    decided = await add_match(db, "livetennis:1", ana, bea, status="completed", winner=bea, tour="ATP")
+
+    assert [r.match_id for r in await matches.get_player_matches(db, ana)] == [decided]
+    after = await matches.get_player_match_history(db, ana, DAY + timedelta(days=1))
+    assert (after["experience"], after["streak"]) == (1.0, -1.0)
+
+
+async def test_without_a_start_time_copies_match_within_one_day(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    for key, days_ago in (("sofascore:1", 9), ("livetennis:1", 10), ("livetennis:2", 7)):
+        await add_match(db, key, ana, bea, day=DAY - timedelta(days=days_ago), status="completed", winner=ana,
+                        start=None if key == "sofascore:1" else before_start(days=days_ago))
+
+    assert [row[0] for row in await matches.get_completed_results(db)] == [
+        DAY - timedelta(days=9), DAY - timedelta(days=7)]
+
+
+def _feed_record(match_id: int, start: datetime, status: str = "completed") -> dict:
+    player = {"ranking": 5, "birthday": None, "tour": "atp"}
+    record = livetennis.normalize_match({
+        "id": match_id, "tour": "atp", "draw": "singles", "status": status, "surface": "clay",
+        "scheduled_time": start.isoformat(), "tournament": "Rome", "round_code": "F", "format": "BO3",
+        "winner": 1 if status == "completed" else None, "score": {"games": [[6, 6], [3, 4]]},
+        "players": {"p1": {**player, "id": 901, "name": "Ana One"}, "p2": {**player, "id": 902, "name": "Bea Two"}},
+    })
+    assert record is not None
+    return record
+
+
+async def _ingest(db: AsyncSession, *records: dict) -> None:
+    await livetennis.write_to_db(db, list(records), None, ingest_h2h=False, dry_run=False)
+
+
+async def test_the_ingest_does_not_store_a_finished_match_under_a_second_key(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    await add_match(db, "sofascore:1", bea, ana, day=DAY + timedelta(days=1), status="completed", winner=ana)
+
+    await _ingest(db, _feed_record(1, START + timedelta(hours=3)), _feed_record(2, START + timedelta(hours=28)))
+
+    # The first is the stored match; the second, a day later, is a rematch.
+    stored = await db.execute(text("SELECT match_key FROM matches ORDER BY match_key"))
+    assert stored.scalars().all() == ["livetennis:2", "sofascore:1"]
+
+
+async def test_the_ingest_still_finishes_a_match_it_already_stored(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    await add_match(db, "livetennis:8", ana, bea, status="cancelled")
+    await _ingest(db, _feed_record(9, START, status="upcoming"))
+    await add_match(db, "livetennis:7", ana, bea, status="completed", winner=ana)
+
+    await _ingest(db, _feed_record(9, START))
+
+    row = (await db.execute(text("SELECT status, winner_id FROM matches WHERE match_key = 'livetennis:9'"))).one()
+    assert tuple(row) == ("completed", ana)
+    assert len(await matches.get_completed_results(db)) == 1
