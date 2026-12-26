@@ -34,6 +34,12 @@ class FeedRule:
     sport: str
     max_age: timedelta
     activity: ActivityWindow = DEFAULT_ACTIVITY
+    counts_preseason: bool = True
+
+
+def preseason_key(sport: str) -> str:
+    """Where `game_starts` holds a sport's preseason games, apart from the rest."""
+    return f"{sport} preseason"
 
 
 # Odds and predictions are written only for matches about to start.
@@ -48,7 +54,7 @@ TENNIS_PROPS_ACTIVITY = ActivityWindow(_hours(24), _hours(0), min_games=12)
 # NHL reads a rolling 48 hours of start times: 48 - 28.
 NHL_ODDS_ACTIVITY = ActivityWindow(_hours(0), _hours(20))
 # NBA reads Eastern game dates through UTC today + 2, so a tip at 16:00 UTC or later is in
-# range for at least 64 hours: 64 - 40.
+# range for at least 64 hours: 64 - 40. It skips preseason games, so they are not counted.
 NBA_ODDS_ACTIVITY = ActivityWindow(_hours(0), _hours(24))
 
 # Each allowed age is 1.25 x the longest gap between writes from 2026-11-17 to 12-01
@@ -62,7 +68,7 @@ FEEDS: tuple[FeedRule, ...] = (
     FeedRule("tennis prop lines", "tennis", _hours(32), TENNIS_PROPS_ACTIVITY),
     FeedRule("tennis predictions", "tennis", _hours(40), TENNIS_SLATE_ACTIVITY),
     FeedRule("nba games", "nba", _hours(36)),
-    FeedRule("nba odds", "nba", _hours(40), NBA_ODDS_ACTIVITY),
+    FeedRule("nba odds", "nba", _hours(40), NBA_ODDS_ACTIVITY, counts_preseason=False),
     FeedRule("nba prop lines", "nba", _hours(36)),
     FeedRule("nba injuries", "nba", _hours(20)),
     FeedRule("nba ranking snapshot", "nba", _hours(36)),
@@ -110,6 +116,13 @@ def _is_active(window: ActivityWindow, starts: Sequence[datetime], now: datetime
     return sum(now - window.before <= start <= now + window.after for start in starts) >= window.min_games
 
 
+def _counted_starts(rule: FeedRule, game_starts: Mapping[str, Sequence[datetime]]) -> list[datetime]:
+    starts = list(game_starts.get(rule.sport, ()))
+    if rule.counts_preseason:
+        starts.extend(game_starts.get(preseason_key(rule.sport), ()))
+    return starts
+
+
 def _status(rule: FeedRule, age: timedelta | None, active: bool) -> FeedStatus:
     if not active:
         return "inactive"
@@ -136,7 +149,7 @@ def evaluate(
         if newest is not None:
             _require_aware(newest, f"newest write for {rule.name!r}")
             age = now - newest
-        active = _is_active(rule.activity, game_starts.get(rule.sport, ()), now)
+        active = _is_active(rule.activity, _counted_starts(rule, game_starts), now)
         results.append(FeedResult(rule, _status(rule, age, active), newest, age))
     return results
 

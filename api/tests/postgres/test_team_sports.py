@@ -8,10 +8,11 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.data_freshness import preseason_key
 from app.core.game_odds import GameMarket
 from app.core.odds_providers import PINNODDS, THE_ODDS_API_US
 from app.core.prop_predictions import PropPredictionRow
-from app.repositories import nba, nhl, report_snapshots, soccer_slate, sport_game_odds, sport_props
+from app.repositories import data_freshness, nba, nhl, report_snapshots, soccer_slate, sport_game_odds, sport_props
 from tests.postgres.seed import DAY, START, add_game, add_team, before_start, count
 
 pytestmark = pytest.mark.anyio
@@ -33,6 +34,16 @@ async def test_the_same_team_code_belongs_to_each_sport_separately(db: AsyncSess
     assert await nba.upsert_team(db, "BOS", "Boston Celtics") == celtics != bruins
     names = (await db.execute(text("SELECT sport, name FROM sport_teams ORDER BY sport"))).fetchall()
     assert [tuple(row) for row in names] == [("nba", "Boston Celtics"), ("nhl", "Bruins")]
+
+
+async def test_freshness_keeps_preseason_starts_apart(db: AsyncSession) -> None:
+    await _game(db, "nba", START, game_type="PRE")
+    await _game(db, "nba", START + timedelta(hours=1), game_type="REG")
+    await _game(db, "nhl", START, game_type="PST")
+
+    assert await data_freshness.game_starts(db, START, timedelta(hours=2)) == {
+        preseason_key("nba"): [START], "nba": [START + timedelta(hours=1)], "nhl": [START],
+    }
 
 
 async def test_the_game_index_never_crosses_sports(db: AsyncSession) -> None:

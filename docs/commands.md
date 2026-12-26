@@ -390,7 +390,8 @@ per command; read this file before running, scheduling or changing one.
     unstarted games about two days ahead, so a league break leaves nothing to
     write. The window is the job's reach minus the allowed age, so after a break
     the job gets that full age to write first. An outage during a break
-    therefore alerts on the day games resume, not during it. An empty PrizePicks tennis
+    therefore alerts on the day games resume, not during it. NBA preseason games count for
+    every NBA feed except odds, whose job skips them. An empty PrizePicks tennis
     board on a busier slate still alerts (it happened 2026-12-07 and 12-08), so
     read the prop run's `Total props` before treating that alert as an outage.
   - **Schedule:** `data-freshness.yml` runs at 14:00 UTC daily, with backup

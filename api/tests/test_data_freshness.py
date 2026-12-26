@@ -9,6 +9,7 @@ from app.core.data_freshness import (
     FeedRule,
     evaluate,
     has_failures,
+    preseason_key,
 )
 
 NOW = datetime(2026, 12, 1, 14, 0, tzinfo=timezone.utc)
@@ -156,6 +157,20 @@ def test_nba_odds_do_not_alert_during_a_break_or_their_allowed_age_after_it(hour
 
 def test_nba_odds_outage_during_a_break_alerts_before_the_first_game_back():
     assert _odds_status("nba", NBA_LAST_WRITE_BEFORE_BREAK, NBA_BREAK, _utc(2, 20, 14)) == "stale"
+
+
+def test_nba_preseason_games_count_for_the_games_feed_but_not_for_odds():
+    """The odds job skips preseason games; the preseason job still loads them."""
+    now = _utc(10, 6, 19, 50)
+    starts = {preseason_key("nba"): [_utc(10, 7, 0)]}
+    old = _utc(6, 15, 2)
+    assert _one(_feed("nba odds"), old, starts, now).status == "inactive"
+    assert _one(_feed("nba games"), old, starts, now).status == "stale"
+
+
+def test_nba_odds_outage_alerts_on_opening_night():
+    starts = {preseason_key("nba"): [_utc(10, 17, 0)], "nba": [_utc(10, 20, 23, 30)]}
+    assert _one(_feed("nba odds"), _utc(6, 15, 2), starts, _utc(10, 20, 14)).status == "stale"
 
 
 def test_results_keep_rule_order():
