@@ -232,3 +232,40 @@ PATH.
 - `core/` purity is load-bearing: Step 1 takes plain numbers, no session, no rows.
 - The report prints; it does not write files, rows, or state.
 - No em dashes in new content, per the Writing section of the standards.
+
+## Verdict: pass (recorded 2026-12-26)
+
+Judged on the first run to clear the minimum: the scheduled `nfl-ingest.yml` run
+41716407373, 2026-11-03 20:51 UTC, commit `bc116440`. The runs on 2026-10-20
+(1,484 player-games) and 2026-10-27 (1,764) were under it. The verdict was read
+late, on 2026-12-26, from that run's log. Later runs are not the verdict and
+their scores were not read for it.
+
+Common subset: 2,040 settled player-games. Actual touchdown rate: 0.193.
+
+| Arm | Log loss | Brier | Mean predicted |
+|---|---|---|---|
+| `book_raw` | 0.43208 | 0.13710 | 0.219 |
+| `book_devig` | 0.43116 | 0.13656 | 0.180 |
+| `model` (context) | 0.44461 | 0.14063 | 0.196 |
+
+`book_devig` beats `book_raw` on log loss and Brier, and its mean predicted is
+closer to the actual rate (0.013 under, against 0.026 over). All three
+conditions hold, so the rule passes.
+
+Coverage: 3,336 priced player-games, 547 never linked to a player, 2,541
+settled, 248 did not play, 501 settled without a model probability.
+
+### Limits
+
+- The gain is small: 0.00092 on log loss, about 0.2%. The rule asked for no
+  standard error and the report prints none, so this is not evidence of a large
+  or certain improvement. The clearer gain is in the mean.
+- The normalized price now runs low, where the raw price ran high.
+- The production model scored worse than both prices on log loss and Brier. The
+  pass supports the normalized price as the market's probability. It does not
+  show that the model finds good touchdown bets, so a model-to-market gap stays
+  gray and is not a pick.
+- The 547 unlinked and 501 model-less player-games are outside the sample.
+
+Nothing was adopted: 25c is unblocked, not built, and no rating changed.

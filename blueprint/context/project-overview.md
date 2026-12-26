@@ -1,6 +1,6 @@
 # Lineform - Project Overview
 
-<!-- blueprint:source-hash ae9be6604e767f5c7045ca8e0a6e0542f22d1d9574be1b25b976d81c445a14a4 -->
+<!-- blueprint:source-hash c7bb12edbeb32b24a0dac2bf730eedccfed92c470fe5ae52cff41f2a8a45bb01 -->
 
 > A single-owner sports betting intelligence app (formerly SportApp V2): it ingests
 > tennis, NFL, NBA and NHL schedules, odds, stats and PrizePicks props, models
@@ -67,7 +67,7 @@ admin surface.
   only; CLV check.
 - [x] 29, 30, 43 - NFL game notes, team stats, matchup and usage context (display).
 - [x] 31, 32, 33 - web redesign; tennis and NFL detail and model pages.
-- [ ] 25 - market-relative anytime-TD rating: **25c adopt** waits on forward sample.
+- [ ] 25 - market-relative anytime-TD rating: **25c adopt** passed its gate on the 2026-11-03 run, by a small margin; not built.
 - [ ] 27 - NFL prop probability model: grading, harness, inputs, P(over), frozen
   predictions, forward check, kicker projection shipped; **27h adopt in ranking**
   blocked until a 27j slice reads `adopt`.
