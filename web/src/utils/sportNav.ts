@@ -83,13 +83,14 @@ export function sportForPath(pathname: string): Sport | null {
   return SPORTS.find(sport => sport.code === code)?.code ?? null
 }
 
-export interface ShellSportTab { code: Sport, label: string, path: string, active: boolean }
+/** `scope` says what a sport covers when it has neither Props nor Model, so their absence does not read as a fault. */
+export interface ShellSportTab { code: Sport, label: string, path: string, active: boolean, scope: string | null }
 export interface ShellViewTab { view: SportView, label: string, path: string, active: boolean }
 export interface ShellLink { key: string, label: string, active: boolean }
 export interface ShellHomeTab { label: string, path: string, active: boolean }
 export type ShellSectionKey = 'today' | SportView | 'watchlist'
-/** A top-level destination in the sidebar and phone tab bar: Today, or one view of the current sport. */
-export interface ShellSection { key: ShellSectionKey, label: string, shortLabel: string, path: string, active: boolean }
+/** A top-level destination in the sidebar and phone tab bar: Today, or one view of the current sport, which `sport` names. */
+export interface ShellSection { key: ShellSectionKey, label: string, shortLabel: string, path: string, active: boolean, sport: string | null }
 export interface ShellNav {
   home: ShellHomeTab
   sections: ShellSection[]
@@ -105,6 +106,10 @@ export interface ShellNav {
  */
 function sportTabPath(sport: SportDefinition, view: SportView | null): string {
   return (view && sport.views[view]) ?? sport.views.slate
+}
+
+function sportScope(sport: SportDefinition): string | null {
+  return sport.views.props || sport.views.model ? null : 'Matches only'
 }
 
 const SECTION_ORDER: SportView[] = ['props', 'slate', 'model']
@@ -135,11 +140,11 @@ function shellSections(pathname: string, lastSport: Sport | null): ShellSection[
   const sport = pageSport ?? (lastSport ? sportDefinition(lastSport) : SPORTS[0])
   const current = pageSport ? currentSection(pathname, pageSport) : null
   const views: SportViewPaths = sport.views
-  const today: ShellSection = { key: 'today', label: 'Today', shortLabel: 'Today', path: HOME_PATH, active: pathname === HOME_PATH }
-  const watchlist: ShellSection = { key: 'watchlist', label: 'Watchlist', shortLabel: 'Watchlist', path: WATCHLIST_PATH, active: pathname === WATCHLIST_PATH }
+  const today: ShellSection = { key: 'today', label: 'Today', shortLabel: 'Today', path: HOME_PATH, active: pathname === HOME_PATH, sport: null }
+  const watchlist: ShellSection = { key: 'watchlist', label: 'Watchlist', shortLabel: 'Watchlist', path: WATCHLIST_PATH, active: pathname === WATCHLIST_PATH, sport: null }
   const sportSections: ShellSection[] = SECTION_ORDER.flatMap(view => {
     const path = views[view]
-    return path ? [{ key: view, ...sectionLabels(view, sport), path, active: view === current }] : []
+    return path ? [{ key: view, ...sectionLabels(view, sport), path, active: view === current, sport: sport.label }] : []
   })
   // Watchlist sits after Games, as in the design; Model record closes the list.
   const modelAt = sportSections.findIndex(section => section.key === 'model')
@@ -167,7 +172,7 @@ export function shellNav(
     sections: shellSections(pathname, lastSport),
     sports: SPORTS.map(entry => {
       const active = entry.code === sport?.code
-      return { code: entry.code, label: entry.label, path: sportTabPath(entry, carriedView), active }
+      return { code: entry.code, label: entry.label, path: sportTabPath(entry, carriedView), active, scope: sportScope(entry) }
     }),
     views: sport
       ? viewsOf(sport).map(entry => ({ ...entry, label: VIEW_LABELS[entry.view], active: entry.view === view }))

@@ -32,7 +32,7 @@ function GapRows({ rows, showSport }: { rows: HomeGap[], showSport: boolean }) {
         <td className="is-gray is-nowrap">{gap.when}</td>
         <td className="is-num is-mono col-line">{gap.line}</td>
         <td className="is-num is-mono col-model">{gap.model}</td>
-        <td className="is-num is-mono is-gray">{gap.gap}{gap.share && <span className="home-gaps__share"> · {gap.share}</span>}</td>
+        <td className="is-num is-mono is-gray col-gap">{gap.gap}{gap.share && <span className="home-gaps__share"> · {gap.share}</span>}</td>
       </tr>)}
     </tbody>
   </table>

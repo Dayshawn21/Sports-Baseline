@@ -55,7 +55,7 @@ export function ClearAll() {
 }
 
 export function emptyText(available: boolean): string {
-  return available ? 'No props saved yet. Tap + on any prop row to follow it here. Saved in this browser only.' : 'Saving is off in this browser.'
+  return available ? 'No props saved yet. Tap + beside a line on any Props page to follow it here. Saved in this browser only.' : 'Saving is off in this browser.'
 }
 
 /** A props board's own card: that sport's saved lines, compared with the lines the board posts now. */
