@@ -14,6 +14,7 @@ import StatChip from '~/components/shared/StatChip'
 import { useNflOtherMarkets, useNflPlayer, useNflSlate } from '~/hooks/useNfl'
 import { useRegisterDetailTitle } from '~/components/shared/DocumentTitleProvider'
 import type { NflPlayerDetail } from '~/types/nfl'
+import { gamePath } from '~/utils/gameMarket'
 import { isNotFound } from '~/utils/httpError'
 import { activeDepthLabel } from '~/utils/nflAvailability'
 import { parseGameId } from '~/utils/nflGame'
@@ -79,7 +80,7 @@ export default function NflPlayerPage() {
   const player = detail.data
   const week = slate.data && playerId !== null ? playerWeekLines(slate.data.games, playerId) : null
   const crumb = <BoardCrumb boardPath="/nfl/props" label="Props" fallback={week
-    ? <Link className="nfl-player-crumb" to={`/nfl/game/${week.game.gameId}`}>← {week.game.awayTeam} @ {week.game.homeTeam}</Link>
+    ? <Link className="nfl-player-crumb" to={gamePath('nfl', week.game.gameId, params.get('market'))}>← {week.game.awayTeam} @ {week.game.homeTeam}</Link>
     : <Link className="nfl-player-crumb" to="/nfl">← Week {player.week} slate</Link>} />
   return <PlayerPageShell crumb={crumb} title={player.name} stats={<Chips player={player} />} notice={<Availability player={player} />}
     meta={<>{[player.position, player.team].filter(Boolean).join(' · ') || 'NFL'} · {player.season} season · Week {player.week}</>}>
