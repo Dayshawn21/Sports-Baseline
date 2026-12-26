@@ -155,6 +155,18 @@ def test_resolve_name_returns_none_for_a_miss_or_wrong_canonical_tour(name: str,
     assert resolve_name(index, name, tour) is None
 
 
+@pytest.mark.parametrize("aliases", [{}, {"alex smith": 22}])
+def test_an_atp_lookup_finds_a_challenger_labelled_player_before_any_alias(aliases: dict[str, int]) -> None:
+    index = PlayerNameIndex(canonical={("alex smith", "CHALLENGER"): 11}, aliases=aliases)
+    assert resolve_name(index, "alex smith", "ATP") == 11
+
+
+@pytest.mark.parametrize("label", ["ATP", "CHALLENGER"])
+def test_a_wta_lookup_never_finds_a_men_s_row_by_name(label: str) -> None:
+    index = PlayerNameIndex(canonical={("alex smith", label): 11}, aliases={})
+    assert resolve_name(index, "alex smith", "WTA") is None
+
+
 @pytest.mark.parametrize("name", ["  Joao\u00a0Sousa  ", "Jo\u00e3o Sousa"])
 def test_resolve_name_accepts_names_normalized_by_the_repository(name: str) -> None:
     index = PlayerNameIndex(canonical={("joao sousa", "ATP"): 11}, aliases={})

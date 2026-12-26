@@ -92,6 +92,15 @@ def test_unknown_side_does_not_prevent_storing_a_known_opponent(rows):
     )
 
 
+def test_challenger_labelled_player_gets_his_box_score(rows):
+    counts, pending = Counts(), {}
+    index = PlayerNameIndex(canonical={("sebastian baez", "CHALLENGER"): 11}, aliases={})
+    collect_rows(_csv(rows[:1]), SourceFile("CHALLENGER", "ATP", "2026_challenger.csv"),
+                 date(2026, 1, 1), index, pending, counts)
+    assert (counts.unknown, counts.unique) == (1, 1)
+    assert [stat.player_id for _, stat in pending.values()] == [11]
+
+
 def _patch_run(rows, monkeypatch, fail_download=False):
     writes, sessions = [], []
 

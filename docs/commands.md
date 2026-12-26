@@ -111,7 +111,9 @@ per command; read this file before running, scheduling or changing one.
 - ELO: `python -m app.ingest.elo --web`
 - Player stats: `python -m app.ingest.player_stats --today-only`
 - TennisMyLife box scores: `python -m app.ingest.tennismylife [--days-back 21]
-  [--since YYYY-MM-DD] [--dry-run]` (tracked players only; TennisAbstract
+  [--since YYYY-MM-DD] [--dry-run]` (tracked players only, men labelled `ATP`
+  or `CHALLENGER`; the daily run looks back 21 days, so newly matched players
+  need one `--since` run for older matches; TennisAbstract
   remains authoritative, and TennisMyLife fills display gaps without changing
   grading or model inputs)
 - Candidate tennis ELO: `python -m app.ingest.tennis_elo` (dry run by
