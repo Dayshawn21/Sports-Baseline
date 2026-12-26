@@ -19,6 +19,7 @@ def test_options_keep_personal_data_and_bodies_out():
     assert options["max_request_body_size"] == "never"
     assert options["include_local_variables"] is False
     assert options["auto_session_tracking"] is False
+    assert options["trace_propagation_targets"] == []
     assert options["before_send"] is scrub_event
     assert "traces_sample_rate" not in options
     assert "profiles_sample_rate" not in options

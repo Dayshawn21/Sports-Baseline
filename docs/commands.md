@@ -591,7 +591,10 @@ Setup:
 1. Create a Python (FastAPI) project in Sentry and copy its DSN.
 2. In the Render dashboard, set `SENTRY_DSN` on `sportapp-api` and redeploy.
    Render does not sync `render.yaml`, so the entry there is documentation.
-3. To turn it off, remove the value and redeploy.
+3. Check the deploy log for `Error tracking on: Sentry project <id>`; the id is
+   the number at the end of the DSN. `Error tracking off` gives the reason: no
+   DSN, or one that is not valid. A bad DSN never stops the API.
+4. To turn it off, remove the value and redeploy.
 
 To report from a local run, install `requirements.txt` and set `SENTRY_DSN` in
 `api/app/.env`. Never commit it. Remove it afterwards: while it is set, local
@@ -601,4 +604,4 @@ What is sent: exception type and message, stack frames with source lines, URL,
 method, environment, release and server name. `app/core/error_tracking.py`
 keeps out request headers, cookies, bodies, user fields, frame local variables
 and breadcrumbs (uvicorn's access log puts the visitor's IP in them), and turns
-off session tracking.
+off session tracking and the trace headers the SDK adds to outgoing requests.

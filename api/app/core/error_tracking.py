@@ -25,6 +25,7 @@ class SentryOptions(TypedDict):
     max_request_body_size: Literal["never"]
     include_local_variables: Literal[False]
     auto_session_tracking: Literal[False]
+    trace_propagation_targets: list[str]
     before_send: Callable[[Event, Mapping[str, object]], Event | None]
 
 
@@ -50,6 +51,8 @@ def sentry_options(dsn: str, api_env: str, release: str) -> SentryOptions | None
         # Frame locals hold the raw request headers, the Ask question and the database password.
         "include_local_variables": False,
         "auto_session_tracking": False,
+        # The SDK default adds trace headers to every outgoing request, tracing on or not.
+        "trace_propagation_targets": [],
         "before_send": scrub_event,
     }
     if release.strip():
