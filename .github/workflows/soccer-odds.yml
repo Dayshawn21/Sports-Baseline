@@ -1,15 +1,22 @@
 name: Soccer Odds
 
-# Pinnacle three-way prices from pinnodds, every 6 hours: one request a run,
-# 4 a day against the trial key's 100, shared with tennis. A 429 exits 75 and
-# fails the job, so a rate-limited run shows in Actions; it is never retried.
+# Pinnacle three-way prices from pinnodds, every 6 hours: one request a run.
+# GitHub skips many scheduled runs in this repo and starts the rest hours late,
+# so the slots 3 hours later are backups. All 8 use at most 8 requests a day
+# against the trial key's 100, shared with tennis. A 429 exits 75 and fails the
+# job, so a rate-limited run shows in Actions; it is never retried.
 on:
   schedule:
     - cron: "35 */6 * * *"
+    - cron: "35 3,9,15,21 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: soccer-odds
+  cancel-in-progress: false
 
 env:
   DATABASE_URL: ${{ secrets.DATABASE_URL }}
