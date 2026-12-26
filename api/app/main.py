@@ -8,6 +8,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import settings
+from app.core.error_tracking import FAILED_STATUS_CODES, sentry_options
 from app.core.production_settings import is_production, validate_production_settings
 from app.core.rate_limits import client_key, rule_for_path
 from app.db.pool import engine
@@ -32,6 +33,28 @@ def configure_app_logging() -> None:
 
 
 configure_app_logging()
+
+
+def configure_error_tracking() -> None:
+    options = sentry_options(settings.sentry_dsn, settings.api_env, settings.render_git_commit)
+    if options is None:
+        return
+    # Imported only when enabled, so a deploy without a DSN pays no memory for the SDK.
+    import sentry_sdk
+    from sentry_sdk.integrations.fastapi import FastApiIntegration
+    from sentry_sdk.integrations.starlette import StarletteIntegration
+
+    codes = set(FAILED_STATUS_CODES)
+    sentry_sdk.init(
+        **options,
+        integrations=[
+            StarletteIntegration(failed_request_status_codes=codes),
+            FastApiIntegration(failed_request_status_codes=codes),
+        ],
+    )
+
+
+configure_error_tracking()
 
 
 @asynccontextmanager

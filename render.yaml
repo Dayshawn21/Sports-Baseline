@@ -47,6 +47,9 @@ services:
         sync: false
       - key: ASK_ENABLED
         sync: false
+      # Error tracking (74). Unset means off.
+      - key: SENTRY_DSN
+        sync: false
       # No provider keys: only the ingest jobs on GitHub Actions read them. The
       # one API reader of ODDS_API_KEY, the tennis live moneyline lookup, has
       # had nothing to feed since moneyline picks went off (26d), and leaving
