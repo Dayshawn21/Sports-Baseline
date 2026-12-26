@@ -38,7 +38,7 @@ export default function HomePage() {
   if (home.failed) return <ErrorState error={new Error('No sport could be loaded.')} onRetry={() => home.sports.forEach(sport => sport.retry())} />
   return <div className="page-shell"><div className="page-container is-wide">
     <PageHead title="Today" meta={<TodayLine status={todayStatus(home.now, home.refreshedAt)} />} />
-    <Heading title="Validated picks" note="passed a pre-registered check" />
+    <Heading title="Validated picks" note="passed a test on live games" />
     <HomePicks picks={home.picks} status={home.picksStatus} />
     <div className="home-row">
       <HomeUpNext games={home.upNext} loading={home.sports.some(sport => sport.data.status === 'loading')} />

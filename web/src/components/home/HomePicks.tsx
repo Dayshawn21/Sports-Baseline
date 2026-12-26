@@ -31,6 +31,6 @@ export const HomePicks = memo(function HomePicks({ picks, status }: { picks: Hom
   if (picks.length > 0) return <div className="home-picks">{picks.map(pick => <PickCard key={pick.key} pick={pick} />)}</div>
   const text = status === 'loading' ? 'Loading validated picks'
     : status === 'error' ? 'Validated picks could not load. The slates below still work.'
-      : 'No validated picks right now. A line shows here only after its slice passes a pre-registered check; everything else on Lineform is gray reference.'
+      : 'No validated picks right now. Lineform compares its models with sportsbook odds and prop lines. A pick turns green and shows here only after its type of bet passes a test on live games; gray numbers are for reference only.'
   return <p className="home-panel home-picks__empty">{text}</p>
 })
