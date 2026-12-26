@@ -1,5 +1,5 @@
 import { isResultPending } from '~/utils/slateOrder'
-import { LOCAL_TZ, TZ_LABEL } from '~/utils/format'
+import { LOCAL_TZ, tzLabelAt } from '~/utils/format'
 
 const FULL = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, hour: 'numeric', minute: '2-digit' })
@@ -40,13 +40,13 @@ function parseStart(startUtc: string | null): number | null {
 /** `Sun, Nov 9, 12:00 PM CT`, for the meta line. */
 export function gameStartLabel(startUtc: string | null): string {
   const start = parseStart(startUtc)
-  return start === null ? 'Start time not set' : `${FULL.format(start)} ${TZ_LABEL}`
+  return start === null ? 'Start time not set' : `${FULL.format(start)} ${tzLabelAt(start)}`
 }
 
 /** The hero's split start: `12:00 PM CT` over `Sun, Nov 9`; null without a time. */
 export function gameStartParts(startUtc: string | null): { clock: string, day: string } | null {
   const start = parseStart(startUtc)
-  return start === null ? null : { clock: `${CLOCK.format(start)} ${TZ_LABEL}`, day: DAY.format(start) }
+  return start === null ? null : { clock: `${CLOCK.format(start)} ${tzLabelAt(start)}`, day: DAY.format(start) }
 }
 
 /** NHL finals name an overtime or shootout ending: `Final/OT`. */

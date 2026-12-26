@@ -1,5 +1,5 @@
 import type { MatchResearch, MatchResearchStats, MatchWorkload } from '~/types/tennis'
-import { LOCAL_TZ, TZ_LABEL } from '~/utils/format'
+import { LOCAL_TZ, tzLabelAt } from '~/utils/format'
 
 interface ResearchMatch {
   p1: { playerId: number }
@@ -34,7 +34,7 @@ export function researchTimestamp(value: string | null | undefined): string {
   return new Intl.DateTimeFormat('en-US', {
     year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
     hour12: true, timeZone: LOCAL_TZ,
-  }).format(date) + ` ${TZ_LABEL}`
+  }).format(date) + ` ${tzLabelAt(date.getTime())}`
 }
 
 export function workloadSets(value: MatchWorkload | null | undefined): string {

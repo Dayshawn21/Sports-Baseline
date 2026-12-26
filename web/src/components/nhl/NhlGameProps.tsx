@@ -4,7 +4,6 @@ import ErrorState from '~/components/shared/ErrorState'
 import GamePropFilters from '~/components/shared/GamePropFilters'
 import LoadingState from '~/components/shared/LoadingState'
 import { useGameMarket } from '~/hooks/useGameMarket'
-import { TZ_LABEL } from '~/utils/format'
 import { useGamePropFilters } from '~/hooks/useGamePropFilters'
 import { useNhlLineOnlyProps } from '~/hooks/useNhl'
 import { gamePlayerOptions, gamePropRowMatches } from '~/utils/propFilters'
@@ -35,7 +34,7 @@ function MarketTable({ group, gameDate }: { group: NhlPropListGroup, gameDate: s
         <th scope="col" className="nhl-prop-col-gap">Gap</th>
         {covers && <th scope="col" className="nhl-prop-col-pover">P(over)</th>}
         <th scope="col" className="nhl-prop-alt">Other lines</th>
-        {perRowUpdated && <th scope="col" className="nhl-prop-updated">Updated ({TZ_LABEL})</th>}
+        {perRowUpdated && <th scope="col" className="nhl-prop-updated">Updated</th>}
       </tr></thead>
       <tbody>{group.rows.map(row => {
         const others = nhlAlternateLabels(row.rungs).join(' / ')

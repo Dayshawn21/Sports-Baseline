@@ -1,5 +1,5 @@
 import type { SoccerMatchDetail } from '~/types/soccer'
-import { LOCAL_TZ, TZ_LABEL } from '~/utils/format'
+import { LOCAL_TZ, tzLabelAt } from '~/utils/format'
 import { pct, soccerMovementChart, type SoccerOutcome } from '~/utils/soccerMatch'
 
 const DAY_FORMAT = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, weekday: 'short', hour: 'numeric' })
@@ -30,7 +30,7 @@ export function SoccerPriceMovement({ match, now = new Date() }: { match: Soccer
       </svg>
       <div className="nfl-line-panel__axis">
         <span>{DAY_FORMAT.format(chart.startMs)}</span>
-        <span>Pinnacle · {moveCount(chart.moves)} ({TZ_LABEL})</span>
+        <span>Pinnacle · {moveCount(chart.moves)} ({tzLabelAt(chart.endMs)})</span>
         <span>{DAY_FORMAT.format(chart.endMs)}</span>
       </div>
       <dl className="soccer-movement__legend">{chart.series.map(series => <div key={series.outcome} className={`is-${series.outcome}`}>

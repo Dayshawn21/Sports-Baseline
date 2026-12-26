@@ -12,7 +12,7 @@ import { nhlSlateSummary } from '~/utils/nhlSlate'
 import { enrichTennisPropLines, isTennisRateable, marketTitle, payoutTier } from '~/utils/tennisPropBoard'
 import { propPlayerPath } from '~/utils/tennisPlayerProps'
 import { signedGapUnits } from '~/utils/gapUnits'
-import { TZ_LABEL, fmtSigned } from '~/utils/format'
+import { tzLabelAt, fmtSigned } from '~/utils/format'
 import { fmtPct } from '~/utils/odds'
 import { impliedProbFromAmerican } from '~/utils/oddsMath'
 
@@ -155,7 +155,7 @@ function moneylineRows(games: WinSides[], now: number): HomeMoneyline[] {
     .sort((a, b) => b.diff - a.diff || a.game.key.localeCompare(b.game.key))
     .slice(0, GAPS_PER_SPORT)
     .map(({ game, side, diff }) => ({
-      key: game.key, sport: game.sport, side: side.name, matchup: game.matchup, when: `${startLabel(game.startMs, now)} ${TZ_LABEL}`,
+      key: game.key, sport: game.sport, side: side.name, matchup: game.matchup, when: `${startLabel(game.startMs, now)} ${tzLabelAt(game.startMs)}`,
       market: fmtPct(side.market), model: fmtPct(side.model), gap: fmtSigned(diff * 100, 1, ' pp'), path: game.path,
     }))
 }
@@ -244,7 +244,7 @@ export function tennisGapRows(props: PropLine[], matches: MatchPrediction[], now
     seen.add(player)
     rows.push({
       key: String(line.id), sport: 'tennis', playerName: line.playerName ?? 'Unknown player', market: marketTitle(line.statType),
-      matchup: line.matchup ?? '', when: `${startLabel(start, now)} ${TZ_LABEL}`, line: Number(line.line).toFixed(1),
+      matchup: line.matchup ?? '', when: `${startLabel(start, now)} ${tzLabelAt(start)}`, line: Number(line.line).toFixed(1),
       model: (line.statAvg as number).toFixed(1), gap,
       share: `${Math.round(Math.abs(edge))}%`, path,
     })

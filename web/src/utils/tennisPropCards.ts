@@ -1,7 +1,7 @@
 import type { RecentMatchResult } from '~/types/tennis'
 import type { TennisBoardLine } from '~/utils/tennisPropBoard'
 import { isMoneyline, isWinASet, lineNumber, marketLabel, payoutTier, sourceLabel, trustLabel } from '~/utils/tennisPropBoard'
-import { LOCAL_TZ, TZ_LABEL, fmtSigned } from '~/utils/format'
+import { LOCAL_TZ, tzLabelAt, fmtSigned } from '~/utils/format'
 
 export interface TennisPropCardModel {
   key: string
@@ -39,7 +39,7 @@ const START_FORMAT = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, mont
 
 export function startLabel(value: string | null): string {
   const time = value ? Date.parse(value) : Number.NaN
-  return Number.isNaN(time) ? 'Time unavailable' : `${START_FORMAT.format(time)} ${TZ_LABEL}`
+  return Number.isNaN(time) ? 'Time unavailable' : `${START_FORMAT.format(time)} ${tzLabelAt(time)}`
 }
 
 function clampPct(value: number | null | undefined): number | null {

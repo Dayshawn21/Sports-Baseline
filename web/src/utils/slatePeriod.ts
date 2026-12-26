@@ -1,5 +1,5 @@
 import type { SlatePhase } from '~/utils/slateOrder'
-import { LOCAL_TZ, TZ_LABEL, localDayKey } from '~/utils/format'
+import { LOCAL_TZ, tzLabelAt, localDayKey } from '~/utils/format'
 
 /** A proposed default, confirmed at the 57a spec review: odds older than this read as stale while games remain. */
 export const STALE_ODDS_MS = 6 * 60 * 60 * 1000
@@ -120,7 +120,7 @@ const DAY_CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, weekday
 
 /** A start time as the slates write it: "Mon 7:15 PM CT". */
 export function dayClockLocal(ms: number): string {
-  return `${DAY_CLOCK.format(ms).replace(',', '')} ${TZ_LABEL}`
+  return `${DAY_CLOCK.format(ms).replace(',', '')} ${tzLabelAt(ms)}`
 }
 
 // A slate's prices come from one ingest run, which takes minutes; rows within this of its newest fetch share the head's age.

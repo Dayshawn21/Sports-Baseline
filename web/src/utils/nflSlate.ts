@@ -10,15 +10,18 @@ import { gameState, isFinalStatus, type GamePhase } from '~/utils/gameState'
 import { dayClockLocal, latestTime, rowOddsAge } from '~/utils/slatePeriod'
 import { CONFIDENT_SAMPLE_GAMES, compareBoardTiers, edgeShare, type NflBoardCategory, type NflBoardLine } from '~/utils/nflPropBoard'
 import { groupNflPropRows } from '~/utils/nflPropRows'
-import { LOCAL_TZ, TZ_LABEL } from '~/utils/format'
+import { LOCAL_TZ, tzLabelAt } from '~/utils/format'
 
+// Prime time is the league's schedule, so it is read in Central whatever zone the visitor is in.
+const LEAGUE_TZ = 'America/Chicago'
 const PRIME_TIME_HOUR = 18
 const PRIME_TIME_DAYS = new Set(['Sunday', 'Monday'])
 const UNSCHEDULED_KEY = 'unscheduled'
 const PRIME_TIME_KEY = 'prime-time'
 
 const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, weekday: 'long' })
-const HOUR_24 = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, hour: 'numeric', hourCycle: 'h23' })
+const LEAGUE_WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: LEAGUE_TZ, weekday: 'long' })
+const LEAGUE_HOUR = new Intl.DateTimeFormat('en-US', { timeZone: LEAGUE_TZ, hour: 'numeric', hourCycle: 'h23' })
 const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, hour: 'numeric', minute: '2-digit' })
 
 export interface NflKickoffWindow {
@@ -47,12 +50,13 @@ function kickoffTime(game: Pick<NflSlateGame, 'startUtc'>): number | null {
 }
 
 function windowOf(time: number): { key: string, title: string, day: string } {
-  const day = WEEKDAY.format(time)
-  if (PRIME_TIME_DAYS.has(day) && Number(HOUR_24.format(time)) >= PRIME_TIME_HOUR) {
-    return { key: PRIME_TIME_KEY, title: 'Prime time', day }
+  const leagueDay = LEAGUE_WEEKDAY.format(time)
+  if (PRIME_TIME_DAYS.has(leagueDay) && Number(LEAGUE_HOUR.format(time)) >= PRIME_TIME_HOUR) {
+    return { key: PRIME_TIME_KEY, title: 'Prime time', day: leagueDay }
   }
+  const day = WEEKDAY.format(time)
   const clock = CLOCK.format(time)
-  return { key: `${day} ${clock}`, title: `${day} · ${clock} ${TZ_LABEL}`, day }
+  return { key: `${day} ${clock}`, title: `${day} · ${clock} ${tzLabelAt(time)}`, day }
 }
 
 function gamesLabel(count: number): string {

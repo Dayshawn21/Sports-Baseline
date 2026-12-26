@@ -1,6 +1,6 @@
 import { SPORTS, sportViews, type Sport, type SportView } from '~/utils/sportNav'
 import type { HomeGap, HomeMoneyline, HomeNextGame, HomeSource } from '~/utils/homeSources'
-import { LOCAL_TZ, TZ_LABEL, localDayKey } from '~/utils/format'
+import { LOCAL_TZ, tzLabelAt, localDayKey } from '~/utils/format'
 
 export type HomeStatus = 'loading' | 'error' | 'ready'
 
@@ -45,7 +45,7 @@ export interface TodayStatus { when: string, refreshed: string, pending: boolean
  * at a phone's width on 2026-11-29).
  */
 export function todayStatus(now: number, refreshedMs: number | null): TodayStatus {
-  const when = `${WEEKDAY.format(now)} ${MONTH_DAY.format(now)} · ${CLOCK.format(now)} ${TZ_LABEL}`
+  const when = `${WEEKDAY.format(now)} ${MONTH_DAY.format(now)} · ${CLOCK.format(now)} ${tzLabelAt(now)}`
   return { when, refreshed: ` · slates refreshed ${CLOCK.format(refreshedMs ?? now)}`, pending: refreshedMs === null }
 }
 
@@ -105,7 +105,7 @@ export function gapTabs(sports: HomeSportView[], now: number): HomeGapTab[] {
       const label = sportLabel(sport)
       const data = sports.find(entry => entry.data.sport === sport)!.data
       const start = data.status === 'ready' ? nextStart(data, now) : null
-      return { key: sport, label, text: start === null ? label : `${label} · ${startLabel(start, now)} ${TZ_LABEL}` }
+      return { key: sport, label, text: start === null ? label : `${label} · ${startLabel(start, now)} ${tzLabelAt(start)}` }
     }),
   ]
 }

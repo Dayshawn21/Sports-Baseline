@@ -18,8 +18,14 @@ export function usableZone(zone: string | undefined): string {
 /** The visitor's own time zone, from their device: every time on the site reads in it. */
 export const LOCAL_TZ = usableZone(Intl.DateTimeFormat().resolvedOptions().timeZone)
 
+const ZONE_NAME_FORMATS = new Map<string, Intl.DateTimeFormat>()
+
 function zoneName(timeZone: string, style: 'short' | 'shortGeneric', at: number): string {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: style }).formatToParts(at)
+  const key = `${timeZone} ${style}`
+  // Boards label hundreds of times, and building a formatter is the slow part.
+  const format = ZONE_NAME_FORMATS.get(key) ?? new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: style })
+  ZONE_NAME_FORMATS.set(key, format)
+  const parts = format.formatToParts(at)
   return parts.find(part => part.type === 'timeZoneName')?.value ?? ''
 }
 
@@ -33,7 +39,13 @@ export function zoneLabel(timeZone: string, at: number = Date.now()): string {
   return /^[A-Z]{1,4}$/.test(generic) ? generic : zoneName(timeZone, 'short', at)
 }
 
+/** The zone as of now, for headers and legends. Beside a time use `tzLabelAt`: an offset changes with daylight saving. */
 export const TZ_LABEL = zoneLabel(LOCAL_TZ)
+
+/** The zone label to print beside a time, as of that time. */
+export function tzLabelAt(ts: number): string {
+  return zoneLabel(LOCAL_TZ, ts)
+}
 
 const TOUR_COLORS: Record<string, string> = {
   ATP: 'var(--atp-blue)',
@@ -62,7 +74,7 @@ export function fmtLocalTime(iso: string | null | undefined): string {
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
-  }).format(new Date(ts)) + ` ${TZ_LABEL}`
+  }).format(new Date(ts)) + ` ${tzLabelAt(ts)}`
 }
 
 /** Format an ISO datetime string as a short date in the local zone, e.g. "Sat Apr 12" */

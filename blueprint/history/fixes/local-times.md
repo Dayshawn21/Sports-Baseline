@@ -13,6 +13,8 @@ Every time on the site was written in Central, whatever the visitor's zone.
 - `LOCAL_TZ` and `TZ_LABEL` in `web/src/utils/format.ts` replace `CENTRAL_TZ` and
   the fixed `CT` label. The label is the short name (`ET`, `CT`, `PT`), or the UTC
   offset where there is none.
+- A label beside a time uses the offset at that time, so it stays right across
+  daylight saving. NFL prime time is still decided in Central, the league schedule.
 - A device zone the browser cannot format falls back to Central.
 - The tennis slate splits days at the visitor's midnight, and fetches the UTC
   dates that local day spans.
