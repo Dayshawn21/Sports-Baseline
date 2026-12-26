@@ -4,14 +4,14 @@ import { useModelPredictions } from '~/hooks/useModelTrackRecord'
 import { useNbaModelRanking, useNbaSlate, useNbaSlateGaps } from '~/hooks/useNba'
 import { useNflCurrentWeek, useNflHomeSlate } from '~/hooks/useNfl'
 import { useNflModelRanking } from '~/hooks/useNflModelTrackRecord'
-import { useNhlModelRanking, useNhlSlate } from '~/hooks/useNhl'
+import { useNhlModelRanking, useNhlSlate, useNhlValidatedProps } from '~/hooks/useNhl'
 import { useNow } from '~/hooks/useNow'
 import { usePrizePicksProps } from '~/hooks/useProps'
 import { useTennisToday } from '~/hooks/useTennisToday'
 import { GAPS_PER_SPORT, newestUpdate, type HomeSportData, type HomeStatus } from '~/utils/home'
 import { rankingRecord, tennisRecord, type HomeRecord } from '~/utils/homeRecords'
 import { nbaSource, nflSource, nhlSource, tennisSource, type HomeSource } from '~/utils/homeSources'
-import { upNext, validatedPicks, type HomePick, type UpNextGame } from '~/utils/homeToday'
+import { homePicks, nhlValidatedPicks, upNext, validatedPicks, type HomePicksView, type UpNextGame } from '~/utils/homeToday'
 import { nbaSlateDigest, openNbaGaps } from '~/utils/nbaSlate'
 import { buildNflPropBoard } from '~/utils/nflPropBoard'
 import { slateDigest } from '~/utils/nflSlate'
@@ -32,9 +32,8 @@ export interface HomeView {
   records: HomeRecord[]
   /** True when every sport failed. */
   failed: boolean
-  /** Adopted tennis lines still to come; `picksStatus` says whether the empty list is final. */
-  picks: HomePick[]
-  picksStatus: HomeStatus
+  /** Adopted tennis and NHL lines still to come. */
+  picks: HomePicksView
   /** The next games across sports, soonest first. */
   upNext: UpNextGame[]
 }
@@ -64,6 +63,7 @@ export function useHomeData(): HomeView {
   const nhl = useNhlSlate(null)
   const tennis = useTennisToday()
   const tennisProps = usePrizePicksProps()
+  const nhlProps = useNhlValidatedProps()
   const tennisModel = useModelPredictions()
   const nflRanking = useNflModelRanking(week.data?.season ?? null)
   const nbaRanking = useNbaModelRanking()
@@ -127,17 +127,18 @@ export function useHomeData(): HomeView {
     rankingRecord('nhl', nhlRanking.data, nhlRankingStatus),
   ], [tennisModel.data, tennisModelStatus, nflRanking.data, nflRankingStatus, nbaRanking.data, nbaRankingStatus, nhlRanking.data, nhlRankingStatus])
 
-  const picks = useMemo(
-    () => validatedPicks(tennisProps.data?.props ?? [], tennis.data?.matches ?? [], now),
-    [tennisProps.data, tennis.data, now],
-  )
+  const tennisPicksStatus = statusOf(tennisProps)
+  const nhlPicksStatus = statusOf(nhlProps)
+  const picks = useMemo(() => homePicks(
+    { cards: validatedPicks(tennisProps.data?.props ?? [], tennis.data?.matches ?? [], now), status: tennisPicksStatus },
+    { ...nhlValidatedPicks(nhlProps.data, now), status: nhlPicksStatus },
+  ), [tennisProps.data, tennis.data, tennisPicksStatus, nhlProps.data, nhlPicksStatus, now])
   const upNextGames = useMemo(() => upNext(sports.map(sport => ({ data: sport.data, source: sport.source })), UP_NEXT_LIMIT, UP_NEXT_PER_SPORT), [sports])
 
   return {
     now,
     sports,
     picks,
-    picksStatus: statusOf(tennisProps),
     upNext: upNextGames,
     refreshedAt: newestUpdate([nflSlate.dataUpdatedAt, nba.dataUpdatedAt, nhl.dataUpdatedAt, tennis.dataUpdatedAt]),
     records,

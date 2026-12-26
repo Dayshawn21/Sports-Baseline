@@ -13,11 +13,12 @@ import ErrorState from '~/components/shared/ErrorState'
 import TableSkeleton from '~/components/shared/TableSkeleton'
 import PageHead from '~/components/shared/PageHead'
 import { useBoardFilters } from '~/hooks/useBoardFilters'
+import { useNow } from '~/hooks/useNow'
 import { useNhlModelRanking, useNhlPropBoard, useNhlSlate } from '~/hooks/useNhl'
 import { rankingBoardRecord, recordStatus } from '~/utils/boardRecord'
 import { filterStartingGoalie, goalieSides, NHL_GOALIE_FILTERS, parseGoalieFilter, type NhlGoalieFilter } from '~/utils/nhlGoalieFilter'
 import { nhlMarketLabel } from '~/utils/nhlLineOnly'
-import { nhlBoardMarket, nhlBoardPath, nhlPropBoard } from '~/utils/nhlPropBoard'
+import { lastStartMs, nhlBoardLead, nhlBoardMarket, nhlBoardPath, nhlPropBoard } from '~/utils/nhlPropBoard'
 import { parseSlateDate, slateDateLabel } from '~/utils/nhlSlate'
 import { countPart } from '~/utils/slatePeriod'
 import { boardPlayerOptions, filterBoardMarkets, isFiltering, visibleMarket } from '~/utils/propFilters'
@@ -30,7 +31,8 @@ export default function NhlPropBoardPage() {
   const [params, setParams] = useSearchParams()
   const requested = parseSlateDate(params.get('date'))
   const board = useNhlPropBoard(requested)
-  const groups = useMemo(() => nhlPropBoard(board.data?.games ?? []), [board.data])
+  const clock = lastStartMs(board.data?.games ?? [], useNow())
+  const groups = useMemo(() => nhlPropBoard(board.data?.games ?? [], clock), [board.data, clock])
   const watchBoard = useMemo(() => rungBoardLines('nhl', groups), [groups])
   const market = nhlBoardMarket(params.get('market'), groups)
   const { filter, teams, onPlayers, onTeam, onGames } = useBoardFilters(board.data?.games)
@@ -75,7 +77,7 @@ export default function NhlPropBoardPage() {
         placeholder={goalieWaiting ?? 'Starting goalie'}
         options={NHL_GOALIE_FILTERS.map(option => ({ value: option.value, label: option.value === 'any' ? 'Any starting goalie' : `Starting goalie: ${option.label}` }))} />
     </BoardFilterBar>}
-    <BoardLegend>Stored PrizePicks full-game lines beside a 20-game average projection and its gap to the standard line (projection minus line). A goalie shows a projection only for a confirmed or expected starter. Rows follow puck drop, then player name, and are not ranked. Dates follow the Eastern game calendar; puck drop is {TZ_LABEL}.</BoardLegend>
+    <BoardLegend lead={nhlBoardLead(group.rows)}>Stored PrizePicks full-game lines beside a 20-game average projection and its gap to the standard line (projection minus line). A goalie shows a projection only for a confirmed or expected starter. Validated lines come first, largest margin first; the rest follow puck drop, then player name, and are not ranked. A margin is the model's probability minus the payout's break-even, which assumes a goblin leg pays 1.32x because PrizePicks does not publish leg payouts. Dates follow the Eastern game calendar; puck drop is {TZ_LABEL}.</BoardLegend>
     <div className="board-watch">
       <div>
         {games.length === 0 ? <div className="nfl-empty">No NHL games on this date.</div>

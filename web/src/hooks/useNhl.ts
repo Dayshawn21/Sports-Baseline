@@ -1,5 +1,5 @@
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
-import { fetchNhlGame, fetchNhlLineOnlyProps, fetchNhlPlayerProps, fetchNhlProjectionHistory, fetchNhlPropBoard } from '~/api/nhl'
+import { fetchNhlGame, fetchNhlLineOnlyProps, fetchNhlPlayerProps, fetchNhlProjectionHistory, fetchNhlPropBoard, fetchNhlValidatedProps } from '~/api/nhl'
 import { retryUnlessNotFound } from '~/utils/httpError'
 import { modelRankingQuery } from '~/hooks/modelRankingQuery'
 import { SLATE_STALE_MS } from '~/hooks/queryTimes'
@@ -57,6 +57,19 @@ export function nhlPropBoardQuery(date: string | null) {
     queryFn: () => fetchNhlPropBoard(requested),
     staleTime: SLATE_STALE_MS,
   })
+}
+
+export function nhlValidatedPropsQuery() {
+  return queryOptions({
+    queryKey: ['nhl', 'validated-props'],
+    queryFn: fetchNhlValidatedProps,
+    staleTime: SLATE_STALE_MS,
+    retry: retryUnlessNotFound,
+  })
+}
+
+export function useNhlValidatedProps() {
+  return useQuery(nhlValidatedPropsQuery())
 }
 
 export function useNhlSlate(date: string | null, enabled = true) {

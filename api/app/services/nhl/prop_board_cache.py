@@ -10,6 +10,7 @@ cache is (F-43, F-44), so the build opens its own session.
 from __future__ import annotations
 
 import datetime as dt
+from dataclasses import dataclass
 from typing import Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +19,7 @@ from app.core.slate_dates import slate_date
 from app.db.pool import SessionLocal
 from app.repositories import nhl
 from app.schemas.nhl import NhlPropBoardResponse
+from app.services.nhl.prop_adoption import validated_props
 from app.services.nhl.prop_board import build_prop_board
 from app.services.serial_build_cache import SerialBuildCache
 
@@ -26,7 +28,16 @@ FAILURE_TTL_SECONDS = 10
 MAX_ENTRIES = 5
 MAX_STALE_SECONDS = 30 * 60
 
-_BOARDS: SerialBuildCache[bytes] = SerialBuildCache(
+
+@dataclass(frozen=True)
+class BoardBodies:
+    """One build's two responses, so the home page never triggers a second build."""
+
+    board: bytes
+    validated: bytes
+
+
+_BOARDS: SerialBuildCache[BoardBodies] = SerialBuildCache(
     CACHE_TTL_SECONDS, FAILURE_TTL_SECONDS, MAX_ENTRIES, max_stale_seconds=MAX_STALE_SECONDS,
 )
 _DEFAULT_DATES: SerialBuildCache[dt.date] = SerialBuildCache(CACHE_TTL_SECONDS, FAILURE_TTL_SECONDS, MAX_ENTRIES)
@@ -48,8 +59,8 @@ async def board_date(db: AsyncSession, requested: dt.date | None, today: dt.date
     return await _DEFAULT_DATES.get(today, resolve)
 
 
-async def cached_prop_board_json(db: AsyncSession, requested: dt.date | None, today: dt.date) -> Optional[bytes]:
-    """The board as JSON, or None when its date or build failed.
+async def _cached_bodies(db: AsyncSession, requested: dt.date | None, today: dt.date) -> Optional[BoardBodies]:
+    """Both bodies, or None when its date or build failed.
 
     `db` only resolves the default date; the build may outlive the request.
     """
@@ -57,9 +68,21 @@ async def cached_prop_board_json(db: AsyncSession, requested: dt.date | None, to
     if date is None:
         return None
 
-    async def build() -> bytes:
+    async def build() -> BoardBodies:
         clock = dt.datetime.now(dt.timezone.utc)
         async with SessionLocal() as session:
-            return board_json(await build_prop_board(session, date, today, as_of=clock))
+            board = await build_prop_board(session, date, today, as_of=clock)
+        return BoardBodies(board_json(board), validated_props(board).model_dump_json(by_alias=True).encode())
 
     return await _BOARDS.get((date, today), build)
+
+
+async def cached_prop_board_json(db: AsyncSession, requested: dt.date | None, today: dt.date) -> Optional[bytes]:
+    bodies = await _cached_bodies(db, requested, today)
+    return None if bodies is None else bodies.board
+
+
+async def cached_validated_props_json(db: AsyncSession, today: dt.date) -> Optional[bytes]:
+    """The picks on the board's default date."""
+    bodies = await _cached_bodies(db, None, today)
+    return None if bodies is None else bodies.validated

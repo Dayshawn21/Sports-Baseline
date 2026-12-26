@@ -31,7 +31,7 @@ def _board(date: dt.date) -> NhlPropBoardResponse:
 def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
     clock = Clock()
     ttls = (prop_board_cache.CACHE_TTL_SECONDS, prop_board_cache.FAILURE_TTL_SECONDS, prop_board_cache.MAX_ENTRIES, clock)
-    boards: SerialBuildCache[bytes] = SerialBuildCache(*ttls, max_stale_seconds=prop_board_cache.MAX_STALE_SECONDS)
+    boards: SerialBuildCache[prop_board_cache.BoardBodies] = SerialBuildCache(*ttls, max_stale_seconds=prop_board_cache.MAX_STALE_SECONDS)
     monkeypatch.setattr(prop_board_cache, "_BOARDS", boards)
     monkeypatch.setattr(prop_board_cache, "_DEFAULT_DATES", SerialBuildCache[dt.date](*ttls))
     return clock
