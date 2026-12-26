@@ -30,6 +30,7 @@ export const HomePicks = memo(function HomePicks({ view: { cards, links, status 
   if (cards.length > 0) return <>
     <div className="home-picks">{cards.map(pick => <PickCard key={pick.key} pick={pick} />)}</div>
     {links.length > 0 && <p className="home-picks__more">{links.map(link => <Link key={link.path} to={link.path}>{link.label} <span aria-hidden="true">→</span></Link>)}</p>}
+    <p className="home-picks__note">Lineform compares its models with sportsbook odds and prop lines. Green picks passed a test on live games; gray numbers are for reference only.</p>
   </>
   const text = status === 'loading' ? 'Loading validated picks'
     : status === 'error' ? 'Validated picks could not load. The slates below still work.'
