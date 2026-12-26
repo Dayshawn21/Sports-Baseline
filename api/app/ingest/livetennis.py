@@ -762,11 +762,12 @@ async def write_to_db(
     ingest_h2h: bool, dry_run: bool,
 ) -> dict:
     """Upsert players and matches, and optionally refresh H2H. Returns a summary."""
-    from app.repositories.matches import upsert_h2h, upsert_match
+    from app.repositories.matches import is_stored_under_another_key, upsert_h2h, upsert_match
 
     unmatched: list[tuple[str, str]] = []
     stubs: set[str] = set()
     written = 0
+    repeats = 0
     h2h_written = 0
     h2h_seen: set[tuple[int, int]] = set()
     h2h_blocked = False
@@ -792,10 +793,18 @@ async def write_to_db(
         elif rec["winner_code"] == 2:
             winner_id = p2_id
 
+        match_key = f"livetennis:{rec['match_id']}"
+        # Another feed, or this one under a second id, may have stored the result already.
+        if not dry_run and rec["status"] == "completed" and await is_stored_under_another_key(
+            db, match_key, p1_id, p2_id, rec["day"], rec["start_utc"],
+        ):
+            repeats += 1
+            continue
+
         if not dry_run:
             await upsert_match(
                 db,
-                match_key=f"livetennis:{rec['match_id']}",
+                match_key=match_key,
                 match_date=rec["day"],
                 tour=tour,
                 p1_id=p1_id,
@@ -861,6 +870,9 @@ async def write_to_db(
 
     if not dry_run:
         await db.commit()
+
+    if repeats:
+        logger.info("Skipped %d completed match(es) already stored under another key", repeats)
 
     if stubs:
         logger.info(
