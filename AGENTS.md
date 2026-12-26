@@ -8,13 +8,13 @@ this file, so there is a single source of truth.
 ## What this is
 
 **Lineform** (formerly SportApp V2) is a tennis betting intelligence app. It ingests ATP and WTA
-matches, book odds, player stats, and props on a schedule, blends ELO, LightGBM,
-and de-vigged market probabilities into a calibrated ensemble, and surfaces the
+matches, book odds, player stats, and props on a schedule, blends ELO, a logistic
+regression, and de-vigged market probabilities into a calibrated ensemble, and surfaces the
 plays where the model disagrees with the market by enough to be worth a bet. It
 also tracks placed bets so the edge is measurable rather than assumed.
 
 Two parts: a FastAPI backend in `api/` (Python 3.11, async SQLAlchemy over
-Postgres, LightGBM/XGBoost models) and a React SPA in `web/` (React 19, Vite,
+Postgres, logistic and tree models) and a React SPA in `web/` (React 19, Vite,
 TypeScript, Ant Design, Tailwind v4, TanStack Query).
 
 This project uses the **AI Blueprint** workflow layer (local skills plus the

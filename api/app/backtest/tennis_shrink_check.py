@@ -5,7 +5,8 @@ start date, coverage, affected counts, days and whether the floors are met.
 `--score --slice X` reads results only after those floors are met, locks the
 sample on the first whole UTC day reaching both floors and prints the verdict once.
 The rule and gate live in app/core/tennis_shrink.py (pre-registered in `5d99a7f0`);
-the per-slice pins and the never-resolved drop are amendments A1 and A2 in the spec.
+the per-slice pins and the never-resolved drop are amendments A1 and A2 in the spec,
+and A3 restarted ATP+WTA alone when the logistic model replaced v6 (76a).
 
 Run from api/: python -m app.backtest.tennis_shrink_check [--as-of YYYY-MM-DD] [--score --slice ATP+WTA]
 """
@@ -26,10 +27,12 @@ from app.core.tennis_shrink import (
 )
 from app.repositories.predictions import MatchResult, ShadowCheckRow
 
-PINNED_VERSIONS = {"ATP+WTA": "ensemble-v3+lgbm-v6", "CHALLENGER": "ensemble-v3+lgbm-none"}
+PINNED_VERSIONS = {"ATP+WTA": "ensemble-v3+logit-v1", "CHALLENGER": "ensemble-v3+lgbm-none"}
 NEVER_RESOLVED_DAYS = 14
 EXCLUDED_STATUSES = frozenset({"cancelled", "retired"})
 SHADOW_SUFFIX = f"+{SHRINK_VERSION}"
+# The shadow whose first row starts each slice. Challenger keeps its original start (A3).
+START_SUFFIXES = {"ATP+WTA": PINNED_VERSIONS["ATP+WTA"] + SHADOW_SUFFIX, "CHALLENGER": SHADOW_SUFFIX}
 ENSEMBLE_PREFIX = "ensemble-"
 
 Resolution = Literal["included", "excluded", "unresolved", "never resolved"]
@@ -220,18 +223,22 @@ async def _load(score_slice: Optional[str], as_of: date) -> str:
     from app.repositories.predictions import get_first_shadow_at, get_match_results, get_shadow_check_rows
 
     async with SessionLocal() as db:
-        first = await get_first_shadow_at(db, SHADOW_SUFFIX)
-        if first is None:
+        firsts = {name: await get_first_shadow_at(db, START_SUFFIXES[name]) for name in SLICES}
+        starts = {name: check_start(first) for name, first in firsts.items() if first is not None}
+        if not starts:
             return f"{CHECK_VERSION}: no {SHRINK_VERSION} shadow rows yet; nothing is active. Affected 0."
-        start = check_start(first)
-        since = datetime.combine(start, time.min, tzinfo=timezone.utc)
+        since = datetime.combine(min(starts.values()), time.min, tzinfo=timezone.utc)
         rows = await get_shadow_check_rows(db, since, SHADOW_SUFFIX)
-        states = [slice_state(rows, name, start, as_of, count_resolver(as_of)) for name in SLICES]
+        states = [slice_state(rows, name, start, as_of, count_resolver(as_of)) for name, start in starts.items()]
+        counts = count_lines(states, as_of) + [
+            f"  {name:<11}pin {PINNED_VERSIONS[name]}  not started: no shadow row yet" for name in SLICES if name not in starts
+        ]
         if score_slice is None:
-            return "\n".join(count_lines(states, as_of))
-        counted = next(s for s in states if s.name == score_slice)
-        if counted.locked_on is None or not counted.coverage_ok:
-            return "\n".join(count_lines(states, as_of) + [f"  Refused: {score_slice} has not met its floors and coverage."])
+            return "\n".join(counts)
+        counted = next((s for s in states if s.name == score_slice), None)
+        if counted is None or counted.locked_on is None or not counted.coverage_ok:
+            return "\n".join(counts + [f"  Refused: {score_slice} has not met its floors and coverage."])
+        start = starts[score_slice]
         results = await get_match_results(db, score_candidates(rows, score_slice, start, as_of))
     state = slice_state(rows, score_slice, start, as_of, score_resolver(as_of, results))
     if state.locked_on is None or not state.coverage_ok:

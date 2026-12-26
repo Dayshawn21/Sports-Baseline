@@ -172,7 +172,7 @@ def test_pinned_version_coefficient_gate_or_identity_changes_stop_runtime(monkey
     cfg.check_runtime(reg, "d" * 64)
     with pytest.raises(ValueError, match="changed"):
         cfg.check_runtime(reg, "f" * 64)
-    monkeypatch.setattr(reg, "get_lgbm_version", lambda tour: "v7")
+    monkeypatch.setattr(reg, "get_ml_version", lambda tour: "logit-v2")
     with pytest.raises(ValueError, match="changed"):
         cfg.check_runtime(reg, "d" * 64)
     for field in ("coefficient_sha256", "gate_sha256"):

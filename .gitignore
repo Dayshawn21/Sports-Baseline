@@ -44,6 +44,9 @@ api/models/*.joblib
 # zero-fill against a model trained on NaN.
 !api/models/*_meta.json
 
+# ...and the served tennis logistic model, which is only its coefficients (76a).
+!api/models/logit_tennis_*.json
+
 # Training exports regenerate from the database in seconds (train_model.py --export-only)
 # and run to several MB, so they are not worth versioning. tennis_training_v5.csv predates
 # this rule and stays tracked; git only ignores files it is not already following.

@@ -15,6 +15,7 @@ import pandas as pd
 
 from app.core import offset_logistic
 from app.core import tennis_model_comparison as rules
+from app.core.tennis_logit import signed_matrix
 from app.core.tennis_market_blend import logit
 from app.services.tennis.ensemble import EnsembleInput, hand_set_blend
 from train_model import _augment_mirrored, _get_monotone_constraints, _mirror_feature
@@ -24,15 +25,8 @@ _REPRODUCIBLE = {"seed": 75, "deterministic": True, "force_row_wise": True, "num
 # train_model.py's round limit and patience, which v6 was built with.
 _RECIPE_MAX_ROUNDS = 1500
 _RECIPE_PATIENCE = 100
-CENTERED_INPUTS = frozenset({"h2h_p1_win_pct", "h2h_surface_p1_win_pct"})
 # Named d_ so mirroring negates it with the other differences.
 _OFFSET = "d_market_logit"
-
-
-def logistic_matrix(frame: pd.DataFrame, inputs: Sequence[str]) -> np.ndarray:
-    """Signed inputs with a missing value as no difference, so a swap negates the row."""
-    columns = [frame[f] - 0.5 if f in CENTERED_INPUTS else frame[f] for f in inputs]
-    return pd.concat(columns, axis=1).astype(float).fillna(0.0).to_numpy()
 
 
 def _market_logit(frame: pd.DataFrame) -> np.ndarray:
@@ -53,19 +47,19 @@ def _mirrored(frame: pd.DataFrame, inputs: Sequence[str]) -> pd.DataFrame:
 
 
 def fit_logistic(frame: pd.DataFrame, inputs: Sequence[str], c: float) -> np.ndarray:
-    return offset_logistic.fit(logistic_matrix(frame, inputs), _outcomes(frame), np.zeros(len(frame)), c)
+    return offset_logistic.fit(signed_matrix(frame, inputs), _outcomes(frame), np.zeros(len(frame)), c)
 
 
 def predict_logistic(beta: np.ndarray, frame: pd.DataFrame, inputs: Sequence[str]) -> np.ndarray:
-    return offset_logistic.predict(logistic_matrix(frame, inputs), beta, np.zeros(len(frame)))
+    return offset_logistic.predict(signed_matrix(frame, inputs), beta, np.zeros(len(frame)))
 
 
 def fit_market_logistic(frame: pd.DataFrame, inputs: Sequence[str], c: float) -> np.ndarray:
-    return offset_logistic.fit(logistic_matrix(frame, inputs), _outcomes(frame), _market_logit(frame), c)
+    return offset_logistic.fit(signed_matrix(frame, inputs), _outcomes(frame), _market_logit(frame), c)
 
 
 def predict_market_logistic(beta: np.ndarray, frame: pd.DataFrame, inputs: Sequence[str]) -> np.ndarray:
-    return offset_logistic.predict(logistic_matrix(frame, inputs), beta, _market_logit(frame))
+    return offset_logistic.predict(signed_matrix(frame, inputs), beta, _market_logit(frame))
 
 
 def early_stop_split(frame: pd.DataFrame, fit_end: date) -> tuple[pd.DataFrame, pd.DataFrame]:

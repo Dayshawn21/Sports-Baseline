@@ -7,10 +7,13 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.backtest.tennis_input_check import ServedRead, compare
+from app.core.tennis_logit import HISTORY_START
 from app.ingest import livetennis
 from app.repositories import matches, players, predictions, tennis_match_context
 from app.repositories.matches import MarketTotal
 from app.repositories.props import Prop
+from train_model import read_export
 from tests.postgres.seed import (
     DAY, START, add_match, add_odds, add_player, add_prediction, before_start, count,
 )
@@ -305,6 +308,31 @@ async def test_a_match_stored_by_two_feeds_counts_once_everywhere(db: AsyncSessi
     assert {player: [m.match_id for m in played] for player, played in workload.items()} == {ana: [first], bea: [first]}
 
 
+async def test_results_of_one_day_come_back_in_stored_order(db: AsyncSession) -> None:
+    # The computed ELO walks these rows, so a changing order changes the ratings.
+    people = [await add_player(db, f"Player {letter}") for letter in "ABCDEFGH"]
+    yesterday = DAY - timedelta(days=1)
+    pairs = [(a, b) for i, a in enumerate(people) for b in people[i + 1:]][::-1]
+    ids = [await add_match(db, f"livetennis:{i}", a, b, day=yesterday, start=before_start(days=1))
+           for i, (a, b) in enumerate(pairs)]
+    # Finishing in another order moves the rows on disk, which an unordered read follows.
+    for i, (a, b) in reversed(list(enumerate(pairs))):
+        await add_match(db, f"livetennis:{i}", a, b, day=yesterday, start=before_start(days=1),
+                        status="completed", winner=a, score="6-3 6-4")
+
+    assert [(row[1], row[2]) for row in await matches.get_completed_results(db)] == pairs
+    assert await matches.get_completed_result_ids(db) == set(ids)
+
+
+async def test_results_before_the_validated_history_are_not_read(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    kept = await add_match(db, "a", ana, bea, day=HISTORY_START, start=None, status="completed", winner=ana)
+    await add_match(db, "b", ana, bea, day=HISTORY_START - timedelta(days=9), start=None, status="completed", winner=ana)
+
+    assert [row[0] for row in await matches.get_completed_results(db)] == [HISTORY_START]
+    assert await matches.get_completed_result_ids(db) == {kept}
+
+
 async def test_a_rematch_the_next_day_is_not_a_repeat(db: AsyncSession) -> None:
     # A lucky loser can meet the same opponent in qualifying and again a day later.
     ana, bea = await _pair(db)
@@ -443,3 +471,18 @@ async def test_a_swapped_feed_still_moves_a_player_who_now_resolves_to_another_r
 
     row = (await db.execute(text("SELECT p1_id, p2_id, winner_id FROM matches"))).one()
     assert tuple(row) == ((kept, bea, kept) if kept_side == 1 else (bea, kept, kept))
+
+
+async def test_the_input_check_finds_no_difference_on_stored_matches(db: AsyncSession) -> None:
+    people = [await add_player(db, name) for name in ("Ana One", "Bea Two", "Cal Three", "Dee Four")]
+    ana, bea, cal, dee = people
+    for i, (a, b, days) in enumerate([(ana, bea, 9), (cal, dee, 9), (bea, cal, 9), (dee, ana, 5), (ana, bea, 2)]):
+        await add_match(db, f"livetennis:{i}", a, b, day=DAY - timedelta(days=days), start=before_start(days=days),
+                        status="completed", winner=a if i % 2 else b, score="6-3 6-4", surface="Hard")
+    await add_match(db, "livetennis:0", ana, bea, day=DAY - timedelta(days=9), start=before_start(days=9),
+                    status="completed", winner=bea, score="6-3 6-4", surface="Hard")
+
+    served = ServedRead(await matches.get_completed_results(db), await matches.get_completed_result_ids(db))
+    result = compare(await read_export(db), served)
+    assert result.compared == {"ATP": 5}
+    assert result.differences.empty and result.only_training == result.only_served == set()

@@ -1,5 +1,6 @@
 import asyncio
 from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
 from typing import cast
 
 import pytest
@@ -10,7 +11,7 @@ from app.repositories import predictions as repo
 from app.repositories.predictions import MatchResult, ShadowCheckRow
 
 START = date(2026, 12, 1)
-WTA = "ensemble-v3+lgbm-v6"
+WTA = "ensemble-v3+logit-v1"
 CHAL = "ensemble-v3+lgbm-none"
 _ids = iter(range(1, 100_000))
 
@@ -103,7 +104,7 @@ def test_coverage_below_98_percent_blocks_the_slice(small_floors):
 
 
 def test_a_served_version_change_interrupts_the_slice(small_floors):
-    rows = [_row(0), _row(1), _row(2, version="ensemble-v4+lgbm-v6"), _row(3), _row(4)]
+    rows = [_row(0), _row(1), _row(2, version="ensemble-v4+logit-v1"), _row(3), _row(4)]
     state = _state(rows)
     assert state.interrupted_on == START + timedelta(days=2)
     assert state.locked_on is None and state.status == "accruing (interrupted)"
@@ -114,6 +115,17 @@ def test_challenger_uses_its_own_pin_and_is_never_pooled(small_floors):
             _row(2, tour="CHALLENGER", version=CHAL), _row(0)]
     assert _state(rows, name="CHALLENGER").locked_on == START + timedelta(days=2)
     assert len(_state(rows).included) == 1
+
+
+def test_only_atp_wta_waits_for_the_new_model_to_start():
+    # A3: Challenger keeps the start it had, whichever tour stored the first shadow.
+    assert check.START_SUFFIXES == {"ATP+WTA": f"{WTA}+shrink-v1", "CHALLENGER": "+shrink-v1"}
+
+
+def test_the_replaced_model_neither_counts_nor_interrupts_before_the_restart(small_floors):
+    old = [_row(day, version="ensemble-v3+lgbm-v6") for day in (-3, -2, -1)]
+    state = _state(old + [_row(0), _row(1)])
+    assert (len(state.included), state.interrupted_on) == (2, None)
 
 
 def test_rows_before_the_start_are_ignored(small_floors):
@@ -189,8 +201,10 @@ def test_result_loader_maps_winner_and_completed_score():
     assert results == {1: MatchResult(True, True), 2: MatchResult(False, False), 3: MatchResult(None, False)}
 
 
-def test_count_mode_never_loads_results(monkeypatch):
-    calls: list[str] = []
+@pytest.fixture
+def stored(monkeypatch):
+    """A fake database: `firsts` maps a shadow suffix to its first row, `rows` are the shadows."""
+    state = SimpleNamespace(firsts={}, rows=[], since=None, calls=[])
 
     class _Db:
         async def __aenter__(self):
@@ -200,13 +214,14 @@ def test_count_mode_never_loads_results(monkeypatch):
             return False
 
     async def first(db, suffix):
-        return datetime(2026, 11, 30, tzinfo=timezone.utc)
+        return state.firsts.get(suffix)
 
     async def rows(db, since, suffix):
-        return [_row(1)]
+        state.since = since
+        return state.rows
 
     async def results(db, ids):
-        calls.append("results")
+        state.calls.append("results")
         return {}
 
     import app.db.pool as pool
@@ -214,7 +229,44 @@ def test_count_mode_never_loads_results(monkeypatch):
     monkeypatch.setattr(repo, "get_first_shadow_at", first)
     monkeypatch.setattr(repo, "get_shadow_check_rows", rows)
     monkeypatch.setattr(repo, "get_match_results", results)
-    text = asyncio.run(check._load(None, LATE))
-    assert "COUNTS ONLY" in text and calls == []
-    refused = asyncio.run(check._load("ATP+WTA", LATE))
-    assert "Refused" in refused and calls == []
+    return state
+
+
+FIRST = datetime(2026, 11, 30, tzinfo=timezone.utc)
+RESTART = datetime(2026, 12, 9, 14, tzinfo=timezone.utc)
+
+
+def test_count_mode_never_loads_results(stored):
+    stored.firsts, stored.rows = {"+shrink-v1": FIRST, f"{WTA}+shrink-v1": FIRST}, [_row(1)]
+    assert "COUNTS ONLY" in asyncio.run(check._load(None, LATE))
+    assert "Refused" in asyncio.run(check._load("ATP+WTA", LATE))
+    assert stored.calls == []
+
+
+def test_the_restart_leaves_the_challenger_start_and_count_alone(stored):
+    challenger = [_row(day, tour="CHALLENGER", version=CHAL) for day in range(4)]
+    old = [_row(day, version="ensemble-v3+lgbm-v6") for day in range(4)]
+    stored.firsts, stored.rows = {"+shrink-v1": FIRST}, challenger + old
+    before = asyncio.run(check._load(None, LATE)).splitlines()
+    stored.firsts = {**stored.firsts, f"{WTA}+shrink-v1": RESTART}
+    stored.rows = [*stored.rows, _row(9), _row(10)]
+    after = asyncio.run(check._load(None, LATE)).splitlines()
+
+    line = {name: [x for x in text if x.strip().startswith(name)] for name, text in
+            (("CHALLENGER", before), ("ATP+WTA", before))}
+    assert "not started" in line["ATP+WTA"][0]
+    assert line["CHALLENGER"] == [x for x in after if x.strip().startswith("CHALLENGER")]
+    assert "start 2026-12-01" in line["CHALLENGER"][0] and "counted 4" in line["CHALLENGER"][0]
+    restarted = next(x for x in after if x.strip().startswith("ATP+WTA"))
+    assert "start 2026-12-10" in restarted and "counted 2" in restarted and "changed" not in restarted
+    assert stored.since == datetime(2026, 12, 1, tzinfo=timezone.utc)
+
+
+def test_a_slice_that_has_not_started_cannot_be_scored(stored):
+    stored.firsts, stored.rows = {"+shrink-v1": FIRST}, [_row(1)]
+    assert "Refused" in asyncio.run(check._load("ATP+WTA", LATE))
+    assert stored.calls == []
+
+
+def test_nothing_is_active_without_any_shadow(stored):
+    assert "nothing is active" in asyncio.run(check._load(None, LATE))

@@ -170,8 +170,10 @@ per command; read this file before running, scheduling or changing one.
   30 UTC days with 98% coverage, then locks that sample once and adopts only
   if the shadow beats the served model by more than 2 SE; `keep served` is
   final for `shrink-v1`. Each slice pins its served version (`ATP+WTA`
-  `ensemble-v3+lgbm-v6`, `CHALLENGER` `ensemble-v3+lgbm-none`); a version
-  change interrupts the slice. The first `--score` run per slice needs a
+  `ensemble-v3+logit-v1`, `CHALLENGER` `ensemble-v3+lgbm-none`); a version
+  change interrupts the slice. ATP+WTA restarted with the logistic model
+  (76a, amendment A3) and starts the first full UTC day after its first
+  `logit-v1` shadow; Challenger kept its start and count. The first `--score` run per slice needs a
   separate yes in chat. Needs migration `0054`.
 - Tennis model comparison (75): `python -m app.backtest.tennis_model_comparison
   [--count | --count-unpriced | --dev-a | --dev-b | --verdict-a | --verdict-b]
@@ -182,8 +184,8 @@ per command; read this file before running, scheduling or changing one.
   own pre-registration and newer matches.
   - **No price (Study A), n = 8,048:** logistic regression was as good as the
     LightGBM recipe (-0.0007 +/- 0.0007 log loss, margin 0.005). Both beat ELO
-    alone, by 0.0193 and 0.0186. Follow-up: replace LightGBM with logistic for
-    matches with no odds, in its own spec. Not shown: that logistic is better, or
+    alone, by 0.0193 and 0.0186. Follow-up: 76a replaces LightGBM with logistic for
+    matches with no odds. Not shown: that logistic is better, or
     how the served v6 files compare, since both arms were refitted without
     rankings.
   - **Against the close (Study B), n = 2,625:** LightGBM starting from the
@@ -196,9 +198,20 @@ per command; read this file before running, scheduling or changing one.
   - **Data:** a `train_model.py --export-only` CSV from the app database (read
     only) and the Valuebetennis files 26c uses (CC BY 4.0). `--count-unpriced`
     reads the database; the other modes read files.
+- **Served tennis model (76a):** ATP and WTA serve `ensemble-v3+logit-v1`, a
+  logistic regression in `api/models/logit_tennis_v1_{atp,wta}.json`. It has a
+  say only when a match has no price. A missing or refused file, or a player with
+  no computed ELO, gives no model number; it never falls back to LightGBM. The
+  LightGBM package and v4 to v6 files stay in the repo until 76b.
+  - `python -m app.backtest.tennis_logit_fit --export CSV --through DATE [--write]`
+    fits both tours from an
+    `--export-only` CSV. Offline. A refit that changes the served files is a new
+    version name, and it interrupts the ELO experiment and the 66a check.
+  - `python -m app.backtest.tennis_input_check [--save-read FILE | --from-read FILE]`
+    compares served and training inputs. Reads the database unless `--from-read`.
 - **Tennis rankings are not point in time before late August 2026.** `matches`
   holds a later ranking for older matches, so `d_rank_log` leaks results into any
-  model trained or tested on them. The served v6 models were trained with it.
+  model trained or tested on them. The v6 models that 76a replaced were trained with it.
 - `train_model.py --export-only` counts a match that two feeds both stored once:
   same players, starts within 12 hours, the copy with a finished score kept.
 - Tennis prop adoption (48g): `python -m app.ingest.tennis_prop_adoption

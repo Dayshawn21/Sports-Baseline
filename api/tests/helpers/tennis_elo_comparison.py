@@ -20,10 +20,10 @@ class Registry:
     def __init__(self):
         self.calls = []
 
-    def get_lgbm_version(self, tour):
-        return "v6" if tour in {"ATP", "WTA"} else None
+    def get_ml_version(self, tour):
+        return "logit-v1" if tour in {"ATP", "WTA"} else None
 
-    def predict_lgbm(self, tour, features):
+    def predict_ml(self, tour, features):
         self.calls.append((tour, dict(features)))
         return 0.57
 

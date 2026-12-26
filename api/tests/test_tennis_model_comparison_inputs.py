@@ -8,9 +8,9 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from app.backtest import tennis_model_arms as arms
 from app.backtest import tennis_model_comparison as comparison
 from app.backtest.tennis_closing_lines import build_cases
+from app.core.tennis_logit import signed_matrix
 from app.core.valuebetennis import VbtMatch
 from app.ml.asof_features import HistoryIndex
 from app.ml.elo_history import EloIndex
@@ -84,14 +84,14 @@ def test_swapping_the_players_mirrors_every_input() -> None:
     for name in comparison.B_INPUTS:
         expected = _mirror_feature(name, straight, list(comparison.B_INPUTS)).iloc[0]
         assert other[name].iloc[0] == pytest.approx(expected), name
-    logistic = arms.logistic_matrix(straight, comparison.B_SIGNED_INPUTS)
+    logistic = signed_matrix(straight, comparison.B_SIGNED_INPUTS)
     assert (logistic != 0).any()
-    assert arms.logistic_matrix(other, comparison.B_SIGNED_INPUTS) == pytest.approx(-logistic)
+    assert signed_matrix(other, comparison.B_SIGNED_INPUTS) == pytest.approx(-logistic)
 
 
 def test_logistic_inputs_treat_missing_as_no_difference() -> None:
     frame = pd.DataFrame({"d_rest_days": [None, 2.0], "h2h_p1_win_pct": [None, 0.75]}, dtype=float)
-    matrix = arms.logistic_matrix(frame, ("d_rest_days", "h2h_p1_win_pct"))
+    matrix = signed_matrix(frame, ("d_rest_days", "h2h_p1_win_pct"))
     assert matrix.tolist() == [[0.0, 0.0], [2.0, 0.25]]
 
 

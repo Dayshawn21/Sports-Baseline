@@ -1,13 +1,9 @@
-"""Serving must encode missing inputs the way training did, and only score tours a
-bundle was trained on."""
+"""Serving must encode missing inputs the way training did."""
 import math
 from datetime import date
 from types import SimpleNamespace
 
-import numpy as np
-
 from app.ml.feature_contract import NO_DEFAULT_FEATURES
-from app.ml.registry import ModelRegistry
 from app.services.tennis.feature_builder import build_features
 
 
@@ -50,53 +46,3 @@ class TestMissingInputsStayMissing:
 
     def test_contract_names_the_features_training_leaves_unknown(self):
         assert {"d_rank_log", "d_age", "d_elo", "d_surface_elo"} <= NO_DEFAULT_FEATURES
-
-
-class _Booster:
-    """Echoes the served row so a test can see exactly what the model received."""
-
-    def __init__(self) -> None:
-        self.rows: list[np.ndarray] = []
-        self.num_threads: list[int] = []
-
-    def predict(self, row: np.ndarray, num_threads: int) -> list[float]:
-        self.rows.append(row)
-        self.num_threads.append(num_threads)
-        return [0.6]
-
-
-def _registry(booster: _Booster) -> ModelRegistry:
-    r = ModelRegistry.__new__(ModelRegistry)
-    r.atp_model = r.wta_model = booster
-    r.atp_calibration = r.wta_calibration = None
-    r.atp_features = r.wta_features = ["d_rank_log", "round_ordinal"]
-    r._lgbm_versions = {"ATP": "v6", "WTA": "v6"}
-    r._missing_fills = {"ATP": float("nan"), "WTA": float("nan")}
-    return r
-
-
-class TestTourRouting:
-    def test_challenger_gets_no_ml_probability(self):
-        booster = _Booster()
-        r = _registry(booster)
-        assert r.predict_lgbm("CHALLENGER", {"round_ordinal": 1.0}) is None
-        assert booster.rows == []
-
-    def test_challenger_has_no_model_version(self):
-        assert _registry(_Booster()).get_lgbm_version("CHALLENGER") is None
-
-    def test_atp_and_wta_are_served(self):
-        r = _registry(_Booster())
-        assert r.predict_lgbm("ATP", {"round_ordinal": 1.0}) == 0.6
-        assert r.predict_lgbm("wta", {"round_ordinal": 1.0}) == 0.6
-        assert r.get_lgbm_version("ATP") == "v6"
-
-    def test_an_absent_feature_reaches_the_model_as_nan(self):
-        booster = _Booster()
-        _registry(booster).predict_lgbm("ATP", {"round_ordinal": 1.0})
-        assert math.isnan(booster.rows[0][0][0])
-
-    def test_a_single_row_predicts_on_one_thread(self):
-        booster = _Booster()
-        _registry(booster).predict_lgbm("ATP", {"round_ordinal": 1.0})
-        assert booster.num_threads == [1]

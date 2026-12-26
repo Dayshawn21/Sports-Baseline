@@ -8,6 +8,13 @@ export function signalClass(signal: TrackSignal): string {
   return ''
 }
 
+/** The win-probability model a version such as `ensemble-v3+logit-v1` names. */
+export function mlModelLabel(modelVersion: string | null): string {
+  if (modelVersion?.includes('+logit-')) return 'Logistic'
+  if (modelVersion?.includes('+lgbm-v')) return 'LightGBM'
+  return 'ML model'
+}
+
 /** How many standard errors a difference sits from zero, e.g. "0.9 SE". */
 export function seMultiple(mean: number, standardError: number | null): string {
   if (standardError == null || standardError <= 0) return '—'

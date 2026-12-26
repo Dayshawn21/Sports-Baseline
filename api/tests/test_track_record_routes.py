@@ -63,6 +63,20 @@ def _rows_loader(monkeypatch, rows):
     return calls
 
 
+def test_the_default_version_is_the_served_one_and_answers_with_nothing_settled(monkeypatch):
+    _rows_loader(monkeypatch, [_row(1, version="ensemble-v3+lgbm-v6")])
+
+    res = _client().get("/tennis/model/predictions")
+
+    assert res.status_code == 200
+    body = res.json()
+    assert (body["modelVersion"], body["counts"]["graded"]) == ("ensemble-v3+logit-v1", 0)
+    assert body["versions"] == [
+        {"modelVersion": "ensemble-v3+logit-v1", "settled": 0, "served": True},
+        {"modelVersion": "ensemble-v3+lgbm-v6", "settled": 1, "served": False},
+    ]
+
+
 def test_predictions_route_grades_the_requested_version(monkeypatch):
     _rows_loader(monkeypatch, [_row(1), _row(2, version="ensemble-v1+lgbm-v5")])
 

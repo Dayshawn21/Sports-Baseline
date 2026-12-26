@@ -11,7 +11,6 @@ import pytest
 from sklearn.linear_model import LogisticRegression
 
 import train_model as trainer
-from app.ml.registry import MIN_TRAINING_ROWS, ModelRegistry
 
 
 class StubBooster:
@@ -152,7 +151,7 @@ def test_test_report_failure_aborts_without_raw_fallback(
     assert list(tmp_path.iterdir()) == []
 
 
-def test_candidate_preserves_serving_bundles_and_is_not_loaded(
+def test_candidate_preserves_existing_bundles(
     synthetic_trainer: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
     monkeypatch.setattr(trainer, "MODELS_DIR", tmp_path)
@@ -162,27 +161,8 @@ def test_candidate_preserves_serving_bundles_and_is_not_loaded(
         for tour in ("atp", "wta"):
             for suffix in (".txt", "_features.txt", "_meta.json", "_calibration.joblib"):
                 path = tmp_path / f"lgbm_tennis_{version}_{tour}{suffix}"
-                preserved[path] = b"existing serving artifact"
+                preserved[path] = b"existing artifact"
                 path.write_bytes(preserved[path])
     trainer.train_tour(_frame(), "ATP", ["d_elo"], use_optuna=False)
     for path, original in preserved.items():
         assert path.read_bytes() == original
-
-    # Only a candidate bundle is present here, with enough rows to pass the row guard.
-    isolated = tmp_path / "candidate_only"
-    isolated.mkdir()
-    for path in tmp_path.glob("lgbm_tennis_v7_*"):
-        (isolated / path.name).write_bytes(path.read_bytes())
-    meta_path = isolated / "lgbm_tennis_v7_atp_meta.json"
-    meta = json.loads(meta_path.read_text())
-    meta["rows"]["total"] = MIN_TRAINING_ROWS
-    meta_path.write_text(json.dumps(meta))
-
-    def unexpected_load(*args: object, **kwargs: object) -> None:
-        pytest.fail("The live registry must not load the v7 candidate")
-
-    monkeypatch.setattr(lgb, "Booster", unexpected_load)
-    registry = ModelRegistry(isolated)
-    assert registry.atp_model is None
-    assert registry.wta_model is None
-    assert registry._lgbm_versions == {}

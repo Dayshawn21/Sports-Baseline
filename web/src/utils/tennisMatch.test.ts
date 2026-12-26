@@ -126,7 +126,7 @@ describe('fmtBreakPoints', () => {
 
 describe('componentRows', () => {
   it('reads every component for the given side with its weight', () => {
-    const rows = componentRows(detail({ prediction: { ...prediction, ensembleWeights: { elo: 0.35, ml: 0.4, market: 0.25 } } }), 'p1')
+    const rows = componentRows(detail({ modelVersion: 'ensemble-v2+lgbm-v6', prediction: { ...prediction, ensembleWeights: { elo: 0.35, ml: 0.4, market: 0.25 } } }), 'p1')
 
     expect(rows.map((r) => [r.key, r.label, r.prob, r.weight, r.missingNote])).toEqual([
       ['elo', 'ELO (hard)', 0.463, 0.35, null],
@@ -134,6 +134,14 @@ describe('componentRows', () => {
       ['market', 'Market', 0.456, 0.25, null],
       ['ensemble', 'Ensemble', 0.524, null, null],
     ])
+  })
+
+  it('names the ML row after the model that made the prediction', () => {
+    const label = (modelVersion: string | null) => componentRows(detail({ modelVersion }), 'p1')[1].label
+
+    expect(label('ensemble-v3+logit-v1')).toBe('Logistic')
+    expect(label('ensemble-v3+lgbm-v6')).toBe('LightGBM')
+    expect(label(null)).toBe('ML model')
   })
 
   it('flips every probability for p2', () => {
@@ -176,5 +184,6 @@ describe('weightColumnLabel', () => {
 
   it('reads Weight for a live prediction without a market price, which takes the hand-set blend', () => {
     expect(weightColumnLabel(detail({ prediction: { ...prediction, p1MarketProb: null } }))).toBe('Weight')
+    expect(weightColumnLabel(detail({ modelVersion: 'ensemble-v3+logit-v1', prediction: { ...prediction, p1MarketProb: null } }))).toBe('Weight')
   })
 })

@@ -1,13 +1,6 @@
 import type { ModelPredictionsResponse, TrackComponentName } from '~/types/tennis'
-import { pairedLossText, seMultiple, signalClass } from '~/utils/trackRecord'
+import { mlModelLabel, pairedLossText, seMultiple, signalClass } from '~/utils/trackRecord'
 import { fmtSigned } from '~/utils/format'
-
-const COMPONENT_LABELS: Record<TrackComponentName, string> = {
-  market: 'Market',
-  ensemble: 'Ensemble',
-  elo: 'ELO',
-  ml: 'LightGBM v6',
-}
 
 interface Props {
   data: ModelPredictionsResponse
@@ -15,6 +8,9 @@ interface Props {
 }
 
 export default function ModelComponentTable({ data, sample = 'all-four' }: Props) {
+  const labels: Record<TrackComponentName, string> = {
+    market: 'Market', ensemble: 'Ensemble', elo: 'ELO', ml: mlModelLabel(data.modelVersion),
+  }
   const paired = sample === 'ensemble-market'
   const graded = (paired ? data.ensembleMarketGroups : data.groups).filter((g) => g.n > 0)
   const title = paired ? 'Ensemble versus market' : 'All four components'
@@ -40,7 +36,7 @@ export default function ModelComponentTable({ data, sample = 'all-four' }: Props
               <tr className="is-group"><td colSpan={5}>{group.group}</td></tr>
               {group.components.map((c) => (
                 <tr key={c.name} className={c.vsMarket ? '' : 'is-base'}>
-                  <td>{COMPONENT_LABELS[c.name]}</td>
+                  <td>{labels[c.name]}</td>
                   <td>{group.n}</td>
                   <td>{c.logLoss.toFixed(4)}</td>
                   <td>{c.brier.toFixed(4)}</td>

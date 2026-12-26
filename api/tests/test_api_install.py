@@ -37,14 +37,22 @@ def test_the_full_install_is_the_hosted_one_plus_the_extras():
     assert _packages(API_DIR / "requirements.txt") == {"scikit-learn", "pytest", "ruff"}
 
 
-def test_no_model_bundle_needs_scikit_learn_to_load():
-    # ModelRegistry joblib-loads a calibration beside its model, and unpickling
-    # one imports scikit-learn. Adding one means moving scikit-learn back.
-    assert sorted(p.name for p in (API_DIR / "models").glob("*_calibration.joblib")) == []
-
-
 def test_the_app_starts_without_scikit_learn():
     code = "import sys; sys.modules['sklearn'] = None; import app.main"
+
+    result = subprocess.run(
+        [sys.executable, "-c", code], cwd=API_DIR, capture_output=True, text=True, timeout=120,
+    )
+
+    assert result.returncode == 0, result.stderr[-2000:]
+
+
+def test_the_app_and_its_models_load_without_lightgbm():
+    code = (
+        "import sys; sys.modules['lightgbm'] = sys.modules['joblib'] = None; import app.main; "
+        "from app.ml.registry import ModelRegistry; "
+        "assert ModelRegistry(app.main.MODELS_DIR).get_ml_version('ATP') == 'logit-v1'"
+    )
 
     result = subprocess.run(
         [sys.executable, "-c", code], cwd=API_DIR, capture_output=True, text=True, timeout=120,

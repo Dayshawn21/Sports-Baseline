@@ -13,7 +13,7 @@ from app.core.tennis_shrink import shadow_version, shrink_toward_market
 from app.db.pool import SessionLocal
 from app.ml.registry import ModelRegistry
 from app.repositories.predictions import insert_prediction, insert_prediction_shadow
-from app.services.tennis.ensemble import ENSEMBLE_VERSION
+from app.services.tennis.ensemble import served_version
 from app.services.tennis.predictor import PredictionOutput, predict_today
 
 logger = logging.getLogger(__name__)
@@ -35,11 +35,11 @@ class PredictionInsertArgs(TypedDict):
 
 def prediction_insert_args(
     prediction: PredictionOutput,
-    lgbm_version: Optional[str],
+    ml_version: Optional[str],
 ) -> PredictionInsertArgs:
     return {
         "match_id": prediction.match_id,
-        "model_version": f"{ENSEMBLE_VERSION}+lgbm-{lgbm_version or 'none'}",
+        "model_version": served_version(ml_version),
         "p1_elo_prob": prediction.p1_elo_prob,
         "p1_ml_prob": prediction.p1_ml_prob,
         "p1_market_prob": prediction.p1_market_prob,
@@ -74,7 +74,7 @@ async def persist_predictions() -> int:
     async with SessionLocal() as db:
         predictions = await predict_today(db, registry, target_dates)
         for prediction in predictions:
-            args = prediction_insert_args(prediction, registry.get_lgbm_version(prediction.tour))
+            args = prediction_insert_args(prediction, registry.get_ml_version(prediction.tour))
             prediction_id = await insert_prediction(db, **args)
             shadow = shadow_insert_args(prediction, args["model_version"])
             if shadow is not None:

@@ -1,0 +1,39 @@
+{
+  "version": "logit-v1",
+  "tour": "WTA",
+  "inputs": [
+    "d_elo_computed",
+    "d_surface_elo_computed",
+    "d_age",
+    "d_experience",
+    "d_rest_days",
+    "d_matches_10d",
+    "d_matches_30d",
+    "d_streak",
+    "d_win_rate_last_20",
+    "d_win_rate_surface",
+    "h2h_p1_win_pct",
+    "h2h_surface_p1_win_pct",
+    "d_win_rate_last_3"
+  ],
+  "coefficients": [
+    0.003790444686584197,
+    0.0011652099647517019,
+    -0.015122807013178651,
+    0.0018100986062381766,
+    -0.0016746230913354718,
+    -0.03695923187381408,
+    0.05181576377394674,
+    -0.02678874589728044,
+    -0.27332131632072265,
+    -0.5139304522609026,
+    -0.08598241830061913,
+    0.19830861772298553,
+    -0.029312684947779225
+  ],
+  "c": 1.0,
+  "rows": 15403,
+  "fit_from": "2023-01-04",
+  "fit_through": "2026-12-25",
+  "export_sha256": "40a57b197fe0cb1f6150e8f7e1b78e05f8f2b3fed0c4a6444c045e06e76e14ce"
+}

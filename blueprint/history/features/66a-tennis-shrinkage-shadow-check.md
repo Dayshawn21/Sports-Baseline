@@ -146,6 +146,14 @@ version strings. No outcome, score or loss was read to find them. The rule
   counted. Its outcome is unknown, so dropping it does not select on
   results.
 
+### Amendment A3 (owner-approved 2026-12-26, with 76a)
+
+- **ATP+WTA restarts at `ensemble-v3+logit-v1`.** 76a replaced the v6 model for
+  ATP and WTA. The slice had 1 affected match of 400, and no result was read. It
+  now starts the first full UTC day after the first `logit-v1` shadow row, and
+  `lgbm-v6` rows no longer count. The Challenger slice keeps its pin, start and
+  count. The rule, floors and gate are unchanged.
+
 ## Build loop
 
 Build one step at a time, never the whole feature at once.

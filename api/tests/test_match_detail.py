@@ -24,11 +24,12 @@ TODAY = date(2026, 9, 28)
 GENERATED = datetime(2026, 9, 28, 8, 0, tzinfo=timezone.utc)
 
 
-def _match(status: str = "scheduled", match_date: date = TODAY, winner_id: int | None = None) -> Match:
+def _match(status: str = "scheduled", match_date: date = TODAY, winner_id: int | None = None,
+           tour: str = "ATP") -> Match:
     return Match(
         id=5, match_key="k5", match_date=match_date,
         start_utc=datetime(2026, 9, 28, 10, 30, tzinfo=timezone.utc),
-        tour="ATP", surface="Hard", tournament="Tokyo", round="R16", best_of=None,
+        tour=tour, surface="Hard", tournament="Tokyo", round="R16", best_of=None,
         p1_id=1, p2_id=2, p1_rank=19, p2_rank=7, winner_id=winner_id,
         status=status, sofascore_id=None,
     )
@@ -117,8 +118,11 @@ def repos(monkeypatch):
     return SimpleNamespace(calls=calls, state=state)
 
 
+REGISTRY = SimpleNamespace(get_ml_version=lambda tour: "logit-v1" if tour == "ATP" else None)
+
+
 def _build(match_id: int = 5):
-    return asyncio.run(match_detail.build_match_detail(None, None, match_id, TODAY))
+    return asyncio.run(match_detail.build_match_detail(None, REGISTRY, match_id, TODAY))
 
 
 def test_surface_elo_reads_the_match_surface():
@@ -196,6 +200,12 @@ def test_a_completed_match_is_never_predicted_live(repos):
 
     assert repos.calls["predict"] == []
     assert detail.prediction is None
+
+
+def test_a_live_prediction_names_the_model_serving_now(repos):
+    assert (_build().prediction_source, _build().model_version) == ("live", "ensemble-v3+logit-v1")
+    repos.state["match"] = _match(tour="CHALLENGER")
+    assert _build().model_version == "ensemble-v3+lgbm-none"
 
 
 def test_a_completed_match_shows_its_stored_pre_match_prediction(repos):
@@ -292,7 +302,7 @@ def test_no_prestart_prediction_is_none():
 
 
 def _request():
-    return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(registry=None)))
+    return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(registry=REGISTRY)))
 
 
 def test_route_returns_404_for_an_unknown_match(repos):

@@ -49,7 +49,7 @@ export default function TennisModelPage() {
         <ModelSection query={predictions} loading="Grading predictions...">
           {(data) => <>
             <ModelComponentTable data={data} />
-            <ModelCalibrationChart series={data.calibration} />
+            <ModelCalibrationChart series={data.calibration} modelVersion={data.modelVersion} />
           </>}
         </ModelSection>
       </div>

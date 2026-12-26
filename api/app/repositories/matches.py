@@ -9,6 +9,7 @@ from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.odds import american_to_prob, devig_two_way
+from app.core.tennis_logit import HISTORY_START
 from app.repositories.player_match_stats import get_box_score_candidates
 from app.repositories.props import Prop
 
@@ -1163,11 +1164,24 @@ async def count_completed_results(db: AsyncSession) -> int:
 
 
 async def get_completed_results(db: AsyncSession) -> Sequence[Row]:
-    """Every decided match as (match_date, p1_id, p2_id, winner_id, surface), oldest first."""
+    """Decided matches since `HISTORY_START`, oldest first: (match_date, p1_id, p2_id, winner_id, surface).
+
+    Same-day matches keep id order, as in the training export: the computed ELO
+    depends on the order it reads them in.
+    """
     rows = await db.execute(text(f"""
         SELECT match_date, p1_id, p2_id, winner_id, surface
         FROM matches m
-        WHERE {_COMPLETED_RESULTS_WHERE} AND {not_a_repeat("m")}
-        ORDER BY match_date
-    """))
+        WHERE {_COMPLETED_RESULTS_WHERE} AND match_date >= :since AND {not_a_repeat("m")}
+        ORDER BY match_date, id
+    """), {"since": HISTORY_START})
     return rows.fetchall()
+
+
+async def get_completed_result_ids(db: AsyncSession) -> set[int]:
+    """The ids behind `get_completed_results`, repeats dropped the same way."""
+    rows = await db.execute(text(f"""
+        SELECT m.id FROM matches m
+        WHERE {_COMPLETED_RESULTS_WHERE} AND match_date >= :since AND {not_a_repeat("m")}
+    """), {"since": HISTORY_START})
+    return {int(match_id) for match_id, in rows.fetchall()}

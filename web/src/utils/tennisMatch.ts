@@ -1,5 +1,6 @@
 import type { MatchDetail, MatchPlayerDetail } from '~/types/tennis'
 import { fmtSurface, fmtTournament } from '~/utils/format'
+import { mlModelLabel } from '~/utils/trackRecord'
 
 export type Side = 'p1' | 'p2'
 
@@ -105,13 +106,12 @@ function forSide(p1Prob: number | null | undefined, side: Side): number | null {
 
 /**
  * ensemble-v3 (26d) stores log-odds coefficients, not shares that sum to 1. A live
- * prediction carries no stored version, but with a market price it is always v3.
+ * prediction is always v3, which takes the hand-set shares without a market price.
  */
 export function weightColumnLabel(detail: MatchDetail): 'Coef' | 'Weight' {
+  if (detail.predictionSource === 'live') return detail.prediction?.p1MarketProb != null ? 'Coef' : 'Weight'
   const major = Number(/^ensemble-v(\d+)/.exec(detail.modelVersion ?? '')?.[1] ?? 0)
-  if (major >= 3) return 'Coef'
-  const liveWithMarket = detail.predictionSource === 'live' && detail.prediction?.p1MarketProb != null
-  return liveWithMarket ? 'Coef' : 'Weight'
+  return major >= 3 ? 'Coef' : 'Weight'
 }
 
 /** ELO, ML, market and the blend, each as the given side's win probability. */
@@ -129,7 +129,7 @@ export function componentRows(detail: MatchDetail, side: Side): ComponentRow[] {
   })
   return [
     row('elo', eloLabel, forSide(p?.p1EloProb, side)),
-    row('ml', 'LightGBM', forSide(p?.p1MlProb, side), mlUntrained ? 'not trained for this tour' : undefined),
+    row('ml', mlModelLabel(detail.modelVersion), forSide(p?.p1MlProb, side), mlUntrained ? 'not trained for this tour' : undefined),
     row('market', 'Market', forSide(p?.p1MarketProb, side)),
     row('ensemble', 'Ensemble', side === 'p1' ? p?.p1WinProb ?? null : p?.p2WinProb ?? null),
   ]

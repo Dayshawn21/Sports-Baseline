@@ -124,7 +124,7 @@ def _score(
 ) -> _Scores:
     """Each source's probability, the served blend, and the merged, sorted quality flags."""
     flags = list(feat_flags)
-    ml_prob = registry.predict_lgbm(match.tour, feat)
+    ml_prob = registry.predict_ml(match.tour, feat)
     if not registry.serves_tour(match.tour):
         flags.append("ml_not_trained_for_tour")
 

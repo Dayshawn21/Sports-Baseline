@@ -14,11 +14,12 @@ import sys
 from typing import Callable, Optional
 
 from app.core.tennis_grading import calibration_bins, clv_summary, paired_loss_difference, score_component
+from app.core.tennis_logit import LOGIT_VERSION
 from app.core.track_record import loss_signal
 from app.repositories.predictions import GradedPrediction
-from app.services.tennis.ensemble import ENSEMBLE_VERSION
+from app.services.tennis.ensemble import served_version
 
-DEFAULT_MODEL_VERSION = f"{ENSEMBLE_VERSION}+lgbm-v6"
+DEFAULT_MODEL_VERSION = served_version(LOGIT_VERSION)
 CLV_MIN_GAP = 0.03
 
 Component = tuple[str, Callable[[GradedPrediction], Optional[float]]]

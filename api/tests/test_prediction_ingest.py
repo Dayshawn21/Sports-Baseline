@@ -31,12 +31,12 @@ def _prediction() -> PredictionOutput:
     )
 
 
-def test_prediction_insert_args_records_loaded_lgbm_version() -> None:
-    args = prediction_insert_args(_prediction(), "v5")
+def test_prediction_insert_args_records_the_loaded_model_version() -> None:
+    args = prediction_insert_args(_prediction(), "logit-v1")
 
     assert args == {
         "match_id": 42,
-        "model_version": "ensemble-v3+lgbm-v5",
+        "model_version": "ensemble-v3+logit-v1",
         "p1_elo_prob": 0.60,
         "p1_ml_prob": 0.65,
         "p1_market_prob": 0.58,
@@ -47,7 +47,7 @@ def test_prediction_insert_args_records_loaded_lgbm_version() -> None:
     }
 
 
-def test_prediction_insert_args_records_missing_lgbm_version() -> None:
+def test_prediction_insert_args_records_no_model() -> None:
     args = prediction_insert_args(_prediction(), None)
 
     assert args["model_version"] == "ensemble-v3+lgbm-none"
@@ -56,7 +56,7 @@ def test_prediction_insert_args_records_missing_lgbm_version() -> None:
 def test_prediction_insert_args_forwards_the_feature_snapshot() -> None:
     # The column existed from migration 0001 but the ingest hardcoded None, so every
     # stored prediction was ungradeable against the inputs it was made from.
-    args = prediction_insert_args(_prediction(), "v4")
+    args = prediction_insert_args(_prediction(), "logit-v1")
 
     assert args["feature_snapshot"] == {"d_elo": 42.5, "d_rank_log": -0.3}
 

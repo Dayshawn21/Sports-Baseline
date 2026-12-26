@@ -5,8 +5,8 @@
   "coefficient_sha256": "8cd48afb3800a62ba5d59b4ba1d45736d14afd60bd2e85a58b9261f8b4745185",
   "gate_sha256": "36dfa04966f5a74fe6c05a2216479241f39c603d51d818b6f99766df3218cb97",
   "model_versions": {
-    "ATP": "ensemble-v3+lgbm-v6",
-    "WTA": "ensemble-v3+lgbm-v6",
+    "ATP": "ensemble-v3+logit-v1",
+    "WTA": "ensemble-v3+logit-v1",
     "CHALLENGER": "ensemble-v3+lgbm-none"
   },
   "activated_at": null

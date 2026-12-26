@@ -18,6 +18,7 @@ from app.repositories.predictions import StoredPrediction
 from app.services.tennis import predictor
 from app.services.tennis.best_picks import MONEYLINE_PICKS_ENABLED, BestPick, generate_ml_pick
 from app.services.tennis.predictor import PredictionOutput
+from app.services.tennis.ensemble import served_version
 from app.services.tennis.match_research import MatchResearch, build_match_research
 
 LIVE_STATUSES = frozenset({"scheduled", "live"})
@@ -165,18 +166,20 @@ async def build_match_detail(
     prediction: Optional[PredictionOutput] = None
     source: Optional[str] = None
     stored: Optional[StoredPrediction] = None
+    model_version: Optional[str] = None
     if match.status in LIVE_STATUSES:
         predicted = await predictor.predict_matches(
             db, registry, [match], prediction_ref_date(match.match_date, today)
         )
         if predicted:
             prediction, source = predicted[0], "live"
+            model_version = served_version(registry.get_ml_version(match.tour))
     elif match.start_utc is not None:
         # A finished match is never re-predicted: today's inputs include its result.
         stored = await prediction_repo.get_prestart_prediction(db, match.id, match.start_utc)
         if stored is not None:
             prediction = stored_prediction_output(stored, match, p1.name, p2.name, tour_label, best_of, h2h)
-            source = "stored"
+            source, model_version = "stored", stored.model_version
 
     return MatchDetail(
         match=match,
@@ -191,7 +194,7 @@ async def build_match_detail(
         prediction=prediction,
         prediction_source=source,
         prediction_generated_at=stored.generated_at if stored else None,
-        model_version=stored.model_version if stored else None,
+        model_version=model_version,
         ml_pick=generate_ml_pick(prediction) if prediction and MONEYLINE_PICKS_ENABLED else None,
         research=research,
     )

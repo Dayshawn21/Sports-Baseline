@@ -7,7 +7,7 @@ class _Registry:
     def __init__(self, serves: bool = True):
         self.serves = serves
 
-    def predict_lgbm(self, tour, feat):
+    def predict_ml(self, tour, feat):
         return 0.6
 
     def serves_tour(self, tour):
@@ -34,7 +34,7 @@ def test_flags_merge_builder_registry_and_blend_flags_sorted():
 
 def test_no_source_at_all_reports_no_predictors():
     registry = _Registry()
-    registry.predict_lgbm = lambda tour, feat: None
+    registry.predict_ml = lambda tour, feat: None
     scores = _score(registry, _MATCH, _FEAT, ["elo_missing", "market_missing"], None, None, None, None, None)
     assert scores.result is None
     assert scores.quality_flags == ["elo_missing", "market_missing", "no_predictors"]

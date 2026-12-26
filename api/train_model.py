@@ -24,7 +24,7 @@ import logging
 import sys
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import NamedTuple, Optional
 
 import joblib
 import lightgbm as lgb
@@ -33,6 +33,7 @@ import pandas as pd
 
 from sklearn.metrics import accuracy_score, brier_score_loss, log_loss, roc_auc_score
 from sklearn.linear_model import LogisticRegression
+from sqlalchemy.ext.asyncio import AsyncSession
 
 try:
     import optuna
@@ -200,7 +201,7 @@ LIMIT 20;
 ALL_MATCHES_SQL = """
 SELECT match_date, p1_id, p2_id, winner_id, surface, id, start_utc, score, best_of
 FROM matches
-WHERE status = 'completed' AND winner_id IS NOT NULL
+WHERE status = 'completed' AND winner_id IS NOT NULL AND match_date >= :since
 ORDER BY match_date, id;
 """
 
@@ -226,8 +227,41 @@ def _elo_as_of(elo_hist: dict, player_id: int, on: "date"):
     return snaps[lo - 1] if lo else None
 
 
+class ExportRead(NamedTuple):
+    """Everything the export reads from the database."""
+
+    matches: list
+    columns: list[str]
+    history: list
+    elo: list
+
+
+async def read_export(db: AsyncSession) -> ExportRead:
+    from sqlalchemy import text as sa_text
+    from app.core.tennis_logit import HISTORY_START
+
+    result = await db.execute(sa_text(EXPORT_SQL))
+    matches = result.fetchall()
+    columns = list(result.keys())
+    history = (await db.execute(sa_text(ALL_MATCHES_SQL), {"since": HISTORY_START})).fetchall()
+    elo = (await db.execute(sa_text(ALL_ELO_SQL))).fetchall()
+    return ExportRead(matches, columns, history, elo)
+
+
 async def export_training_data(output_path: Path) -> pd.DataFrame:
-    """Export completed matches with as-of-date features only.
+    from app.db.pool import SessionLocal
+
+    logger.info("Exporting training data from database...")
+    async with SessionLocal() as db:
+        read = await read_export(db)
+    df = build_export(read)
+    df.to_csv(output_path, index=False)
+    logger.info("Exported %d rows to %s", len(df), output_path)
+    return df
+
+
+def build_export(read: ExportRead) -> pd.DataFrame:
+    """One row per completed match, with as-of-date features only.
 
     Every feature here is knowable the moment the match starts. Head-to-head and form
     come from the match history via HistoryIndex rather than from the `h2h` and
@@ -238,25 +272,14 @@ async def export_training_data(output_path: Path) -> pd.DataFrame:
     aggregates are stored and they are overwritten in place, so there is no way to
     reconstruct what they were on an old match date.
     """
-    from sqlalchemy import text as sa_text
     from app.core.tennis_grading import is_completed_score
     from app.core.tennis_match_repeats import StoredMatch, dropped_copies, rank_or_copy
-    from app.db.pool import SessionLocal
     from app.ml.asof_features import HistoryIndex, h2h_win_pct
     from app.ml.elo_history import EloIndex
     from app.ml.feature_contract import is_grand_slam, round_ordinal, tournament_tier
     import math
 
-    logger.info("Exporting training data from database...")
-
-    async with SessionLocal() as db:
-        result = await db.execute(sa_text(EXPORT_SQL))
-        matches = result.fetchall()
-        cols = list(result.keys())
-
-        history_rows = (await db.execute(sa_text(ALL_MATCHES_SQL))).fetchall()
-        elo_rows = (await db.execute(sa_text(ALL_ELO_SQL))).fetchall()
-
+    matches, cols, history_rows, elo_rows = read
     logger.info("Found %d completed ATP/WTA matches", len(matches))
     # A match stored twice a day apart would find its own result in its history. One set of
     # ids covers both lists, because the copies can sit under different tour labels.
@@ -373,10 +396,7 @@ async def export_training_data(output_path: Path) -> pd.DataFrame:
         if len(rows) % 5000 == 0:
             logger.info("  processed %d / %d matches", len(rows), len(match_df))
 
-    df = pd.DataFrame(rows)
-    df.to_csv(output_path, index=False)
-    logger.info("Exported %d rows to %s", len(df), output_path)
-    return df
+    return pd.DataFrame(rows)
 
 
 

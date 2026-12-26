@@ -1,5 +1,5 @@
 """
-Pure ensemble blending: ELO + LightGBM + Market → final probability.
+Pure ensemble blending: ELO + ML + Market → final probability.
 No DB calls, no model loading — pure math.
 """
 from __future__ import annotations
@@ -12,13 +12,15 @@ from app.core.tennis_market_blend_fit import FIT_COEFFICIENTS
 
 # v3 serves the 26d market-anchored blend; regenerating its coefficients is a new version.
 ENSEMBLE_VERSION = "ensemble-v3"
+# Stored Challenger rows carry this name and a running check pins it, so it stays.
+NO_MODEL_VERSION = "lgbm-none"
 
 
 @dataclass
 class EnsembleInput:
     tour: str
     elo_prob: Optional[float] = None          # from TennisAbstract ELO
-    ml_prob: Optional[float] = None           # from LightGBM
+    ml_prob: Optional[float] = None           # from the logistic model
     market_prob: Optional[float] = None       # no-vig implied probability
     elo_fallback: bool = False                # True = ELO used median fallback
     ml_features_partial: bool = False         # True = key feature groups missing
@@ -50,6 +52,11 @@ _BASE_WEIGHTS = {"elo": 0.40, "ml": 0.40, "market": 0.20}  # fallback for non-AT
 # disagreement the market's side won as often as the market said.
 ELO_MAX_MARKET_GAP = 0.15
 ELO_MIN_PRIOR_MATCHES = 10
+
+
+def served_version(ml_version: str | None) -> str:
+    """The `model_version` a prediction is stored under."""
+    return f"{ENSEMBLE_VERSION}+{ml_version or NO_MODEL_VERSION}"
 
 
 def elo_is_unreliable(
@@ -97,10 +104,10 @@ def hand_set_blend(inp: EnsembleInput) -> Optional[EnsembleResult]:
             flags.append("elo_fallback_used")
         components["elo"] = base["elo"] * mult
 
-    # ── ML (LightGBM) ─────────────────────────────────────────────────────────
+    # ── ML ─────────────────────────────────────────────────────────
     if inp.ml_prob is not None:
         # Flagged for the admin stats queue, but no weight penalty: it tracks missing
-        # TennisAbstract rolling stats, and the served v6 model uses none of them.
+        # TennisAbstract rolling stats, and the served model uses none of them.
         if inp.ml_features_partial:
             flags.append("ml_features_partial")
         components["ml"] = base["ml"]
@@ -151,7 +158,7 @@ def fitted_group(tour: str) -> str:
 
 
 def _market_anchored(inp: EnsembleInput) -> EnsembleResult:
-    """26d: the close-anchored log-odds blend. v6 gets no weight (26d D1); a missing,
+    """26d: the close-anchored log-odds blend. The ML model gets no weight (26d D1); a missing,
     gated or median-fallback ELO leaves the market alone. Stale and overround flags
     no longer move the probability; of the two, only stale odds lower a pick's
     confidence (bettable_criteria._DOWNGRADE_FLAGS)."""

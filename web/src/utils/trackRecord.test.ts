@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ModelPredictionsResponse, ModelVersionCount, TrackGroupScores } from '~/types/tennis'
-import { calibrationChartData, ensembleVerdictText, pairedLossText, rateRange, sampleProgress, seMultiple, signalClass, unsettledVersionNote, versionOptions } from '~/utils/trackRecord'
+import { calibrationChartData, ensembleVerdictText, mlModelLabel, pairedLossText, rateRange, sampleProgress, seMultiple, signalClass, unsettledVersionNote, versionOptions } from '~/utils/trackRecord'
 
 function group(signal: 'positive' | 'neutral' | null, n = 308): TrackGroupScores {
   return {
@@ -21,6 +21,19 @@ describe('signalClass', () => {
     expect(signalClass('positive')).toBe('is-positive')
     expect(signalClass('negative')).toBe('is-negative')
     expect(signalClass('neutral')).toBe('')
+  })
+})
+
+describe('mlModelLabel', () => {
+  it('names the model in a stored version', () => {
+    expect(mlModelLabel('ensemble-v3+logit-v1')).toBe('Logistic')
+    expect(mlModelLabel('ensemble-v3+lgbm-v6')).toBe('LightGBM')
+    expect(mlModelLabel('ensemble-v1+lgbm-v5')).toBe('LightGBM')
+  })
+
+  it('claims no model when the version is missing or names none', () => {
+    expect(mlModelLabel(null)).toBe('ML model')
+    expect(mlModelLabel('ensemble-v3+lgbm-none')).toBe('ML model')
   })
 })
 

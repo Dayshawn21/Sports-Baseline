@@ -1,0 +1,37 @@
+{
+  "version": "logit-v1",
+  "tour": "ATP",
+  "inputs": [
+    "d_elo_computed",
+    "d_surface_elo_computed",
+    "d_age",
+    "d_experience",
+    "d_rest_days",
+    "d_matches_10d",
+    "d_matches_30d",
+    "d_streak",
+    "d_win_rate_last_20",
+    "d_win_rate_surface",
+    "h2h_p1_win_pct",
+    "h2h_surface_p1_win_pct"
+  ],
+  "coefficients": [
+    0.003348370826496281,
+    0.0014784668728296765,
+    -0.016395078715918547,
+    0.002387083860706426,
+    -0.0024025146158679392,
+    -0.02584246500995286,
+    0.037534000433563135,
+    -0.006657111623847671,
+    -0.689243791709373,
+    -0.2824773338605243,
+    0.22417133486285423,
+    -0.04326018076522819
+  ],
+  "c": 1.0,
+  "rows": 15723,
+  "fit_from": "2023-01-03",
+  "fit_through": "2026-12-25",
+  "export_sha256": "40a57b197fe0cb1f6150e8f7e1b78e05f8f2b3fed0c4a6444c045e06e76e14ce"
+}

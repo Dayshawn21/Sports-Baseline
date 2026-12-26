@@ -35,6 +35,7 @@ from app.backtest.tennis_closing_lines import (
 from app.core import tennis_model_comparison as rules
 from app.core.tennis_grading import PairedDifference, paired_loss_difference, score_component
 from app.core.tennis_match_repeats import StoredMatch, best_copy_ids
+from app.core.tennis_logit import CENTERED_INPUTS
 from app.core.valuebetennis import VbtMatch
 from app.ml.asof_features import HistoryIndex
 from app.ml.elo_history import EloIndex
@@ -55,7 +56,7 @@ _SCRAPED_ELO = frozenset({"d_elo", "d_surface_elo", "has_p1_elo", "has_p2_elo", 
 
 def _signed(features: Iterable[str]) -> tuple[str, ...]:
     """Inputs that flip sign when the players swap (percentages do once centered)."""
-    return tuple(f for f in features if f.startswith("d_") or f in arms.CENTERED_INPUTS)
+    return tuple(f for f in features if f.startswith("d_") or f in CENTERED_INPUTS)
 
 
 # Matches before late August 2026 were stored with a later ranking, which already
