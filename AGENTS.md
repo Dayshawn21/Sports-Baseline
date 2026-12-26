@@ -184,6 +184,10 @@ Things that are easy to get wrong:
     The exception: with no copy under 2 days old it still builds live.
 
   In dev a stored copy also wins over a live build.
+- **Error tracking (74)** is off unless `SENTRY_DSN` is set (a Render dashboard
+  value). Keep local variables, breadcrumbs and request bodies out of events:
+  they carry Ask questions, visitor IPs, `X-API-Key` and the database password.
+  Setup is in `docs/commands.md`.
 - **Ingest** stays on GitHub Actions; Render runs no cron jobs.
 - **Render installs `api/requirements-api.txt`**, not `requirements.txt`, which
   adds scikit-learn (about 49 MB at startup) and pytest. A new runtime
