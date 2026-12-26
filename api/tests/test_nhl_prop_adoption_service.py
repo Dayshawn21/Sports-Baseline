@@ -119,13 +119,14 @@ def _history(player_id: int = 7, shots: int = 4) -> list[NhlHistoryRow]:
 
 def _board(
     lines: list[dict[str, object]], adopted: frozenset[Slice] = GOBLIN_OVER, games: list[dict[str, object]] | None = None,
-    history: dict[int, list[NhlHistoryRow]] | None = None,
+    history: dict[int, list[NhlHistoryRow]] | None = None, *, newest_pull: dt.datetime | None = FETCH,
 ) -> NhlPropBoardResponse:
     by_game: dict[int, list[dict[str, object]]] = {}
     for line in lines:
         by_game.setdefault(cast(int, line["game_id"]), []).append(line)
     return prop_board_response(
-        DAY, None, None, games or [_game()], by_game, history or {7: _history()}, {}, adopted=adopted, now=NOW,
+        DAY, None, None, games or [_game()], by_game, history or {7: _history()}, {},
+        adopted=adopted, newest_pull=newest_pull, now=NOW,
     )
 
 
@@ -152,14 +153,55 @@ def test_nothing_adopted_leaves_the_lines_and_projections_as_they_were() -> None
     assert (gray.games[0].lines, gray.games[0].projections) == (adopted.games[0].lines, adopted.games[0].projections)
 
 
-def test_a_line_missing_from_its_games_newest_snapshot_is_withdrawn() -> None:
-    older = FETCH - dt.timedelta(hours=6)
-    # The newest snapshot is read across every payout, not among goblins alone.
-    withdrawn = [_line(1, "0.5", fetched_at=older), _line(2, "2.5", "demon")]
-    other_game = [_line(3, "0.5", game_id=2, fetched_at=older)]
-    board = _board(withdrawn + other_game, games=[_game(1), _game(2)])
+def _picked(board: NhlPropBoardResponse) -> list[list[str]]:
+    return [[pick.provider_prop_id for pick in game.adopted_picks] for game in board.games]
 
-    assert [[pick.provider_prop_id for pick in game.adopted_picks] for game in board.games] == [[], ["p3"]]
+
+def test_a_line_missing_from_the_newest_pull_is_withdrawn() -> None:
+    older = FETCH - dt.timedelta(hours=6)
+    # The newest pull is read across every payout, not among goblins alone.
+    withdrawn = [_line(1, "0.5", fetched_at=older), _line(2, "2.5", "demon")]
+
+    assert _picked(_board(withdrawn)) == [[]]
+
+
+def test_a_game_missing_from_the_newest_pull_loses_its_picks_and_others_keep_theirs() -> None:
+    lines = [_line(1, "0.5"), _line(2, "0.5", game_id=2, fetched_at=FETCH - dt.timedelta(hours=6))]
+
+    assert _picked(_board(lines, games=[_game(1), _game(2)])) == [["p1"], []]
+
+
+@pytest.mark.parametrize("games", [
+    [_game(1), _game(2)],
+    # The last game still to start on its date.
+    [_game(1, start_utc=NOW - dt.timedelta(hours=1), status="live"), _game(2)],
+])
+def test_a_newest_pull_holding_only_other_dates_withdraws_the_whole_date(games: list[dict[str, object]]) -> None:
+    older = FETCH - dt.timedelta(hours=6)
+    lines = [_line(1, "0.5", fetched_at=older), _line(2, "0.5", game_id=2, fetched_at=older)]
+
+    assert _picked(_board(lines, games=games)) == [[], []]
+
+
+@pytest.mark.parametrize(("age", "picks"), [
+    (dt.timedelta(hours=19), ["p1"]),
+    (dt.timedelta(hours=23, minutes=59), ["p1"]),
+    (dt.timedelta(hours=24), []),
+])
+def test_picks_last_until_the_newest_pull_is_a_day_old(age: dt.timedelta, picks: list[str]) -> None:
+    pull = NOW - age
+
+    assert _picked(_board([_line(1, "0.5", fetched_at=pull)], newest_pull=pull)) == [picks]
+
+
+def test_a_pull_stored_after_the_newest_was_read_keeps_its_picks() -> None:
+    assert _picked(_board([_line(1, "0.5")], newest_pull=FETCH - dt.timedelta(hours=3))) == [["p1"]]
+
+
+def test_no_stored_pull_serves_the_lines_without_picks() -> None:
+    [game] = _board([_line(1, "0.5")], newest_pull=None).games
+
+    assert (len(game.lines), game.adopted_picks) == (1, [])
 
 
 @pytest.mark.parametrize("overrides", [
@@ -195,6 +237,7 @@ def reads(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     stub(nhl, "get_game_dates", [DAY])
     stub(nhl, "get_games_on", [_game()])
+    stub(nhl, "get_newest_prop_pull", FETCH)
     stub(nhl, "get_date_line_only_lines", {1: [_line(1, "0.5")]})
     stub(nhl, "get_prior_history", {7: _history()})
     stub(context_repo, "get_injury_snapshots", {})
@@ -208,6 +251,20 @@ def test_the_build_reads_the_check_before_the_context_that_can_abort_the_transac
 
     assert [pick.provider_prop_id for pick in board.games[0].adopted_picks] == ["p1"]
     assert reads.index("get_snapshot") < reads.index("get_injury_snapshots")
+
+
+def test_the_newest_pull_is_read_before_the_lines_so_a_new_pull_cannot_gray_the_board(reads: list[str]) -> None:
+    asyncio.run(build_prop_board(DB, DAY, DAY, as_of=NOW))
+
+    order = ["get_snapshot", "get_newest_prop_pull", "get_date_line_only_lines", "get_injury_snapshots"]
+    assert [read for read in reads if read in order] == order
+
+
+def test_the_newest_pull_is_not_read_when_nothing_is_adopted(reads: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    _store(monkeypatch, None)
+    asyncio.run(build_prop_board(DB, DAY, DAY, as_of=NOW))
+
+    assert "get_newest_prop_pull" not in reads
 
 
 class FakeSession:

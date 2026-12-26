@@ -33,6 +33,9 @@ from app.services.nhl.ranking_snapshot import RANKING_REPORT
 logger = logging.getLogger(__name__)
 
 NOTHING_ADOPTED: frozenset[Slice] = frozenset()
+# A backstop for pulls that stop arriving. Pulls pause about 19 hours overnight, so
+# a much shorter limit would gray correct picks every afternoon.
+MAX_PULL_AGE = dt.timedelta(hours=24)
 _RULE = PropRankingRuleSchema(min_picks=MIN_PICKS, min_weeks=MIN_PERIODS, min_pick_margin=MIN_PICK_MARGIN)
 
 
@@ -68,7 +71,7 @@ async def load_adopted(db: AsyncSession, season: int) -> frozenset[Slice]:
 
 
 def _live_line(
-    game: Mapping[str, object], row: Mapping[str, object], inputs: ProjectionInputs, newest: object,
+    game: Mapping[str, object], row: Mapping[str, object], inputs: ProjectionInputs, newest_pull: dt.datetime,
 ) -> NhlLiveLine:
     market, player_id = NhlLineOnlyMarket(str(row["market"])), int(str(row["player_id"]))
     # Read again at full precision: the served line carries a rounded P(over).
@@ -82,22 +85,22 @@ def _live_line(
         odds_type=cast("str | None", row["odds_type"]), line=float(str(row["line"])),
         p_over=projection.p_over, p_under=projection.p_under,
         model_version=projection.model_version, over_probability_version=projection.over_probability_version,
-        offered=row["fetched_at"] == newest,
+        offered=cast(dt.datetime, row["fetched_at"]) >= newest_pull,
     )
 
 
 def game_picks(
     game: Mapping[str, object], rows: Sequence[Mapping[str, object]], inputs: ProjectionInputs,
-    adopted: frozenset[Slice], now: dt.datetime,
+    adopted: frozenset[Slice], newest_pull: dt.datetime | None, now: dt.datetime,
 ) -> list[NhlAdoptedPickSchema]:
     """One game's picks, largest margin first."""
-    if not adopted or not rows:
+    # Every pull stores all the lines on offer, so a line, or a whole game, missing
+    # from the newest one has been withdrawn.
+    if not adopted or not rows or newest_pull is None or now - newest_pull >= MAX_PULL_AGE:
         return []
-    # Every snapshot stores all the lines on offer, so an older line has been withdrawn.
-    newest = max(cast(dt.datetime, row["fetched_at"]) for row in rows)
     payouts = {odds_type for odds_type, _ in adopted}
     by_id = {int(str(row["line_id"])): row for row in rows if row["odds_type"] in payouts}
-    picks = adopted_picks([_live_line(game, row, inputs, newest) for row in by_id.values()], adopted, now)
+    picks = adopted_picks([_live_line(game, row, inputs, newest_pull) for row in by_id.values()], adopted, now)
     return [
         NhlAdoptedPickSchema(
             provider_prop_id=str(by_id[line_id]["provider_prop_id"]), side=pick.side,

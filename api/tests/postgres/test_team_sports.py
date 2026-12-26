@@ -101,6 +101,28 @@ async def test_relinking_touches_only_the_named_sports_line(db: AsyncSession) ->
     assert (line["game_id"], line["odds_type"]) == (None, "goblin")
 
 
+async def test_the_newest_nhl_pull_ignores_other_sports_providers_and_segments(db: AsyncSession) -> None:
+    async def pull(at: datetime, sport: str = "nhl", provider: str = "prizepicks", segment: str = "full_game") -> None:
+        # No game: a pull counts whichever games it lists, or fails to link.
+        await sport_props.insert_prop_line(
+            db, sport, provider=provider, provider_prop_id="p1", market="points", segment=segment,
+            line=Decimal("0.5"), start_time=START, player_id=None, game_id=None, odds_type="goblin", raw={})
+        await db.execute(text("""
+            UPDATE sport_prop_lines SET fetched_at = :at WHERE id = (SELECT max(id) FROM sport_prop_lines)
+        """), {"at": at})
+
+    assert await nhl.get_newest_prop_pull(db) is None
+
+    newest, later = START - timedelta(hours=3), START - timedelta(hours=1)
+    await pull(START - timedelta(hours=6))
+    await pull(newest)
+    await pull(later, sport="nba")
+    await pull(later, provider="underdog")
+    await pull(later, segment="p1")
+
+    assert await nhl.get_newest_prop_pull(db) == newest
+
+
 async def test_a_frozen_prediction_is_never_overwritten(db: AsyncSession) -> None:
     line_id = await _line(db, "nba", await _game(db))
 

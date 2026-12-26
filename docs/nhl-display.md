@@ -102,6 +102,9 @@ break-even and margin. A line is one only when all of these hold:
   at least 3 points above the payout's break-even.
 - It is the best rung of that player's ladder for the market and payout, and
   PrizePicks still offers it. A weaker rung never replaces a withdrawn one.
+- "Still offers it" means the line is in the newest stored NHL pull, whichever
+  games that pull covers, and the pull is under 24 hours old. A game missing from
+  the newest pull loses its picks until a later pull lists it again.
 
 The break-even assumes a goblin leg pays 1.32x; PrizePicks does not publish leg
 payouts.

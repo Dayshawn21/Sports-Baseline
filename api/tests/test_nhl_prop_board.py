@@ -15,7 +15,7 @@ from app.services.nhl.prop_board import build_prop_board, prop_board_response
 
 DAY = date(2026, 10, 23)
 FETCH = datetime(2026, 10, 23, 12, tzinfo=UTC)
-GRAY = {"adopted": frozenset(), "now": FETCH}
+GRAY = {"adopted": frozenset(), "newest_pull": FETCH, "now": FETCH}
 
 
 def _game(game_id: int, start: datetime | None = FETCH + timedelta(hours=8)) -> dict[str, object]:

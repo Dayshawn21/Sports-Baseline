@@ -388,6 +388,20 @@ async def get_date_line_only_lines(db: AsyncSession, game_date: date) -> dict[in
     return by_game
 
 
+async def get_newest_prop_pull(db: AsyncSession) -> datetime | None:
+    """When the newest stored PrizePicks pull ran, whichever games it covers.
+
+    Every row of a pull carries one `fetched_at`, and ids follow pull order: by id
+    this took 6 ms, while `max(fetched_at)` scans the table (538 ms, 2026-12-25).
+    """
+    row = await db.execute(text("""
+        SELECT fetched_at FROM sport_prop_lines
+        WHERE sport = 'nhl' AND provider = 'prizepicks' AND segment = 'full_game'
+        ORDER BY id DESC LIMIT 1
+    """))
+    return cast("datetime | None", row.scalar_one_or_none())
+
+
 _PLAYER_PROPS = _latest_props("l.player_id = :player_id AND g.game_date = :game_date")
 _PLAYER_PROP_DATES = _latest_props("l.player_id = :player_id")
 

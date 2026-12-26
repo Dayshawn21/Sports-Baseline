@@ -35,7 +35,7 @@ class NhlLiveLine:
     p_under: float | None
     model_version: str
     over_probability_version: str | None
-    # False once the line is missing from its game's newest snapshot.
+    # False once the line is missing from the newest stored pull.
     offered: bool
 
 

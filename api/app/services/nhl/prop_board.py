@@ -29,6 +29,7 @@ def prop_board_response(
     contexts: Mapping[int, NhlGameContextSchema],
     *,
     adopted: frozenset[Slice],
+    newest_pull: dt.datetime | None,
     now: dt.datetime,
 ) -> NhlPropBoardResponse:
     inputs = {
@@ -49,7 +50,8 @@ def prop_board_response(
                 start_utc=cast(dt.datetime | None, game["start_utc"]), status=str(game["status"]),
                 lines=served[int(str(game["game_id"]))].lines, projections=served[int(str(game["game_id"]))].projections,
                 adopted_picks=game_picks(
-                    game, lines_by_game.get(int(str(game["game_id"])), []), inputs[int(str(game["game_id"]))], adopted, now,
+                    game, lines_by_game.get(int(str(game["game_id"])), []), inputs[int(str(game["game_id"]))], adopted,
+                    newest_pull, now,
                 ),
             )
             for game in games
@@ -64,9 +66,14 @@ async def build_prop_board(
     selected = slate_date(requested, today, dates)
     previous_date, next_date = adjacent_dates(selected, dates)
     games = await nhl.get_games_on(db, selected)
-    lines = await nhl.get_date_line_only_lines(db, selected) if games else {}
     clock = as_of if as_of is not None else dt.datetime.now(dt.timezone.utc)
     # Before the context read: once that fails, nothing else can query in this transaction.
     adopted = await load_adopted(db, int(str(games[0]["season"]))) if games else NOTHING_ADOPTED
+    # Before the lines: a pull stored between the two reads must not make every line look withdrawn.
+    newest_pull = await nhl.get_newest_prop_pull(db) if adopted else None
+    lines = await nhl.get_date_line_only_lines(db, selected) if games else {}
     history, contexts = await load_projection_inputs(db, games, lines, clock)
-    return prop_board_response(selected, previous_date, next_date, games, lines, history, contexts, adopted=adopted, now=clock)
+    return prop_board_response(
+        selected, previous_date, next_date, games, lines, history, contexts,
+        adopted=adopted, newest_pull=newest_pull, now=clock,
+    )
