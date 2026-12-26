@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query'
-import { defaultSlateDates, utcDatesForCentralDay } from '~/utils/tennisDates'
+import { defaultSlateDates, utcDatesForLocalDay } from '~/utils/tennisDates'
 import { tennisSlateQuery } from '~/hooks/homeQueries'
 
 export { tennisSlateQuery }
@@ -7,13 +7,13 @@ export { tennisSlateQuery }
 interface SlateParams {
   date?: string
   tour?: string
-  /** Central days to load together, when no single date is set (the tennis slate's default day). */
+  /** Local days to load together, when no single date is set (the tennis slate's default day). */
   days?: string[]
 }
 
 function slateUtcDates(params: SlateParams | undefined, defaults: [string, string]): string[] {
-  if (params?.date) return utcDatesForCentralDay(params.date)
-  if (params?.days?.length) return [...new Set(params.days.flatMap(utcDatesForCentralDay))]
+  if (params?.date) return utcDatesForLocalDay(params.date)
+  if (params?.days?.length) return [...new Set(params.days.flatMap(day => utcDatesForLocalDay(day)))]
   return defaults
 }
 

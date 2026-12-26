@@ -1,7 +1,7 @@
 import type { NbaPropBoardGame } from '~/types/nba'
 import { NBA_LINE_ONLY_MARKETS, nbaLineOnlyGroups, type NbaLineOnlyRow } from '~/utils/nbaLineOnly'
 import { nbaPropGroups, type NbaPropCard } from '~/utils/nbaProps'
-import { CENTRAL_TZ } from '~/utils/format'
+import { LOCAL_TZ, tzLabelAt } from '~/utils/format'
 import { gameState } from '~/utils/gameState'
 import { boardStartTime, compareBoardRows, propBoardPath } from '~/utils/propBoardRows'
 
@@ -31,12 +31,12 @@ export function nbaBoardPath(date: string | null, market: string): string | null
 }
 
 const TIP_FORMAT = new Intl.DateTimeFormat('en-US', {
-  timeZone: CENTRAL_TZ, weekday: 'short', hour: 'numeric', minute: '2-digit',
+  timeZone: LOCAL_TZ, weekday: 'short', hour: 'numeric', minute: '2-digit',
 })
 
 export function nbaBoardGameLabels(game: NbaBoardGameContext, now: Date): { tip: string, status: string | null } {
   const time = boardStartTime(game.startUtc)
-  const tip = Number.isFinite(time) ? `${TIP_FORMAT.format(time)} CT` : 'Tip time not set'
+  const tip = Number.isFinite(time) ? `${TIP_FORMAT.format(time)} ${tzLabelAt(time)}` : 'Tip time not set'
   const { phase, label } = gameState(game.status, game.startUtc, now, 'Tipped off')
   return { tip, status: phase === 'upcoming' ? null : label }
 }

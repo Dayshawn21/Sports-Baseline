@@ -47,7 +47,7 @@ invalid browser game IDs do not issue a game request.
 ## Date, identity and market contracts
 
 Only NHL REG/PST games are served. Dates follow stored Eastern schedule dates;
-displayed puck-drop and fetch times use Central time. Explicit dates remain
+displayed puck-drop and fetch times use the visitor's time zone. Explicit dates remain
 selected even when empty. Without a date, selection uses Eastern today if
 served, otherwise the next served date, otherwise the latest served date;
 an entirely empty schedule defaults to today. Adjacent controls skip dates

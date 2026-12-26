@@ -1,6 +1,6 @@
 import type { MatchDetail } from '~/types/tennis'
 import { bookLabel } from '~/utils/matchOdds'
-import { fmtSurface } from '~/utils/format'
+import { TZ_LABEL, fmtSurface } from '~/utils/format'
 import { researchDate, researchPair, researchTimestamp } from '~/utils/tennisResearch'
 
 export default function MatchFreshness({ detail }: { detail: MatchDetail }) {
@@ -25,6 +25,6 @@ export default function MatchFreshness({ detail }: { detail: MatchDetail }) {
       {odds.length > 0 ? odds.map(item => <div key={item.book}><dt>{bookLabel(item.book)} odds fetched</dt><dd>{researchTimestamp(item.fetchedAt)}</dd></div>)
         : <div><dt>Book odds fetched</dt><dd>Unavailable</dd></div>}
     </dl>
-    <p className="tennis-research-note">Timestamps are Central Time (CT). Date-only ELO and workload records retain their source dates. Odds timestamps use the newest stored row per book{detail.startUtc ? ' before the scheduled start.' : '; no start time is available to establish a pre-match cutoff.'} Update times do not guarantee complete data coverage.</p>
+    <p className="tennis-research-note">Timestamps are in your local time ({TZ_LABEL}). Date-only ELO and workload records retain their source dates. Odds timestamps use the newest stored row per book{detail.startUtc ? ' before the scheduled start.' : '; no start time is available to establish a pre-match cutoff.'} Update times do not guarantee complete data coverage.</p>
   </section>
 }

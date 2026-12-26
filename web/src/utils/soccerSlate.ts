@@ -1,7 +1,7 @@
 import type { SoccerRecord, SoccerSlateGame, SoccerThreeWay } from '~/types/soccer'
 import { gameState } from '~/utils/gameState'
 import { fmtAmerican } from '~/utils/odds'
-import { countPart, dayClockCt, oddsAgeLabel, slatePeriodLine, staleOddsSince } from '~/utils/slatePeriod'
+import { countPart, dayClockLocal, oddsAgeLabel, slatePeriodLine, staleOddsSince } from '~/utils/slatePeriod'
 
 export { parseSlateDate, slateDateLabel } from '~/utils/slateDates'
 
@@ -61,7 +61,7 @@ export function soccerRecordLabel({ wins, draws, losses }: SoccerRecord): string
 
 export function kickoffLabel(startUtc: string | null): string {
   const time = startUtc === null ? NaN : Date.parse(startUtc)
-  return Number.isFinite(time) ? dayClockCt(time) : 'Time TBD'
+  return Number.isFinite(time) ? dayClockLocal(time) : 'Time TBD'
 }
 
 export interface SoccerPriceCell {
@@ -114,7 +114,7 @@ export function soccerSlateSummary(games: readonly SoccerSlateGame[]) {
   return {
     games: games.length,
     finals: games.filter(game => game.status.toLowerCase() === 'final').length,
-    oddsUpdated: oddsUpdatedMs === null ? null : dayClockCt(oddsUpdatedMs),
+    oddsUpdated: oddsUpdatedMs === null ? null : dayClockLocal(oddsUpdatedMs),
     oddsUpdatedMs,
     priced: games.filter(game => game.market !== null).length,
   }

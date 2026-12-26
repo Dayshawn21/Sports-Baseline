@@ -12,7 +12,7 @@ import { nhlSlateSummary } from '~/utils/nhlSlate'
 import { enrichTennisPropLines, isTennisRateable, marketTitle, payoutTier } from '~/utils/tennisPropBoard'
 import { propPlayerPath } from '~/utils/tennisPlayerProps'
 import { signedGapUnits } from '~/utils/gapUnits'
-import { fmtSigned } from '~/utils/format'
+import { tzLabelAt, fmtSigned } from '~/utils/format'
 import { fmtPct } from '~/utils/odds'
 import { impliedProbFromAmerican } from '~/utils/oddsMath'
 
@@ -29,7 +29,7 @@ export interface HomeGap {
   gap: string
   /** The share each sport orders its rows by ("104%"), shown beside the gap so the order reads true. */
   share: string | null
-  /** The digest's own Central start text, such as `Thu 7:15 PM CT`. */
+  /** The digest's own local start text, such as `Thu 7:15 PM CT`. */
   when: string
   /** The player page this row opens, with the market tab it came from. */
   path: string
@@ -155,7 +155,7 @@ function moneylineRows(games: WinSides[], now: number): HomeMoneyline[] {
     .sort((a, b) => b.diff - a.diff || a.game.key.localeCompare(b.game.key))
     .slice(0, GAPS_PER_SPORT)
     .map(({ game, side, diff }) => ({
-      key: game.key, sport: game.sport, side: side.name, matchup: game.matchup, when: `${startLabel(game.startMs, now)} CT`,
+      key: game.key, sport: game.sport, side: side.name, matchup: game.matchup, when: `${startLabel(game.startMs, now)} ${tzLabelAt(game.startMs)}`,
       market: fmtPct(side.market), model: fmtPct(side.model), gap: fmtSigned(diff * 100, 1, ' pp'), path: game.path,
     }))
 }
@@ -244,7 +244,7 @@ export function tennisGapRows(props: PropLine[], matches: MatchPrediction[], now
     seen.add(player)
     rows.push({
       key: String(line.id), sport: 'tennis', playerName: line.playerName ?? 'Unknown player', market: marketTitle(line.statType),
-      matchup: line.matchup ?? '', when: `${startLabel(start, now)} CT`, line: Number(line.line).toFixed(1),
+      matchup: line.matchup ?? '', when: `${startLabel(start, now)} ${tzLabelAt(start)}`, line: Number(line.line).toFixed(1),
       model: (line.statAvg as number).toFixed(1), gap,
       share: `${Math.round(Math.abs(edge))}%`, path,
     })

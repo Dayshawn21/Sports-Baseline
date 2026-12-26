@@ -14,6 +14,7 @@ import { useNflCurrentWeek, useNflSlate, useNflWeekLineOnlyProps } from '~/hooks
 import { useNflModelRanking } from '~/hooks/useNflModelTrackRecord'
 import { useRestoreOpenedRow } from '~/hooks/useRestoreOpenedRow'
 import { rankingBoardRecord, recordStatus } from '~/utils/boardRecord'
+import { TZ_LABEL } from '~/utils/format'
 import { formatKickoffDay, marketLabel } from '~/utils/nflLabels'
 import { buildNflPropBoard, filterNflBoardCategories, filterNflPropBoardGames } from '~/utils/nflPropBoard'
 import { slateDigest } from '~/utils/nflSlate'
@@ -87,7 +88,7 @@ export default function NflPropBoardPage() {
     <NflPropBoardFilters position={position} gameFilter={gameFilter} games={availableGames} showAll={showAll} showLineToggle={!otherCategory} players={players} playerNames={playerNames} team={team} teams={teams}
       onPosition={value => update({ position: value, market: null, show: ROW_STEP })} onGames={value => update({ games: value, team: teamAfterGames(team, value, availableGames) })} onShowAll={value => update({ showAll: value })}
       onPlayers={value => update({ players: value })} onTeam={value => update({ team: value })} />
-    <BoardLegend>Gaps are projection minus line, in the market's own units. Under each gap is the side of the line the projection falls on, not a bet to place, and the gap as a share of a typical line for that market. Trust describes data quality: Ready, Watch or Review, with the games in the sample. Rows follow kickoff, then player name, and are not ranked. Kickoff times are CT.</BoardLegend>
+    <BoardLegend>Gaps are projection minus line, in the market's own units. Under each gap is the side of the line the projection falls on, not a bet to place, and the gap as a share of a typical line for that market. Trust describes data quality: Ready, Watch or Review, with the games in the sample. Rows follow kickoff, then player name, and are not ranked. Kickoff times are {TZ_LABEL}.</BoardLegend>
     <div className="board-watch">
       <div>
         {slate.isLoading && <TableSkeleton label="Loading prop comparisons..." columns={6} rows={5} rowHeight={67} stackedRowHeight={169} variant="board" />}

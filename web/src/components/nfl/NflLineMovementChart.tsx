@@ -1,9 +1,9 @@
 import type { LineMovementGame, LineMovementHistory } from '~/types/lineMovement'
 import { spreadLabel } from '~/utils/nflGameModel'
 import { lineMovementChart } from '~/utils/nflLineMovement'
-import { CENTRAL_TZ } from '~/utils/format'
+import { LOCAL_TZ, tzLabelAt } from '~/utils/format'
 
-const DAY_FORMAT = new Intl.DateTimeFormat('en-US', { timeZone: CENTRAL_TZ, weekday: 'short', hour: 'numeric' })
+const DAY_FORMAT = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, weekday: 'short', hour: 'numeric' })
 
 function lineText(history: LineMovementHistory, line: number, detail: LineMovementGame): string {
   return history.market === 'spread' ? spreadLabel(line, detail.homeTeam, detail.awayTeam) : line.toFixed(1)
@@ -20,7 +20,7 @@ function MarketPanel({ history, detail, now, title }: { history: LineMovementHis
   const current = lineText(history, chart.current, detail)
   return <figure className="nfl-line-panel">
     <figcaption>
-      <span className="nfl-game-label">{title} (CT)</span>
+      <span className="nfl-game-label">{title} ({tzLabelAt(chart.scale.tMax)})</span>
       <strong>{chart.move === 0 ? `${current}, no move` : `${opened} → ${current}`}</strong>
     </figcaption>
     <svg className="nfl-line-panel__plot" viewBox="0 0 100 100" preserveAspectRatio="none" role="img"

@@ -1,5 +1,6 @@
 import { memo } from 'react'
 import { Link } from 'react-router-dom'
+import { TZ_LABEL } from '~/utils/format'
 import type { UpNextGame } from '~/utils/homeToday'
 import './home.css'
 
@@ -8,7 +9,7 @@ export const HomeUpNext = memo(function HomeUpNext({ games, loading }: { games: 
   return <section className="home-panel home-upnext" aria-labelledby="home-upnext-title">
     <div className="home-panel__head">
       <h2 id="home-upnext-title">Up next</h2>
-      <span>times in CT</span>
+      <span>times in {TZ_LABEL}</span>
     </div>
     {games.length === 0
       ? <p className="home-upnext__empty">{loading ? 'Loading games' : 'No games left today.'}</p>

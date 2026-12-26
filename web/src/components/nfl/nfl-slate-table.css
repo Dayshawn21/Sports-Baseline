@@ -22,6 +22,8 @@
   color: var(--text-primary); font: 400 13px/1.35 var(--font-num); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .nfl-slate-table td small { display: block; color: var(--text-muted); font: 400 11px/1.35 var(--font-num); }
+/* A zone with no short name ("GMT+5:30") wraps under the clock instead of being cut off. */
+.nfl-slate-table td.nfl-slate-table__kickoff { white-space: normal; }
 .nfl-slate-table tbody tr { cursor: pointer; }
 .nfl-slate-table tbody tr:hover td { background: var(--bg-card-hover); }
 .nfl-slate-table .is-num { text-align: right; }

@@ -1,6 +1,6 @@
 import type { MatchDetail } from '~/types/tennis'
 import { fmtAmerican, fmtPct } from '~/utils/odds'
-import { fmtStartCT } from '~/utils/format'
+import { fmtLocalStart } from '~/utils/format'
 import { heroSide, isFinished, sideView } from '~/utils/tennisMatch'
 import { tennisForecastStatus } from '~/utils/tennisMatchBrief'
 
@@ -22,7 +22,7 @@ export default function MatchHero({ detail }: { detail: MatchDetail }) {
   const view = sideView(detail, heroSide(detail))
   const source = tennisForecastStatus(detail) === 'market' ? 'market estimate only' : 'model'
   const modelSub = detail.predictionSource === 'stored'
-    ? `pre-match · ${fmtStartCT(detail.predictionGeneratedAt)}`
+    ? `pre-match · ${fmtLocalStart(detail.predictionGeneratedAt)}`
     : 'ensemble'
 
   return (

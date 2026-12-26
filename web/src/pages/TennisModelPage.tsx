@@ -9,7 +9,7 @@ import PageHead from '~/components/shared/PageHead'
 import ModelTierCards from '~/components/tennis/model/ModelTierCards'
 import ModelVerdictCards from '~/components/tennis/model/ModelVerdictCards'
 import { useModelPredictions, useModelPrizePicksLines, useModelPropTiers } from '~/hooks/useModelTrackRecord'
-import { fmtDateCT, fmtTimeCT } from '~/utils/format'
+import { fmtLocalDate, fmtLocalTime } from '~/utils/format'
 import { unsettledVersionNote, versionOptions } from '~/utils/trackRecord'
 import './tennis-model.css'
 
@@ -25,7 +25,7 @@ export default function TennisModelPage() {
     <div className="page-shell tennis-model"><div className="page-container is-wide">
       <PageHead
         title="Track record"
-        meta={<>Settled matches{gradedAt && <> · last graded {fmtDateCT(gradedAt)} {fmtTimeCT(gradedAt)}</>}</>}
+        meta={<>Settled matches{gradedAt && <> · last graded {fmtLocalDate(gradedAt)} {fmtLocalTime(gradedAt)}</>}</>}
       />
 
       {predictions.data && (

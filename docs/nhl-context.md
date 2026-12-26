@@ -137,7 +137,7 @@ and preserves the server's Unavailable decisions. Stale reports stay visible.
 A successful empty injury batch displays No injuries reported by ESPN. Missing
 reports display Unavailable, never zero or an assertion of health. Fetch time
 and source update time stay separate; absent source times are not invented.
-The UI uses dated Central time and gray labels at least 11px. Player Props
+The UI uses dated times in the visitor's zone and gray labels at least 11px. Player Props
 remains the game's default tab.
 
 Missing migration tables produce a sanitized HTTP 503 on nonempty slate/game

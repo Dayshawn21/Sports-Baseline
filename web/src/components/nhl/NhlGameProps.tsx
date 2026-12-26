@@ -34,7 +34,7 @@ function MarketTable({ group, gameDate }: { group: NhlPropListGroup, gameDate: s
         <th scope="col" className="nhl-prop-col-gap">Gap</th>
         {covers && <th scope="col" className="nhl-prop-col-pover">P(over)</th>}
         <th scope="col" className="nhl-prop-alt">Other lines</th>
-        {perRowUpdated && <th scope="col" className="nhl-prop-updated">Updated (CT)</th>}
+        {perRowUpdated && <th scope="col" className="nhl-prop-updated">Updated</th>}
       </tr></thead>
       <tbody>{group.rows.map(row => {
         const others = nhlAlternateLabels(row.rungs).join(' / ')

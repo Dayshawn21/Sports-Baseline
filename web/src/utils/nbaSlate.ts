@@ -4,7 +4,7 @@ import { gameState, isFinalStatus } from '~/utils/gameState'
 import { spreadLabel } from '~/utils/nflGameModel'
 import { fmtAmerican } from '~/utils/odds'
 import { gapShareOfLine, gapSharePercent, signedGapUnits } from '~/utils/gapUnits'
-import { dayClockCt, latestTime, rowOddsAge } from '~/utils/slatePeriod'
+import { dayClockLocal, latestTime, rowOddsAge } from '~/utils/slatePeriod'
 
 export { parseSlateDate, slateDateLabel } from '~/utils/slateDates'
 
@@ -52,7 +52,7 @@ export interface NbaSlateSummary {
   games: number
   propLines: number
   finals: number
-  /** Latest stored market fetch in CT; null when no game has a market. */
+  /** Latest stored market fetch in local time; null when no game has a market. */
   oddsUpdated: string | null
   /** The same fetch as epoch milliseconds, for the stale-odds check. */
   oddsUpdatedMs: number | null
@@ -60,7 +60,7 @@ export interface NbaSlateSummary {
 
 function tipLabel(startUtc: string | null): string {
   const time = startUtc === null ? NaN : Date.parse(startUtc)
-  return Number.isNaN(time) ? 'Tip time not set' : dayClockCt(time)
+  return Number.isNaN(time) ? 'Tip time not set' : dayClockLocal(time)
 }
 
 function cardState(game: NbaSlateGame, now: Date): { state: NbaSlateCardState, label: string | null } {
@@ -184,7 +184,7 @@ export function nbaSlateSummary(games: NbaSlateGame[]): NbaSlateSummary {
     games: games.length,
     propLines: games.reduce((sum, game) => sum + game.propLineCount, 0),
     finals: games.filter(game => isFinalStatus(game.status)).length,
-    oddsUpdated: oddsUpdatedMs === null ? null : dayClockCt(oddsUpdatedMs),
+    oddsUpdated: oddsUpdatedMs === null ? null : dayClockLocal(oddsUpdatedMs),
     oddsUpdatedMs,
   }
 }
@@ -199,7 +199,7 @@ export interface NbaSlateDigestItem {
   marketKey: string
   market: string
   matchup: string
-  /** Central tip time. */
+  /** Local tip time. */
   when: string
   line: string
   model: string
@@ -277,7 +277,7 @@ export interface NbaSlateRowCell {
 export interface NbaSlateRowModel {
   gameId: number
   state: NbaSlateCardState
-  /** Central clock, else Final, Postponed or Canceled. */
+  /** Local clock, else Final, Postponed or Canceled. */
   tip: string
   away: NbaSlateCardTeam
   home: NbaSlateCardTeam

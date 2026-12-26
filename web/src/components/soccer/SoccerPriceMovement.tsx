@@ -1,8 +1,8 @@
 import type { SoccerMatchDetail } from '~/types/soccer'
-import { CENTRAL_TZ } from '~/utils/format'
+import { LOCAL_TZ, tzLabelAt } from '~/utils/format'
 import { pct, soccerMovementChart, type SoccerOutcome } from '~/utils/soccerMatch'
 
-const DAY_FORMAT = new Intl.DateTimeFormat('en-US', { timeZone: CENTRAL_TZ, weekday: 'short', hour: 'numeric' })
+const DAY_FORMAT = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, weekday: 'short', hour: 'numeric' })
 
 /** Why no chart: prices hidden, none stored, or stored without a change (one step after collapsing repeats). */
 function emptyNote(match: SoccerMatchDetail): string {
@@ -30,7 +30,7 @@ export function SoccerPriceMovement({ match, now = new Date() }: { match: Soccer
       </svg>
       <div className="nfl-line-panel__axis">
         <span>{DAY_FORMAT.format(chart.startMs)}</span>
-        <span>Pinnacle · {moveCount(chart.moves)} (CT)</span>
+        <span>Pinnacle · {moveCount(chart.moves)} ({tzLabelAt(chart.endMs)})</span>
         <span>{DAY_FORMAT.format(chart.endMs)}</span>
       </div>
       <dl className="soccer-movement__legend">{chart.series.map(series => <div key={series.outcome} className={`is-${series.outcome}`}>

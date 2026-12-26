@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import type { NflGameNotes, NflNoteInjury, NflTeamForm } from '~/types/nfl'
 import { availabilityDepthLabel, injuryLabel, injuryTag } from '~/utils/nflAvailability'
 import { formLabel, injuriesByTeam, injuryGroups, restLabel } from '~/utils/nflGameNotes'
-import { fmtDateCT, fmtTimeCT } from '~/utils/format'
+import { fmtLocalDate, fmtLocalTime } from '~/utils/format'
 
 const CHANGE_LABELS = { promoted: 'Up', demoted: 'Down', new: 'New' } as const
 const STATUS_CLASSES: Record<string, string> = { Out: 'is-out', Doubtful: 'is-caution', Questionable: 'is-caution' }
@@ -24,7 +24,7 @@ function InjuryRow({ row }: { row: NflNoteInjury }) {
   const playerLink = ['QB', 'RB', 'WR', 'TE', 'K', 'P'].includes(row.position)
   return <li className="nfl-game-side__row">
     <span className="nfl-game-side__team">{row.team}</span>
-    <span className="nfl-game-side__who"><b>{playerLink ? <Link to={`/nfl/player/${row.playerId}`}>{row.playerName}</Link> : row.playerName}</b><small>{row.position} · {injuryLabel(row)}</small><small>{row.updatedAt && fmtDateCT(row.updatedAt) ? `Stored ${fmtDateCT(row.updatedAt)} · ${fmtTimeCT(row.updatedAt)}` : 'Stored update time unavailable'}</small></span>
+    <span className="nfl-game-side__who"><b>{playerLink ? <Link to={`/nfl/player/${row.playerId}`}>{row.playerName}</Link> : row.playerName}</b><small>{row.position} · {injuryLabel(row)}</small><small>{row.updatedAt && fmtLocalDate(row.updatedAt) ? `Stored ${fmtLocalDate(row.updatedAt)} · ${fmtLocalTime(row.updatedAt)}` : 'Stored update time unavailable'}</small></span>
     <span className={`nfl-game-tag ${row.injuryStatus ? STATUS_CLASSES[row.injuryStatus] ?? '' : ''}`}>{tag?.label ?? 'Practice'}</span>
   </li>
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CENTRAL_TZ, ctDayKey, dateWithYear, fmtDateCT, fmtSigned, fmtStartCT, fmtTimeCT, shortDate, tourColor } from '~/utils/format'
+import { LOCAL_TZ, usableZone, TZ_LABEL, localDayKey, zoneLabel, dateWithYear, fmtLocalDate, fmtSigned, fmtLocalStart, fmtLocalTime, shortDate, tourColor } from '~/utils/format'
 
 // 2026-08-25T18:00:00Z == 1:00 PM America/Chicago (CDT, UTC-5)
 const NOW = Date.parse('2026-08-25T18:00:00Z')
@@ -11,48 +11,48 @@ describe('Central clock and date labels', () => {
     ['2026-07-01T04:30:00Z', '11:30 PM CT', 'Tue, Jun 30'],
     ['2026-07-01T05:00:00Z', '12:00 AM CT', 'Wed, Jul 1'],
   ])('keeps the Central offset and calendar day for %s', (value, time, date) => {
-    expect(fmtTimeCT(value)).toBe(time)
-    expect(fmtDateCT(value)).toBe(date)
+    expect(fmtLocalTime(value)).toBe(time)
+    expect(fmtLocalDate(value)).toBe(date)
   })
 
   it.each([null, undefined, '', 'not a date'])('omits unavailable clock and date labels: %s', value => {
-    expect(fmtTimeCT(value)).toBe('')
-    expect(fmtDateCT(value)).toBe('')
+    expect(fmtLocalTime(value)).toBe('')
+    expect(fmtLocalDate(value)).toBe('')
   })
 })
 
-describe('fmtStartCT', () => {
+describe('fmtLocalStart', () => {
   it('shows time alone for a match later today', () => {
-    expect(fmtStartCT('2026-08-25T22:30:00Z', NOW)).toBe('5:30 PM CT')
+    expect(fmtLocalStart('2026-08-25T22:30:00Z', NOW)).toBe('5:30 PM CT')
   })
 
   it('names tomorrow rather than leaving a bare clock time', () => {
     // The reported confusion: a 10:00 AM card that is actually the 26th.
-    expect(fmtStartCT('2026-08-26T15:00:00Z', NOW)).toBe('Tomorrow · 10:00 AM CT')
+    expect(fmtLocalStart('2026-08-26T15:00:00Z', NOW)).toBe('Tomorrow · 10:00 AM CT')
   })
 
-  // fmtDateCT renders "Thu, Aug 27" — Intl puts a comma after the weekday
+  // fmtLocalDate renders "Thu, Aug 27" — Intl puts a comma after the weekday
   // even though the helper's own docstring omits it.
   it('spells out a date further ahead', () => {
-    expect(fmtStartCT('2026-08-27T15:00:00Z', NOW)).toBe('Thu, Aug 27 · 10:00 AM CT')
+    expect(fmtLocalStart('2026-08-27T15:00:00Z', NOW)).toBe('Thu, Aug 27 · 10:00 AM CT')
   })
 
   it('spells out a past date too', () => {
-    expect(fmtStartCT('2026-08-24T15:00:00Z', NOW)).toBe('Mon, Aug 24 · 10:00 AM CT')
+    expect(fmtLocalStart('2026-08-24T15:00:00Z', NOW)).toBe('Mon, Aug 24 · 10:00 AM CT')
   })
 
   it('compares CT calendar days, not a 24-hour offset', () => {
     // 04:30Z on the 26th is 11:30 PM CT on the 25th — still today, despite
     // being a different UTC day.
-    expect(fmtStartCT('2026-08-26T04:30:00Z', NOW)).toBe('11:30 PM CT')
+    expect(fmtLocalStart('2026-08-26T04:30:00Z', NOW)).toBe('11:30 PM CT')
     // 05:30Z is 12:30 AM CT on the 26th — tomorrow, only an hour later.
-    expect(fmtStartCT('2026-08-26T05:30:00Z', NOW)).toBe('Tomorrow · 12:30 AM CT')
+    expect(fmtLocalStart('2026-08-26T05:30:00Z', NOW)).toBe('Tomorrow · 12:30 AM CT')
   })
 
   it('is empty for a missing or unparseable start', () => {
-    expect(fmtStartCT(null, NOW)).toBe('')
-    expect(fmtStartCT(undefined, NOW)).toBe('')
-    expect(fmtStartCT('not a date', NOW)).toBe('')
+    expect(fmtLocalStart(null, NOW)).toBe('')
+    expect(fmtLocalStart(undefined, NOW)).toBe('')
+    expect(fmtLocalStart('not a date', NOW)).toBe('')
   })
 })
 
@@ -101,11 +101,28 @@ describe('plain dates', () => {
   })
 })
 
-describe('ctDayKey', () => {
-  it('keys a timestamp by its Central calendar day, not the UTC one', () => {
-    expect(CENTRAL_TZ).toBe('America/Chicago')
-    expect(ctDayKey(Date.parse('2026-11-15T05:30:00Z'))).toBe('2026-11-14')
-    expect(ctDayKey(Date.parse('2026-11-15T06:30:00Z'))).toBe('2026-11-15')
+describe('localDayKey', () => {
+  it('keys a timestamp by the device zone calendar day, not the UTC one', () => {
+    expect(LOCAL_TZ).toBe('America/Chicago')
+    expect(localDayKey(Date.parse('2026-11-15T05:30:00Z'))).toBe('2026-11-14')
+    expect(localDayKey(Date.parse('2026-11-15T06:30:00Z'))).toBe('2026-11-15')
+  })
+})
+
+describe('zoneLabel', () => {
+  const JAN = Date.parse('2026-01-15T18:00:00Z')
+  const JUL = Date.parse('2026-07-15T18:00:00Z')
+
+  it('uses the short US name, the same through daylight saving', () => {
+    expect(TZ_LABEL).toBe('CT')
+    expect(zoneLabel('America/New_York', JAN)).toBe('ET')
+    expect(zoneLabel('America/Los_Angeles', JUL)).toBe('PT')
+  })
+
+  it('falls back to the UTC offset where the generic name is a phrase', () => {
+    expect(zoneLabel('Europe/Berlin', JAN)).toBe('GMT+1')
+    expect(zoneLabel('Europe/Berlin', JUL)).toBe('GMT+2')
+    expect(zoneLabel('Asia/Kolkata', JAN)).toBe('GMT+5:30')
   })
 })
 
@@ -118,5 +135,15 @@ describe('tourColor', () => {
 
   it('reads an unknown tour as secondary text', () => {
     expect(tourColor('ITF')).toBe('var(--text-secondary)')
+  })
+})
+
+describe('usableZone', () => {
+  it('keeps a zone the browser can format', () => {
+    expect(usableZone('Asia/Tokyo')).toBe('Asia/Tokyo')
+  })
+
+  it.each(['Etc/Unknown', '', undefined])('falls back to Central when the device reports %s', (zone) => {
+    expect(usableZone(zone)).toBe('America/Chicago')
   })
 })
