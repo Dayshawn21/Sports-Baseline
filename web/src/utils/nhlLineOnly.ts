@@ -152,7 +152,7 @@ export function nhlPropListGroups(lines: readonly NhlLineOnlyLine[]): NhlPropLis
   })
 }
 
-/** The one fetch time every row shows (same CT minute), so a table can print it once; null when rows differ or are empty. */
+/** The one fetch time every row shows (same local minute), so a table can print it once; null when rows differ or are empty. */
 export function nhlSharedFetchedAt(rows: readonly Pick<NhlPropListRow, 'fetchedAt'>[]): string | null {
   if (rows.length === 0) return null
   const label = nhlTimeLabel(rows[0].fetchedAt, true)

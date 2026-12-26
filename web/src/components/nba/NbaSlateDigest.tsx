@@ -1,4 +1,5 @@
 import { SlateGaps, type SlateGapLink } from '~/components/shared/SlateGaps'
+import { gamePath } from '~/utils/gameMarket'
 import type { NbaSlateDigestItem } from '~/utils/nbaSlate'
 
 export const NBA_GAPS_ORDER = 'by share of the line'
@@ -7,7 +8,7 @@ export const NBA_GAPS_ORDER = 'by share of the line'
 export function nbaGapLink(item: NbaSlateDigestItem, to?: string): SlateGapLink {
   return {
     key: item.key,
-    to: to ?? `/nba/game/${item.gameId}`,
+    to: to ?? gamePath('nba', item.gameId, item.marketKey),
     playerName: item.playerName,
     market: item.market,
     gap: item.gap,

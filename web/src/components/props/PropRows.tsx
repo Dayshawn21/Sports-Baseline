@@ -18,6 +18,8 @@ export interface PropAltChip {
   detail: string | null
   /** The line to save; absent leaves the chip without a `+`. */
   watch?: WatchDraft | null
+  /** An adopted line: tagged and green, with its side and margin in place of `detail`. */
+  validated?: { side: 'OVER' | 'UNDER', detail: string }
 }
 
 export interface PropRowModel {
@@ -80,9 +82,10 @@ function AltsRow({ alts, detailLabel }: { alts: PropAltChip[], detailLabel?: str
   return <div className="prop-row__alts" role="cell">
     <span className="visually-hidden">Goblin / demon</span>
     {shownDetail && <span className="prop-row__alts-label">With {shownDetail}</span>}
-    {alts.map((alt, index) => <span key={index} className="prop-alt">
+    {alts.map((alt, index) => <span key={index} className={`prop-alt${alt.validated ? ' is-validated' : ''}`}>
+      {alt.validated && <><ValidatedTag /> <b>{alt.validated.side}</b> </>}
       {alt.line} <span className={`prop-alt__type is-${alt.type}`}>{alt.type}</span>
-      {alt.detail !== null && <span className="prop-alt__detail"> {alt.detail}</span>}
+      {alt.validated ? <b> {alt.validated.detail}</b> : alt.detail !== null && <span className="prop-alt__detail"> {alt.detail}</span>}
       {alt.watch && <WatchButton line={alt.watch} size="chip" />}
     </span>)}
   </div>

@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { WatchlistPanel } from '~/components/watchlist/WatchlistPanel'
+import { TZ_LABEL } from '~/utils/format'
 import { rungBoardLines } from '~/utils/watchlist'
 import { useSearchParams } from 'react-router-dom'
 import NbaPropBoardMarket from '~/components/nba/NbaPropBoardMarket'
@@ -19,6 +20,7 @@ import { nbaBoardMarket, nbaBoardPath, nbaPropBoard } from '~/utils/nbaPropBoard
 import { nbaSlateDigest, parseSlateDate, slateDateLabel } from '~/utils/nbaSlate'
 import { countPart } from '~/utils/slatePeriod'
 import { boardPlayerOptions, filterBoardMarkets, isFiltering, visibleMarket } from '~/utils/propFilters'
+import { ROW_STEP, withRowLimit } from '~/utils/rowLimit'
 import './nfl-slate.css'
 import './nfl-prop-board.css'
 import './nba-prop-board.css'
@@ -53,7 +55,7 @@ export default function NbaPropBoardPage() {
     const next = new URLSearchParams(params)
     if (requested === null) next.delete('date')
     next.set('market', value)
-    setParams(next)
+    setParams(withRowLimit(next, ROW_STEP))
   }
   return <div className="page-shell nfl-slate nba-prop-board"><div className="page-container is-wide">
     <PageHead title="NBA props" meta={`${slateDateLabel(date)} · ${countPart(gameCount, 'game')}`}
@@ -63,7 +65,7 @@ export default function NbaPropBoardPage() {
     <MarketChips chips={filtered.map(item => ({ value: item.market, label: nbaMarketLabel(item.market), count: item.rows.length }))}
       selected={shownMarket} onSelect={selectMarket} />
     {rowCount > 0 && <BoardFilterBar games={board.data.games} teams={teams} playerNames={players} filter={filter} onPlayers={onPlayers} onTeam={onTeam} onGames={onGames} />}
-    <BoardLegend>The strip above lists the day's largest gaps; rows below follow tip time, then player name, and are not ranked. Gaps are projection minus line; P(over) is served for eligible assists lines. Dates follow the Eastern game calendar; tip times are CT.</BoardLegend>
+    <BoardLegend>The strip above lists the day's largest gaps; rows below follow tip time, then player name, and are not ranked. Gaps are projection minus line; P(over) is served for eligible assists lines. Dates follow the Eastern game calendar; tip times are {TZ_LABEL}.</BoardLegend>
     <div className="board-watch">
       <div>
         {gameCount === 0 ? <div className="nfl-empty">No NBA games on this date.</div>

@@ -32,9 +32,9 @@ export const SPORT_STATUS: Record<SportCode, SportStatus> = {
   },
   nhl: {
     model: 'A reference prop projection from each player\'s recent games, with an over probability for shots on goal, time on ice, goals allowed and faceoffs won.',
-    picks: 'None.',
+    picks: 'Goblin overs that beat the payout\'s break-even by at least 3 points, while that kind of line holds an adopted forward check.',
     reference: 'Projections, gaps to the line and those over probabilities, beside stored full-game book prices, per-book market win probability and line movement. A goalie line shows a projection only for an Expected or Confirmed starter.',
-    status: 'Projections are frozen before puck drop and graded by a forward ranking check that is still accruing, so every gap stays gray. Goalie and injury reports are ESPN snapshots that may miss late changes, and an empty injury report does not establish availability.',
+    status: 'Lines are frozen before puck drop and graded by a forward check. On 2026-27 lines, goblin overs passed, standard unders and demon overs failed, and standard overs are still accruing, so everything but goblin overs stays gray. The break-even assumes a goblin leg pays 1.32x, because PrizePicks does not publish leg payouts. Goalie and injury reports are ESPN snapshots that may miss late changes, and an empty injury report does not establish availability.',
   },
   soccer: {
     model: 'None yet. A team-strength model will be backtested against closing prices before anything is shown.',

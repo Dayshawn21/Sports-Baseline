@@ -3,7 +3,7 @@ import ModelSection from '~/components/shared/ModelSection'
 import PageHead from '~/components/shared/PageHead'
 import StatChip from '~/components/shared/StatChip'
 import { useNbaModelRanking } from '~/hooks/useNba'
-import { fmtDateCT, fmtTimeCT } from '~/utils/format'
+import { fmtLocalDate, fmtLocalTime } from '~/utils/format'
 import { isNotFound } from '~/utils/httpError'
 import { propModelSummary } from '~/utils/propModel'
 import './nfl-model.css'
@@ -18,7 +18,7 @@ export default function NbaModelPage() {
   return <div className="page-shell nfl-model"><div className="page-container is-wide">
     <PageHead
       title="Track record"
-      meta={season !== undefined && <>{season} season{gradedAt && <> · last graded {fmtDateCT(gradedAt)} {fmtTimeCT(gradedAt)}</>}</>}
+      meta={season !== undefined && <>{season} season{gradedAt && <> · last graded {fmtLocalDate(gradedAt)} {fmtLocalTime(gradedAt)}</>}</>}
       stats={!notFound && <section className="page-head__stats nfl-model__stats" aria-label="Summary">
         <StatChip value={summary.slicesAdopted} label="Prop slices adopted" />
         <StatChip value={summary.lastSettledWeek} label="Last settled week" />
@@ -27,7 +27,7 @@ export default function NbaModelPage() {
     {notFound
       ? <div className="model-section-empty nfl-model__none">No NBA regular-season games are loaded, so there is no season to grade.</div>
       : <>
-        <h2 className="nfl-model-heading">Forward ranking check <small>20g4 · frozen pre-tip predictions · 27i's rule</small></h2>
+        <h2 className="nfl-model-heading">Forward ranking check <small>predictions saved before tip-off, graded after the game</small></h2>
         <ModelSection query={ranking} loading="Grading frozen predictions...">
           {(data) => <NflRankingSlices data={data} />}
         </ModelSection>

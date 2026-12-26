@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AdoptedPick, MatchPrediction, PropLine } from '~/types/tennis'
-import { upNext, validatedPicks } from '~/utils/homeToday'
+import type { NhlValidatedPick, NhlValidatedProps } from '~/types/nhl'
+import { homePicks, nhlValidatedPicks, upNext, validatedPicks, type HomePick } from '~/utils/homeToday'
 import type { HomeSportView } from '~/utils/home'
 import type { HomeNextGame, HomeSource } from '~/utils/homeSources'
 
@@ -39,7 +40,7 @@ describe('validatedPicks', () => {
     ], matches, NOW)
     expect(picks.map(pick => pick.key)).toEqual(['3', '1'])
     expect(picks[0]).toMatchObject({
-      playerName: 'P2', side: 'UNDER', line: '20.5', market: 'Total games', payout: 'demon', matchup: 'P2 vs Q2',
+      playerName: 'P2', side: 'UNDER', line: '20.5', market: 'Total games', payout: 'demon', tag: 'ATP', matchup: 'P2 vs Q2',
       when: '4:00 PM CT', probability: '62.7%', breakEven: '57.7%', margin: '+5.0 pts',
     })
     expect(picks[0].path).toContain('/tennis/player/14?')
@@ -47,6 +48,79 @@ describe('validatedPicks', () => {
 
   it('is empty when nothing is adopted', () => {
     expect(validatedPicks([prop(1), prop(2)], matches, NOW)).toEqual([])
+  })
+})
+
+function nhlPick(id: string, overrides: Partial<NhlValidatedPick> = {}): NhlValidatedPick {
+  return {
+    providerPropId: id, gameId: 9, awayTeam: 'PIT', homeTeam: 'CAR', startUtc: at(3), playerId: 7, playerName: 'Ben Kindel',
+    market: 'shots_on_goal', oddsType: 'goblin', line: 0.5, side: 'over', probability: 0.8857, breakEven: 0.7576, margin: 0.1281, ...overrides,
+  }
+}
+
+const nhlProps = (picks: NhlValidatedPick[]): NhlValidatedProps =>
+  ({ date: '2026-11-30', modelVersion: 'nhl-reference-v1', overProbabilityVersion: 'nhl-pover-v1', picks })
+
+describe('nhlValidatedPicks', () => {
+  it('writes each pick as a card that opens the player on that date and market', () => {
+    expect(nhlValidatedPicks(nhlProps([nhlPick('a')]), NOW).cards).toEqual([{
+      key: 'nhl:a', playerName: 'Ben Kindel', side: 'OVER', line: '0.5', market: 'Shots on goal', payout: 'goblin', tag: 'NHL',
+      matchup: 'PIT @ CAR', when: '2:00 PM CT', probability: '88.6%', breakEven: '75.8%', margin: '+12.8 pts',
+      path: '/nhl/player/7?date=2026-11-30&market=shots_on_goal',
+    }])
+  })
+
+  it('drops a pick at puck drop and orders the rest by margin', () => {
+    const { cards } = nhlValidatedPicks(nhlProps([
+      nhlPick('a', { margin: 0.04 }), nhlPick('b', { margin: 0.09 }), nhlPick('started', { startUtc: at(0) }), nhlPick('next', { startUtc: at(0.01), margin: 0.05 }),
+    ]), NOW)
+    expect(cards.map(card => card.key)).toEqual(['nhl:b', 'nhl:next', 'nhl:a'])
+  })
+
+  it('shows six and links to the board with every pick on the page', () => {
+    const { cards, links } = nhlValidatedPicks(nhlProps(Array.from({ length: 33 }, (_, index) => nhlPick(String(index)))), NOW)
+    expect(cards).toHaveLength(6)
+    expect(links).toEqual([{ label: 'All 33 NHL validated picks', path: '/nhl/props?date=2026-11-30&market=shots_on_goal&show=40' }])
+  })
+
+  it('leaves the row limit out when the board shows them all anyway', () => {
+    const { links } = nhlValidatedPicks(nhlProps(Array.from({ length: 20 }, (_, index) => nhlPick(String(index)))), NOW)
+    expect(links[0].path).toBe('/nhl/props?date=2026-11-30&market=shots_on_goal')
+  })
+
+  it('has no link when every pick is already a card, counting only games still to come', () => {
+    const picks = [...Array.from({ length: 6 }, (_, index) => nhlPick(String(index))), nhlPick('started', { startUtc: at(-1) })]
+    expect(nhlValidatedPicks(nhlProps(picks), NOW).links).toEqual([])
+  })
+
+  it('links each market on its own, since the board shows one at a time', () => {
+    const { links } = nhlValidatedPicks(nhlProps([
+      ...Array.from({ length: 6 }, (_, index) => nhlPick(String(index))), nhlPick('t', { market: 'time_on_ice', line: 17.5, margin: 0.03 }),
+    ]), NOW)
+    expect(links.map(link => link.label)).toEqual(['All NHL Shots on goal picks (6)', 'All NHL Time on ice picks (1)'])
+  })
+
+  it('is empty before the response lands and when nothing is adopted', () => {
+    expect(nhlValidatedPicks(undefined, NOW)).toEqual({ cards: [], links: [] })
+    expect(nhlValidatedPicks(nhlProps([]), NOW)).toEqual({ cards: [], links: [] })
+  })
+})
+
+describe('homePicks', () => {
+  const card = (key: string) => ({ key }) as HomePick
+  const picks = (cards: HomePick[]) => ({ cards, links: [] })
+
+  it('puts tennis first and shows whatever has loaded, even if the other sport failed', () => {
+    expect(homePicks({ cards: [card('t')], status: 'ready' }, { ...picks([card('n')]), status: 'ready' }).cards.map(item => item.key)).toEqual(['t', 'n'])
+    expect(homePicks({ cards: [], status: 'error' }, { ...picks([card('n')]), status: 'ready' }).status).toBe('ready')
+    expect(homePicks({ cards: [card('t')], status: 'ready' }, { ...picks([]), status: 'loading' }).status).toBe('ready')
+  })
+
+  it.each([
+    ['ready', 'ready', 'ready'], ['loading', 'ready', 'loading'], ['ready', 'loading', 'loading'],
+    ['error', 'loading', 'loading'], ['error', 'ready', 'error'], ['ready', 'error', 'error'], ['error', 'error', 'error'],
+  ] as const)('with no picks, tennis %s and NHL %s read as %s', (tennis, nhl, expected) => {
+    expect(homePicks({ cards: [], status: tennis }, { ...picks([]), status: nhl }).status).toBe(expected)
   })
 })
 

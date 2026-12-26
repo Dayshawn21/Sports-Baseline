@@ -1,5 +1,5 @@
 import type { SlatePhase } from '~/utils/slateOrder'
-import { CENTRAL_TZ, ctDayKey } from '~/utils/format'
+import { LOCAL_TZ, tzLabelAt, localDayKey } from '~/utils/format'
 
 /** A proposed default, confirmed at the 57a spec review: odds older than this read as stale while games remain. */
 export const STALE_ODDS_MS = 6 * 60 * 60 * 1000
@@ -94,9 +94,9 @@ export function gameSlateLine(period: string, counts: SlateCounts, startsMs: rea
   ])
 }
 
-const AGE_CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: CENTRAL_TZ, hour: 'numeric', minute: '2-digit' })
-const AGE_WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: CENTRAL_TZ, weekday: 'short' })
-const AGE_DATE = new Intl.DateTimeFormat('en-US', { timeZone: CENTRAL_TZ, month: 'short', day: 'numeric' })
+const AGE_CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, hour: 'numeric', minute: '2-digit' })
+const AGE_WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, weekday: 'short' })
+const AGE_DATE = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, month: 'short', day: 'numeric' })
 // Under six days a weekday names one day only; past that it could mean two.
 const WEEKDAY_SPAN_MS = 6 * 24 * 60 * 60 * 1000
 
@@ -107,20 +107,20 @@ export function latestTime(times: readonly (string | null | undefined)[]): numbe
 }
 
 /**
- * A row's odds age, shown only while the slate's odds are stale: "as of 9:05 AM" the same Central day, "as of Tue"
+ * A row's odds age, shown only while the slate's odds are stale: "as of 9:05 AM" the same local day, "as of Tue"
  * within six days, else "as of Oct 27". A row with prices but no stored fetch time says so rather than guessing.
  */
 export function oddsAsOf(fetchedMs: number | null, now: number): string {
   if (fetchedMs === null || !Number.isFinite(fetchedMs)) return 'odds time not stored'
-  if (ctDayKey(fetchedMs) === ctDayKey(now)) return `as of ${AGE_CLOCK.format(fetchedMs)}`
+  if (localDayKey(fetchedMs) === localDayKey(now)) return `as of ${AGE_CLOCK.format(fetchedMs)}`
   return `as of ${now - fetchedMs < WEEKDAY_SPAN_MS ? AGE_WEEKDAY.format(fetchedMs) : AGE_DATE.format(fetchedMs)}`
 }
 
-const DAY_CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: CENTRAL_TZ, weekday: 'short', hour: 'numeric', minute: '2-digit' })
+const DAY_CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, weekday: 'short', hour: 'numeric', minute: '2-digit' })
 
 /** A start time as the slates write it: "Mon 7:15 PM CT". */
-export function dayClockCt(ms: number): string {
-  return `${DAY_CLOCK.format(ms).replace(',', '')} CT`
+export function dayClockLocal(ms: number): string {
+  return `${DAY_CLOCK.format(ms).replace(',', '')} ${tzLabelAt(ms)}`
 }
 
 // A slate's prices come from one ingest run, which takes minutes; rows within this of its newest fetch share the head's age.

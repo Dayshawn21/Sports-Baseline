@@ -132,6 +132,7 @@ async def test_run_commits_fetched_matches_and_skips_later_windows(
     monkeypatch.setattr(lt, "_resolve_or_create", resolve)
     upsert = AsyncMock()
     monkeypatch.setattr(matches, "upsert_match", upsert)
+    monkeypatch.setattr(matches, "is_stored_under_another_key", AsyncMock(return_value=False))
     db = AsyncMock()
 
     async def write_in_session(write, **kwargs):

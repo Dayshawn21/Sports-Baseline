@@ -20,7 +20,7 @@ describe('SLATE_LEGENDS', () => {
 
   it('opens with "no picks" for every sport How it works lists with none', () => {
     const noPicks = SPORTS.map(sport => sport.code).filter(code => SPORT_STATUS[code].picks === 'None.')
-    expect(noPicks).toEqual(['nfl', 'nba', 'nhl', 'soccer'])
+    expect(noPicks).toEqual(['nfl', 'nba', 'soccer'])
     for (const code of noPicks) expect(SLATE_LEGENDS[code].pick[0]).toMatch(/^No .*picks/)
   })
 
@@ -47,6 +47,15 @@ describe('SLATE_LEGENDS', () => {
     const text = [...legendText(SLATE_LEGENDS.nhl), ...Object.values(SPORT_STATUS.nhl)].join(' ')
     expect(text).not.toMatch(/no projection/i)
     expect(SLATE_LEGENDS.nhl.pick).toContain('Gaps are reference only and stay gray until a forward check on later games passes for that kind of prop.')
+  })
+})
+
+describe('NHL picks copy', () => {
+  it('sends the slate reader to the props board, and names what is a pick, what failed and the assumed payout', () => {
+    expect(SLATE_LEGENDS.nhl.pick[0]).toBe('No picks on this slate; validated prop lines are on the NHL props board.')
+    expect(SPORT_STATUS.nhl.picks).toMatch(/^Goblin overs .* at least 3 points/)
+    expect(SPORT_STATUS.nhl.status).toMatch(/standard unders and demon overs failed/i)
+    expect(SPORT_STATUS.nhl.status).toMatch(/1\.32x/)
   })
 })
 

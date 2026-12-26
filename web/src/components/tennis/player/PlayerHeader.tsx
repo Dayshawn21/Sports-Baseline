@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { PlayerDetail } from '~/types/tennis'
-import { fmtStartCT } from '~/utils/format'
+import { fmtLocalStart } from '~/utils/format'
 import { ageOn } from '~/utils/tennisPlayer'
 import { tourTone } from '~/utils/tennisSlate'
 import '~/components/tennis/tennis-slate.css'
@@ -14,7 +14,7 @@ function NextMatch({ next }: { next: PlayerDetail['nextMatch'] }) {
     <div className="tennis-player-next">
       <div className="tennis-player-next__label">Next match</div>
       <Link to={`/tennis/match/${next.matchId}`}>vs {next.opponentName}{event && ` · ${event}`}</Link>
-      <div className="tennis-player-next__time">{fmtStartCT(next.startUtc) || next.matchDate}</div>
+      <div className="tennis-player-next__time">{fmtLocalStart(next.startUtc) || next.matchDate}</div>
     </div>
   )
 }

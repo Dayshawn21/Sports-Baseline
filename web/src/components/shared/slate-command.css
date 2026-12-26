@@ -42,6 +42,11 @@
   color: var(--text-muted);
 }
 
+/* An empty search field still reserves room for its hidden clear button, which cut the hint short. */
+.slate-command__field input:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
+}
+
 .slate-command__field input:disabled {
   cursor: wait;
 }

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import PageHead from '~/components/shared/PageHead'
 import type { MatchDetail, MatchPlayerDetail } from '~/types/tennis'
-import { fmtStartCT } from '~/utils/format'
+import { fmtLocalStart } from '~/utils/format'
 import { tourTone } from '~/utils/tennisSlate'
 import { isFinished, matchContext, playerBadge, playerMeta, type Side } from '~/utils/tennisMatch'
 import '~/components/tennis/tennis-slate.css'
@@ -29,7 +29,7 @@ export default function MatchHeader({ detail }: { detail: MatchDetail }) {
     <>
       <PageHead title={`${detail.p1.name} vs ${detail.p2.name}`}
         meta={<><span className={`tennis-tour-tag${tone ? ` is-${tone}` : ''}`}>{detail.tourLabel || detail.tour}</span>{' · '}{matchContext(detail)}{' · '}
-          {finished && detail.score ? `Final · ${detail.score}` : fmtStartCT(detail.startUtc) || 'Time TBA'}</>} />
+          {finished && detail.score ? `Final · ${detail.score}` : fmtLocalStart(detail.startUtc) || 'Time TBA'}</>} />
       <div className="tennis-match-head" role="group" aria-label="Players">
         <PlayerSide player={detail.p1} side="p1" detail={detail} />
         <PlayerSide player={detail.p2} side="p2" detail={detail} />

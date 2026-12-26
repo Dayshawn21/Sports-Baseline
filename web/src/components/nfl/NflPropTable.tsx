@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { PlayerTag } from '~/components/shared/PlayerTag'
 import { LastFiveBars, PropRowDivider, PropRowList, PropRowsBlock, StandardLine, type PropColumn, type PropRowModel } from '~/components/props/PropRows'
+import { PropRowPager } from '~/components/props/PropRowPager'
 import { rememberOpened } from '~/hooks/useRestoreOpenedRow'
 import { attachWatch, startMsOf } from '~/components/watchlist/attachWatch'
 import type { NflSeasonWeek } from '~/types/nfl'
@@ -16,6 +17,7 @@ import { isTargetsReference, TARGETS_REFERENCE_NOTE } from '~/utils/nflTargets'
 import { VOLUME_NOTE, volumeTableText } from '~/utils/nflVolume'
 import { FROM_BOARD } from '~/utils/playerPage'
 import { DASH, dash, lastFive } from '~/utils/propRows'
+import { ALL_ROWS, shownRowCount } from '~/utils/rowLimit'
 import './nfl-prop-table.css'
 
 const OTHER_LINES_NOTE = 'Alternate payouts, partial-game segments, and thin samples. The model does not price these against the market.'
@@ -127,10 +129,13 @@ interface Props {
   inGame?: boolean
   /** The week these rows belong to, so a row opens the player page on that week. */
   week?: NflSeasonWeek | null
+  /** How many rateable rows show; every one without it. */
+  limit?: number
+  onLimit?: (limit: number) => void
 }
 
 /** One market's lines, one row each in board order; a row opens the player page. Gray and unranked until 27h. */
-export function NflPropTable({ category, rateable, other, showOther, now, inGame = false, week = null }: Props) {
+export function NflPropTable({ category, rateable, other, showOther, now, inGame = false, week = null, limit = ALL_ROWS, onLimit }: Props) {
   const td = category.market === 'anytime_touchdown'
   const reference = isTargetsReference(category.market)
   const columns = td ? TD_COLUMNS : STAT_COLUMNS.map(column => reference && column.key === 'model' ? { ...column, label: 'Reference' } : column)
@@ -142,7 +147,8 @@ export function NflPropTable({ category, rateable, other, showOther, now, inGame
   if (rateable.length === 0 && shownOther.length === 0) return null
   return <>
     {reference && <p className="nfl-prop-table__reference-note">{TARGETS_REFERENCE_NOTE} Rows are unranked.</p>}
-    <PropRowList label={`${marketLabel(category.market)} lines`} columns={columns} template={template} rows={rateable.map(row => model(row, true))} watchable={!td}>
+    <PropRowList label={`${marketLabel(category.market)} lines`} columns={columns} template={template} rows={rateable.slice(0, shownRowCount(limit, rateable.length)).map(row => model(row, true))} watchable={!td}>
+      {onLimit && <PropRowPager limit={limit} total={rateable.length} onLimit={onLimit} />}
       {shownOther.length > 0 && <>
         <PropRowDivider title="Not rateable" note={OTHER_LINES_NOTE} />
         <PropRowsBlock columns={columns} rows={shownOther.map(row => model(row, false))} />

@@ -8,6 +8,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import settings
+from app.core.error_tracking import FAILED_STATUS_CODES, sentry_options
 from app.core.production_settings import is_production, validate_production_settings
 from app.core.rate_limits import client_key, rule_for_path
 from app.db.pool import engine
@@ -32,6 +33,42 @@ def configure_app_logging() -> None:
 
 
 configure_app_logging()
+logger = logging.getLogger(__name__)
+
+
+def configure_error_tracking() -> None:
+    options = sentry_options(settings.sentry_dsn, settings.api_env, settings.render_git_commit)
+    if options is None:
+        logger.info("Error tracking off: SENTRY_DSN is not set")
+        return
+    # Imported only when enabled, so a deploy without a DSN pays no memory for the SDK.
+    import sentry_sdk
+    from sentry_sdk.integrations.fastapi import FastApiIntegration
+    from sentry_sdk.integrations.starlette import StarletteIntegration
+    from sentry_sdk.utils import BadDsn, Dsn
+
+    try:
+        project_id = Dsn(options["dsn"]).project_id
+    except BadDsn:
+        # Monitoring is optional, so a typo in the dashboard must not stop the API.
+        logger.error("Error tracking off: SENTRY_DSN is not a valid DSN")
+        return
+
+    codes = set(FAILED_STATUS_CODES)
+    sentry_sdk.init(
+        **options,
+        integrations=[
+            StarletteIntegration(failed_request_status_codes=codes),
+            FastApiIntegration(failed_request_status_codes=codes),
+        ],
+    )
+    logger.info(
+        "Error tracking on: Sentry project %s, environment %s, release %s",
+        project_id, options["environment"], options.get("release", "none"),
+    )
+
+
+configure_error_tracking()
 
 
 @asynccontextmanager

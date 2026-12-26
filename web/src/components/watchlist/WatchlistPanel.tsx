@@ -2,7 +2,7 @@ import { Popconfirm } from 'antd'
 import { Link } from 'react-router-dom'
 import { useNow } from '~/hooks/useNow'
 import { useWatchlist } from '~/hooks/useWatchlist'
-import { dayClockCt } from '~/utils/slatePeriod'
+import { dayClockLocal } from '~/utils/slatePeriod'
 import { currentLines, entryKey, lineStatus, startStatus, type BoardLines, type WatchEntry, type WatchSport } from '~/utils/watchlist'
 import './watchlist.css'
 
@@ -21,7 +21,7 @@ function statusText(entry: WatchEntry, board: BoardLines | undefined, now: numbe
 
 function WatchlistItem({ entry, board, now, onRemove }: { entry: WatchEntry, board?: BoardLines, now: number, onRemove: () => void }) {
   const status = statusText(entry, board, now)
-  const meta = [entry.matchup, entry.startMs === null ? null : dayClockCt(entry.startMs)].filter(Boolean).join(' · ')
+  const meta = [entry.matchup, entry.startMs === null ? null : dayClockLocal(entry.startMs)].filter(Boolean).join(' · ')
   return <li className="watchlist-item">
     <span className="watchlist-item__title">
       {entry.path ? <Link to={entry.path}>{entry.playerName}</Link> : entry.playerName}
@@ -55,7 +55,7 @@ export function ClearAll() {
 }
 
 export function emptyText(available: boolean): string {
-  return available ? 'No props saved yet. Tap + on any prop row to follow it here. Saved in this browser only.' : 'Saving is off in this browser.'
+  return available ? 'No props saved yet. Tap + beside a line on any Props page to follow it here. Saved in this browser only.' : 'Saving is off in this browser.'
 }
 
 /** A props board's own card: that sport's saved lines, compared with the lines the board posts now. */

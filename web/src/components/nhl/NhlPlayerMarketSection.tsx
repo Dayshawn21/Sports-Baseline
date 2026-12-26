@@ -28,7 +28,7 @@ function Rungs({ market }: { market: NhlPlayerMarket }) {
       trailing: [{ content: <time dateTime={rung.fetchedAt}>{nhlTimeLabel(rung.fetchedAt, true)}</time> }],
     }
   })
-  return <PlayerLinesTable columns={covers ? ['gap', 'pOver', 'pUnder'] : ['gap']} trailing={['Updated (CT)']} rows={rows}
+  return <PlayerLinesTable columns={covers ? ['gap', 'pOver', 'pUnder'] : ['gap']} trailing={['Updated']} rows={rows}
     intro={covers && <p className="nfl-player-muted">{NHL_PROBABILITY_CAPTION}.{weakNote && ` ${weakNote}`}</p>} />
 }
 

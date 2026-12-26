@@ -1,6 +1,6 @@
 import { SPORTS, sportViews, type Sport, type SportView } from '~/utils/sportNav'
 import type { HomeGap, HomeMoneyline, HomeNextGame, HomeSource } from '~/utils/homeSources'
-import { CENTRAL_TZ, ctDayKey } from '~/utils/format'
+import { LOCAL_TZ, tzLabelAt, localDayKey } from '~/utils/format'
 
 export type HomeStatus = 'loading' | 'error' | 'ready'
 
@@ -13,9 +13,9 @@ export interface HomeSportData {
   startsMs: number[]
 }
 
-const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: CENTRAL_TZ, hour: 'numeric', minute: '2-digit' })
-const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: CENTRAL_TZ, weekday: 'short' })
-const MONTH_DAY = new Intl.DateTimeFormat('en-US', { timeZone: CENTRAL_TZ, month: 'short', day: 'numeric' })
+const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, hour: 'numeric', minute: '2-digit' })
+const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, weekday: 'short' })
+const MONTH_DAY = new Intl.DateTimeFormat('en-US', { timeZone: LOCAL_TZ, month: 'short', day: 'numeric' })
 
 /** Soonest start strictly after `now`, or null when nothing is left. */
 export function nextStart(data: HomeSportData, now: number): number | null {
@@ -23,10 +23,10 @@ export function nextStart(data: HomeSportData, now: number): number | null {
   return upcoming.length === 0 ? null : Math.min(...upcoming)
 }
 
-/** Central time of day, with the weekday when the start is not today. */
+/** Local time of day, with the weekday when the start is not today. */
 export function startLabel(startMs: number, now: number): string {
   const clock = CLOCK.format(startMs)
-  return ctDayKey(startMs) === ctDayKey(now) ? clock : `${WEEKDAY.format(startMs)} ${clock}`
+  return localDayKey(startMs) === localDayKey(now) ? clock : `${WEEKDAY.format(startMs)} ${clock}`
 }
 
 const PLURAL: Record<Sport, string> = { nfl: 'games', nba: 'games', nhl: 'games', tennis: 'matches', soccer: 'matches' }
@@ -39,13 +39,13 @@ function emptyText(sport: Sport): string {
 export interface TodayStatus { when: string, refreshed: string, pending: boolean }
 
 /**
- * The page head's status line: today's date and time in Central, then when the newest slate loaded.
+ * The page head's status line: today's date and time in local time, then when the newest slate loaded.
  * Until one has, `refreshed` holds the current time, hidden by the page: a fresh load refreshes within the
  * same minute, so the line wraps to its final shape on first paint (a fixed widest time wrapped differently
  * at a phone's width on 2026-11-29).
  */
 export function todayStatus(now: number, refreshedMs: number | null): TodayStatus {
-  const when = `${WEEKDAY.format(now)} ${MONTH_DAY.format(now)} · ${CLOCK.format(now)} CT`
+  const when = `${WEEKDAY.format(now)} ${MONTH_DAY.format(now)} · ${CLOCK.format(now)} ${tzLabelAt(now)}`
   return { when, refreshed: ` · slates refreshed ${CLOCK.format(refreshedMs ?? now)}`, pending: refreshedMs === null }
 }
 
@@ -59,7 +59,7 @@ export type GapTabKey = 'all' | Sport
 
 const SPORT_TAB_ORDER: Sport[] = ['nfl', 'nba', 'nhl', 'tennis']
 
-/** NHL props have no projection, so it never adds gap rows and never holds up the All tab. */
+/** This list does not carry NHL gaps, so NHL never adds rows and never holds up the All tab. */
 const GAP_SPORTS: Sport[] = ['nfl', 'nba', 'tennis']
 
 export const GAPS_PER_SPORT = 10
@@ -105,13 +105,13 @@ export function gapTabs(sports: HomeSportView[], now: number): HomeGapTab[] {
       const label = sportLabel(sport)
       const data = sports.find(entry => entry.data.sport === sport)!.data
       const start = data.status === 'ready' ? nextStart(data, now) : null
-      return { key: sport, label, text: start === null ? label : `${label} · ${startLabel(start, now)} CT` }
+      return { key: sport, label, text: start === null ? label : `${label} · ${startLabel(start, now)} ${tzLabelAt(start)}` }
     }),
   ]
 }
 
 const GAMES_INTRO: Partial<Record<Sport, string>> = {
-  nhl: 'NHL props are line-only with no model projection, so there are no gaps to show. Next games:',
+  nhl: 'NHL gaps are shown on the NHL props board, not in this list. Next games:',
 }
 
 function footerFor(sport: Sport, view: SportView): GapsFooter {

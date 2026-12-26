@@ -12,6 +12,7 @@ import { PlayerNotFound, PlayerPageShell } from '~/components/shared/PlayerPageS
 import { PlayerTag } from '~/components/shared/PlayerTag'
 import { useNhlPlayerProps } from '~/hooks/useNhl'
 import type { NhlPlayerProps } from '~/types/nhl'
+import { gamePath } from '~/utils/gameMarket'
 import { isNotFound } from '~/utils/httpError'
 import { nhlContextSource } from '~/utils/nhlContext'
 import { parseNhlGameId } from '~/utils/nhlGame'
@@ -33,8 +34,9 @@ function PlayerPageState({ children }: { children: ReactNode }) {
 
 /** The board crumb on a board arrival; otherwise the game page, or the slate. */
 function Crumb({ player }: { player: NhlPlayerProps }) {
+  const [params] = useSearchParams()
   return <BoardCrumb boardPath={`/nhl/props?date=${player.date}`} label="NHL props" fallback={player.game
-    ? <Link className="nfl-player-crumb" to={`/nhl/game/${player.game.gameId}`}>← {player.game.awayTeam} @ {player.game.homeTeam}</Link>
+    ? <Link className="nfl-player-crumb" to={gamePath('nhl', player.game.gameId, params.get('market'))}>← {player.game.awayTeam} @ {player.game.homeTeam}</Link>
     : <Link className="nfl-player-crumb" to={`/nhl?date=${player.date}`}>← NHL slate</Link>} />
 }
 

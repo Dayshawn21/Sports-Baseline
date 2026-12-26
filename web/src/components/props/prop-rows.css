@@ -228,6 +228,13 @@
 .prop-alt__type.is-goblin { color: var(--goblin); }
 .prop-alt__type.is-demon { color: var(--demon); }
 
+/* An adopted alternate says more than a gap, so it may wrap on a phone. */
+.prop-alt.is-validated { white-space: normal; }
+.prop-alt.is-validated b { color: var(--positive); font-weight: 700; }
+.prop-alt .prop-tag { padding: 1px 6px; }
+
+.prop-line-pick { color: var(--positive); font-weight: 700; }
+
 .prop-alt__detail {
   color: var(--text-secondary);
 }
@@ -291,6 +298,41 @@
 .prop-rows__more:focus-visible {
   outline: 2px solid var(--text-primary);
   outline-offset: -2px;
+}
+
+.prop-rows__pager {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.prop-rows__pager > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  color: var(--text-secondary);
+  font: 400 13px var(--font-body);
+}
+
+.prop-rows__pager button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--border-card);
+  border-radius: 999px;
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  font: 500 13px var(--font-body);
+  cursor: pointer;
+}
+
+.prop-rows__pager button:hover {
+  background: var(--bg-card-hover);
+}
+
+.prop-rows__pager button:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
 }
 
 /* Market chips */

@@ -1,5 +1,5 @@
 import { type SlatePhase, slatePhase } from '~/utils/slateOrder'
-import { countPart, dayClockCt, slatePeriodLine, startTimes } from '~/utils/slatePeriod'
+import { countPart, dayClockLocal, slatePeriodLine, startTimes } from '~/utils/slatePeriod'
 
 export interface HeadlineGame {
   state: Parameters<typeof slatePhase>[0]
@@ -24,6 +24,6 @@ export function slateRemainingLine(games: readonly HeadlineGame[], now: number):
   return slatePeriodLine([
     `${countPart(left, 'game')} left`,
     live > 0 && `${live} live`,
-    next !== null && `${alone ? '' : 'next '}${dayClockCt(next)}`,
+    next !== null && `${alone ? '' : 'next '}${dayClockLocal(next)}`,
   ])
 }

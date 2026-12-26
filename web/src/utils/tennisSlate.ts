@@ -2,10 +2,10 @@ import type { BestPick, PropLine } from '~/types/tennis'
 import type { UnifiedSort, UnifiedTennisMatch } from '~/utils/unifiedTennis'
 import { anglePicks, bestBetPicks, unifiedMatchToPrediction } from '~/utils/unifiedTennis'
 import { getDisplayFlags } from '~/components/tennis/qualityFlags'
-import { fmtSigned, fmtStartCT, fmtTournament } from '~/utils/format'
+import { fmtSigned, fmtLocalStart, fmtTournament } from '~/utils/format'
 import { fmtAmerican } from '~/utils/odds'
 import { propMatchPath } from '~/utils/tennisMatchView'
-import { countPart, dayClockCt } from '~/utils/slatePeriod'
+import { countPart, dayClockLocal } from '~/utils/slatePeriod'
 import type { SlateGapLink } from '~/components/shared/SlateGaps'
 
 type Pair = [number, number]
@@ -172,8 +172,8 @@ export function tennisDigest(featured: FeaturedPick[], now: number = Date.now())
     const analysisPath = matchAnalysisPath(match)
     if (analysisPath == null) return []
     const prediction = unifiedMatchToPrediction(match)
-    // fmtStartCT answers '' rather than null for a missing or unreadable time.
-    const start = fmtStartCT(prediction?.startUtc, now) || 'Time TBA'
+    // fmtLocalStart answers '' rather than null for a missing or unreadable time.
+    const start = fmtLocalStart(prediction?.startUtc, now) || 'Time TBA'
     return [{
       matchKey: match.key,
       analysisPath,
@@ -201,9 +201,9 @@ export function featuredPicks(matches: UnifiedTennisMatch[], limit: number): Fea
 
 export interface SlateDayTime { day: string, time: string }
 
-/** Every row names its day: fmtStartCT omits it for today, so the slate says "Today". */
+/** Every row names its day: fmtLocalStart omits it for today, so the slate says "Today". */
 export function slateDayTime(startUtc: string | null, now: number): SlateDayTime {
-  const label = fmtStartCT(startUtc, now)
+  const label = fmtLocalStart(startUtc, now)
   if (!label) return { day: '', time: 'TBA' }
   const [day, time] = label.split(' · ')
   return time === undefined ? { day: 'Today', time: day } : { day, time }
@@ -249,7 +249,7 @@ export function leanDigest(rows: SlateRow[], now: number, limit: number): Tennis
       analysisPath,
       lean: row.primaryPick?.pick ?? NO_LEAN,
       what: row.players[1] ? `${row.players[0]} vs ${row.players[1]}` : row.players[0],
-      when: `${fmtTournament(row.tournament)} · ${fmtStartCT(row.startUtc, now)}`,
+      when: `${fmtTournament(row.tournament)} · ${fmtLocalStart(row.startUtc, now)}`,
     }))
 }
 /** A lean in the gray reference line: the lean leads, the match and its start follow muted. */
@@ -271,6 +271,6 @@ export function tennisRemainingLine(rows: readonly SlateRow[], now: number): str
   if (rows.length === 0) return ''
   const starts = rows.map(row => Date.parse(row.startUtc ?? '')).filter(start => Number.isFinite(start) && start > now)
   if (starts.length === 0) return 'Every match has started'
-  const next = dayClockCt(Math.min(...starts))
+  const next = dayClockLocal(Math.min(...starts))
   return starts.length === 1 ? `1 match to start · ${next}` : `${countPart(starts.length, 'match', 'matches')} to start · next ${next}`
 }

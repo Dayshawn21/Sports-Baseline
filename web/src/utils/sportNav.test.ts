@@ -183,12 +183,16 @@ describe('shellNav sections', () => {
 
   it('lists Today, Props, Games, Watchlist and Model record for the active sport, in the design order', () => {
     expect(sections('/nba/props')).toEqual([
-      { key: 'today', label: 'Today', shortLabel: 'Today', path: '/', active: false },
-      { key: 'props', label: 'Props', shortLabel: 'Props', path: '/nba/props', active: true },
-      { key: 'slate', label: 'Games', shortLabel: 'Games', path: '/nba', active: false },
-      { key: 'watchlist', label: 'Watchlist', shortLabel: 'Watchlist', path: '/watchlist', active: false },
-      { key: 'model', label: 'Model record', shortLabel: 'Model', path: '/nba/model', active: false },
+      { key: 'today', label: 'Today', shortLabel: 'Today', path: '/', active: false, sport: null },
+      { key: 'props', label: 'Props', shortLabel: 'Props', path: '/nba/props', active: true, sport: 'NBA' },
+      { key: 'slate', label: 'Games', shortLabel: 'Games', path: '/nba', active: false, sport: 'NBA' },
+      { key: 'watchlist', label: 'Watchlist', shortLabel: 'Watchlist', path: '/watchlist', active: false, sport: null },
+      { key: 'model', label: 'Model record', shortLabel: 'Model', path: '/nba/model', active: false, sport: 'NBA' },
     ])
+  })
+
+  it('says what a sport without Props and Model covers', () => {
+    expect(shellNav('/', false).sports.filter(sport => sport.scope).map(sport => [sport.code, sport.scope])).toEqual([['soccer', 'Matches only']])
   })
 
   it('marks Watchlist alone on its page', () => {

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { boardViewSearch, gameViewSearch, parseBoardView, parseGameView, type NflBoardView } from '~/utils/nflViewParams'
 
-const DEFAULT_VIEW: NflBoardView = { season: null, week: null, position: 'all', market: null, games: [], showAll: false, players: [], team: 'all' }
+const DEFAULT_VIEW: NflBoardView = { season: null, week: null, position: 'all', market: null, games: [], showAll: false, players: [], team: 'all', show: 20 }
 
 const parse = (query: string) => parseBoardView(new URLSearchParams(query))
 
 describe('board view params', () => {
   it('round trips a full view', () => {
-    const view = { season: 2026, week: 9, position: 'WR' as const, market: 'receptions', games: ['121', '122'], showAll: true, players: ['A.J. Brown', 'Tee Higgins'], team: 'KC' }
+    const view = { season: 2026, week: 9, position: 'WR' as const, market: 'receptions', games: ['121', '122'], showAll: true, players: ['A.J. Brown', 'Tee Higgins'], team: 'KC', show: 40 }
 
     expect(parse(boardViewSearch(view).toString())).toEqual(view)
   })
@@ -48,11 +48,11 @@ describe('board view params', () => {
 
 describe('game view params', () => {
   it('round trips and omits defaults', () => {
-    expect(gameViewSearch({ position: 'all', showAll: false }).toString()).toBe('')
-    expect(parseGameView(new URLSearchParams(gameViewSearch({ position: 'RB', showAll: true }).toString()))).toEqual({ position: 'RB', showAll: true })
+    expect(gameViewSearch({ market: null, position: 'all', showAll: false }).toString()).toBe('')
+    expect(parseGameView(new URLSearchParams(gameViewSearch({ market: 'receptions', position: 'RB', showAll: true }).toString()))).toEqual({ market: 'receptions', position: 'RB', showAll: true })
   })
 
   it('ignores an unknown position', () => {
-    expect(parseGameView(new URLSearchParams('position=zz'))).toEqual({ position: 'all', showAll: false })
+    expect(parseGameView(new URLSearchParams('position=zz'))).toEqual({ market: null, position: 'all', showAll: false })
   })
 })

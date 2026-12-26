@@ -13,6 +13,7 @@ import { useBestPicks } from '~/hooks/useBestPicks'
 import { useModelPropTiers } from '~/hooks/useModelTrackRecord'
 import { useDKProps, usePrizePicksProps } from '~/hooks/useProps'
 import { recordStatus, tennisBoardRecord } from '~/utils/boardRecord'
+import { TZ_LABEL } from '~/utils/format'
 import { parsePlayerFilter, visibleMarket, withPropListFilters } from '~/utils/propFilters'
 import { propPlayerPath } from '~/utils/tennisPlayerProps'
 import { buildTennisPropBoard, filterTennisBoardCategories, lineTypeApplies, moneylineBoardRows, parseTennisContextFilter, tennisBoardPath, tennisPlayerOptions, winASetBoardRows, withTennisContextFilter, type TennisPropSource } from '~/utils/tennisPropBoard'
@@ -73,7 +74,7 @@ export default function TennisPropBoardPage() {
     <PropBoardFilters source={source} filter={filter} players={players} playerNames={playerNames} onSource={setSource}
       onFilter={value => setParams(withTennisContextFilter(params, value), { replace: true })}
       onPlayers={value => setParams(withPropListFilters(params, { player: value }), { replace: true })} />
-    <BoardLegend lead="Reference only unless tagged Validated.">Gaps are projection minus line. Model P(over) sits beside the break-even (BE) that line's payout needs. Validated lines come first; the rest follow start time, then player name, and are not ranked, except Win a set, which is listed by probability. Lines for review have missing, stale, ungraded or thin data. Open a row for the player's recent matches, projection inputs and quality notes. Start times are CT.</BoardLegend>
+    <BoardLegend lead="Reference only unless tagged Validated.">Gaps are projection minus line. Model P(over) sits beside the break-even (BE) that line's payout needs. Validated lines come first; the rest follow start time, then player name, and are not ranked, except Win a set, which is listed by probability. Lines for review have missing, stale, ungraded or thin data. Open a row for the player's recent matches, projection inputs and quality notes. Start times are {TZ_LABEL}.</BoardLegend>
     <div className="board-watch">
       <div>
         {noMatches ? <div className="tennis-prop-empty-state">No lines for these players. Try a different source, tour, surface, format or line type.</div> : category ? <section className="tennis-prop-board__rows" aria-label={`${category.label} prop lines`}>

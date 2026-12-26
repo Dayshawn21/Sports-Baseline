@@ -314,7 +314,7 @@ describe('tennisDigest', () => {
 const NOW_MS = Date.parse('2026-08-25T17:00:00Z')
 
 describe('slateDayTime', () => {
-  it('names today, which fmtStartCT leaves off', () => {
+  it('names today, which fmtLocalStart leaves off', () => {
     expect(slateDayTime('2026-08-25T22:30:00Z', NOW_MS)).toEqual({ day: 'Today', time: '5:30 PM CT' })
   })
   it('names tomorrow and later dates', () => {

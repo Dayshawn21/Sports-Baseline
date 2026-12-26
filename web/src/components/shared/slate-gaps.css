@@ -24,6 +24,8 @@
   .slate-gaps.is-lead { margin: 14px 0 12px; }
   .slate-gaps__list {
     flex-wrap: nowrap; gap: 0 18px; width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    /* The fade says there are more gaps to the right; the padding lets the last one scroll clear of it. */
+    padding-right: 32px; mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
   }
   .slate-gaps__list li { flex: none; }
   .slate-gaps__item { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }

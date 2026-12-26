@@ -1,5 +1,6 @@
 import { SlateGaps, type SlateGapLink } from '~/components/shared/SlateGaps'
 import { rememberOpened } from '~/hooks/useRestoreOpenedRow'
+import { gamePath } from '~/utils/gameMarket'
 import { openedRowKey } from '~/utils/nflOpenedRow'
 import type { NflSlateDigestItem } from '~/utils/nflSlate'
 
@@ -9,7 +10,7 @@ export const NFL_GAPS_ORDER = '8+ games of history first, then by share of a typ
 export function nflGapLink(item: NflSlateDigestItem, to?: string): SlateGapLink {
   return {
     key: String(item.lineId),
-    to: to ?? `/nfl/game/${item.gameId}`,
+    to: to ?? gamePath('nfl', item.gameId, item.marketKey),
     playerName: item.playerName,
     market: item.market,
     gap: item.gapUnits,

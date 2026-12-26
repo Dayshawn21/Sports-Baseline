@@ -4,13 +4,16 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { NflLineOnlyProps } from '~/components/nfl/NflLineOnlyProps'
 import { NflPropTable } from '~/components/nfl/NflPropTable'
 import { NflSlateDigest } from '~/components/nfl/NflSlateDigest'
+import { GameMarketChips } from '~/components/props/MarketChips'
 import GamePropFilters from '~/components/shared/GamePropFilters'
+import { useGameMarket } from '~/hooks/useGameMarket'
 import { useGamePropFilters } from '~/hooks/useGamePropFilters'
 import { useNflLineOnlyProps } from '~/hooks/useNfl'
 import { useRestoreOpenedRow } from '~/hooks/useRestoreOpenedRow'
 import type { NflSeasonWeek, NflSlateGame } from '~/types/nfl'
+import { marketShown } from '~/utils/gameMarket'
 import { hasKickedOff } from '~/utils/nflGame'
-import { filterNflGameProps, nflGamePlayerOptions, nflGameProps } from '~/utils/nflGameProps'
+import { filterNflGameProps, nflGamePlayerOptions, nflGameProps, type NflGamePropCategory } from '~/utils/nflGameProps'
 import { marketLabel } from '~/utils/nflLabels'
 import { lineOnlyGroups } from '~/utils/nflLineOnly'
 import { nflPlayerMarketLink } from '~/utils/nflPlayer'
@@ -42,9 +45,9 @@ export function NflGameProps({ games, game, week, now }: Props) {
   const at = now ?? mountedAt
   // In the URL so Back from a player page returns to the same view.
   const [params, setParams] = useSearchParams()
-  const { position, showAll } = parseGameView(params)
+  const { market, position, showAll } = parseGameView(params)
   const { filter, filtering, onPlayers, onTeam } = useGamePropFilters(game)
-  const setView = (patch: Partial<ReturnType<typeof parseGameView>>) => setParams(withPropListFilters(gameViewSearch({ position, showAll, ...patch }), { player: filter.players, team: filter.team }), { replace: true })
+  const setView = (patch: Partial<ReturnType<typeof parseGameView>>) => setParams(withPropListFilters(gameViewSearch({ market, position, showAll, ...patch }), { player: filter.players, team: filter.team }), { replace: true })
   useRestoreOpenedRow(true)
   const categories = useMemo(() => nflGameProps(games, game.gameId, position, 'full_game', at), [games, game.gameId, position, at])
   const shown = filterNflGameProps(categories, filter)
@@ -56,7 +59,11 @@ export function NflGameProps({ games, game, week, now }: Props) {
   const board = useMemo(() => buildNflPropBoard(games, 'all', at)
     .map(item => ({ ...item, rateable: item.rateable.filter(row => row.gameId === game.gameId) })), [games, game.gameId, at])
   const digest = useMemo(() => slateDigest(board), [board])
-  const visible = shown.filter(item => item.rateable.length > 0 || (showAll && item.other.length > 0))
+  const rowCount = (item: NflGamePropCategory) => item.rateable.length + (showAll ? item.other.length : 0)
+  const listed = new Set(categories.filter(item => rowCount(item) > 0).map(item => item.category.market))
+  const markets = shown.filter(item => listed.has(item.category.market)).map(item => ({ market: item.category.market, count: rowCount(item) }))
+  const { view, selectMarket } = useGameMarket(markets, filter.players.length > 0)
+  const visible = shown.filter(item => rowCount(item) > 0 && marketShown(view, item.category.market))
   const rateableCount = categories.filter(item => !isTargetsReference(item.category.market)).reduce((total, item) => total + item.rateable.length, 0)
   return <section className="nfl-game-props" aria-label="Props for this game">
     <NflSlateDigest items={digest} scope="this game" linkFor={item => nflPlayerMarketLink(item.playerId, item.marketKey, week)} />
@@ -72,6 +79,7 @@ export function NflGameProps({ games, game, week, now }: Props) {
       <Segment label="Position" options={NFL_POSITION_OPTIONS} value={position} onChange={value => setView({ position: value })} />
       <label className="nfl-prop-toggle"><Switch size="small" checked={showAll} onChange={value => setView({ showAll: value })} /><span>Include alternate and thin-sample lines</span></label>
     </div>
+    <GameMarketChips markets={markets} label={marketLabel} selected={view} onSelect={selectMarket} />
     {hasKickedOff(game.startUtc, at) && <p className="nfl-game-note is-inline">Lines closed at kickoff. Rows are as the board showed them just before.</p>}
     {game.lines.length === 0 && <div className="nfl-game-empty">No prop lines stored for this game yet.</div>}
     {game.lines.length > 0 && visible.length === 0 && <div className="nfl-game-empty">{filtering ? 'No comparable lines match these filters.' : 'No comparable full-game lines for this position.'} {!showAll ? 'Include alternate and thin-sample lines, or choose another position.' : 'Choose another position or check the other markets below.'}</div>}
