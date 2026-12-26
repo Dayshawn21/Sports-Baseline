@@ -2,7 +2,7 @@
 
 **From build-plan:** feature 75
 **Build attempt:** 1
-**Status:** approved 2026-12-25; Steps 1 to 3 built
+**Status:** approved 2026-12-25; Steps 1 to 4 built
 **Branch:** `feature/tennis-model-comparison`
 
 ## Goal
@@ -87,6 +87,9 @@ from `paired_loss_difference`.
     the overall ratings
   - `lgbm_recipe`: D1, early-stopped on the last 120 days of its fit window
   - `logistic`: D2, `C` from {0.01, 0.1, 1.0}, chosen per tour on 2025
+- **Amendment (approved 2026-12-25, before any 2026 score):** neither arm uses
+  `d_rank_log`, because the stored rankings are later ones (see Step 4 under
+  Results). The windows, grids and pass marks are unchanged.
 - **The scored forecast is the no-price blend**, because that is what the app
   shows: `hand_set_blend` with computed ELO, the arm as `ml_prob` and no market.
   The `elo` arm is scored alone.
@@ -229,7 +232,7 @@ was too big, so split it.
   - a test shows `--count` output is the same with every winner flipped
   - the live counts and hashes are recorded under Results
 
-- [ ] **Step 4 - Arms and development runs.** Add the five arms, `--dev-a` and
+- [x] **Step 4 - Arms and development runs.** Add the five arms, `--dev-a` and
   `--dev-b`. Development modes drop 2026 rows before anything is fitted.
   LightGBM uses a fixed seed, one thread and deterministic mode. Its prediction
   averages `p(x)` with `1 - p(mirrored x)`.
@@ -391,6 +394,41 @@ a pre-start prediction, 353 (26%) had no two-sided moneyline when last predicted
   without March to May shows whether it matters.
 - Study B is not affected: its files hold 2 repeats across all seasons.
 - These checks were read-only and selected no winner or score.
+
+### Step 4 development (2026-12-25, no 2026 match fitted or scored)
+
+Development numbers choose settings. They are not evidence.
+
+**Study A: the stored rankings are not point in time, so they were dropped.** In 4,275
+meetings of the same two players through 2025, the ranking gap was unchanged from
+their previous meeting in all but one, even a year or more apart. It starts to move
+only in late August 2026, so matches before then carry a later ranking, which
+already reflects their results. That covers the fit and development windows and
+about two thirds of the 2026 window. No other input is frozen this way, except the
+age gap, which should be.
+
+| 2025 log loss, no-price forecast | ATP | WTA | Pooled minus ELO |
+|---|---:|---:|---:|
+| ELO alone | 0.6599 | 0.6522 | |
+| LightGBM, leaked ranking | 0.6324 | 0.6229 | -0.0284 +/- 0.0018 |
+| Logistic, leaked ranking | 0.6323 | 0.6216 | -0.0291 +/- 0.0019 |
+| **LightGBM, no ranking (used)** | 0.6388 | 0.6309 | -0.0212 +/- 0.0017 |
+| **Logistic, no ranking (used)** | 0.6385 | 0.6288 | -0.0224 +/- 0.0018 |
+
+Logistic minus LightGBM, pooled: -0.0007 +/- 0.0007 with the leaked ranking and
+-0.0012 +/- 0.0009 without it. C = 1 is chosen on both tours either way.
+The saved settings are from the run with no ranking, and a second run matched it.
+The served v6 models were trained with the leaked ranking; that is out of scope here.
+
+**Study B** (folds 2023 to 2025, n = 12,068, close log loss 0.5858):
+
+| Arm | Chosen | Minus the close | 2023 | 2024 | 2025 | Gate |
+|---|---|---:|---:|---:|---:|---|
+| Market logistic | C = 0.001 | +0.0000 +/- 0.0002 | -0.0002 | -0.0001 | +0.0004 | failed |
+| Market LightGBM | 4 leaves, 100 rounds | -0.0002 +/- 0.0003 | -0.0008 | -0.0002 | +0.0005 | passed |
+
+The gate asks only for a mean below zero. The pass is inside one standard error,
+is the best of eight settings, and was behind the close in 2025.
 
 ### Known limit: 2026 price-file scores (Study B)
 

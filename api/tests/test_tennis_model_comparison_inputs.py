@@ -8,6 +8,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from app.backtest import tennis_model_arms as arms
 from app.backtest import tennis_model_comparison as comparison
 from app.backtest.tennis_closing_lines import build_cases
 from app.core.valuebetennis import VbtMatch
@@ -83,14 +84,14 @@ def test_swapping_the_players_mirrors_every_input() -> None:
     for name in comparison.B_INPUTS:
         expected = _mirror_feature(name, straight, list(comparison.B_INPUTS)).iloc[0]
         assert other[name].iloc[0] == pytest.approx(expected), name
-    logistic = comparison.logistic_matrix(straight, comparison.B_SIGNED_INPUTS)
+    logistic = arms.logistic_matrix(straight, comparison.B_SIGNED_INPUTS)
     assert (logistic != 0).any()
-    assert comparison.logistic_matrix(other, comparison.B_SIGNED_INPUTS) == pytest.approx(-logistic)
+    assert arms.logistic_matrix(other, comparison.B_SIGNED_INPUTS) == pytest.approx(-logistic)
 
 
 def test_logistic_inputs_treat_missing_as_no_difference() -> None:
     frame = pd.DataFrame({"d_rest_days": [None, 2.0], "h2h_p1_win_pct": [None, 0.75]}, dtype=float)
-    matrix = comparison.logistic_matrix(frame, ("d_rest_days", "h2h_p1_win_pct"))
+    matrix = arms.logistic_matrix(frame, ("d_rest_days", "h2h_p1_win_pct"))
     assert matrix.tolist() == [[0.0, 0.0], [2.0, 0.25]]
 
 
@@ -98,7 +99,8 @@ def test_signed_inputs_leave_out_context_and_scraped_elo() -> None:
     for tour in ("ATP", "WTA"):
         assert not {"d_elo", "d_surface_elo", "has_p1_elo", "has_p2_elo", "has_both_elo"} & set(comparison.A_INPUTS[tour])
         assert not {"is_clay", "round_ordinal", "best_of", "h2h_total_matches"} & set(comparison.A_SIGNED_INPUTS[tour])
-        assert {"d_rank_log", "d_age", "h2h_p1_win_pct"} <= set(comparison.A_SIGNED_INPUTS[tour])
+        assert {"d_age", "h2h_p1_win_pct"} <= set(comparison.A_SIGNED_INPUTS[tour])
+        assert not [f for f in comparison.A_INPUTS[tour] if "rank" in f]
 
 
 def test_market_rows_keep_26cs_scored_set_and_count_the_rest() -> None:

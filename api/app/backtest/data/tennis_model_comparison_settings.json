@@ -1,0 +1,35 @@
+{
+  "A": {
+    "inputs": {
+      "export-best-copy-ranked.csv": "33961ef4afb326d3657accf193c876399710a5c0319004ee45cd68f24231a7ef"
+    },
+    "settings": {
+      "logistic_c": {
+        "ATP": 1.0,
+        "WTA": 1.0
+      }
+    }
+  },
+  "B": {
+    "inputs": {
+      "valuebetennis-matchs-2021.csv": "818f722eecdfdfd4f7c1f0020623334755b44678a7a931888fa27e2005d51d34",
+      "valuebetennis-matchs-2022.csv": "649b349712bbb975bfa5df4229345df44d67309e22bf281496bae5f064212ca8",
+      "valuebetennis-matchs-2023.csv": "667cd498423a13c05634c42b43c4238803d2356f5b1999d4db3910eaaa98e882",
+      "valuebetennis-matchs-2024.csv": "19e6252a8019b85afa69c75ab812a96649a1e2dd76db6a947dfc46f4064c1eab",
+      "valuebetennis-matchs-2025.csv": "08204555cfb8cf0b6dac600bbdc57e109813671aecdc70c39830b636c1d62b3a",
+      "valuebetennis-matchs-2026.csv": "985a861542c83c31e5b5edea297e2e953699f5a9e17d1c7e134118d8fc8a817c"
+    },
+    "settings": {
+      "candidates": [
+        "market_lgbm"
+      ],
+      "market_lgbm": {
+        "leaves": 4,
+        "rounds": 100
+      },
+      "market_logistic": {
+        "c": 0.001
+      }
+    }
+  }
+}

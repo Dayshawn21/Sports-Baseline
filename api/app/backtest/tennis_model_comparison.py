@@ -2,30 +2,36 @@
 
 Rules are pre-registered in app/core/tennis_model_comparison.py. Study A (no price)
 reads one frozen `train_model.py --export-only` CSV; Study B (against the close)
-reads the Valuebetennis files 26c uses. No model runs here yet, and the count
-modes never print or tally a result.
+reads the Valuebetennis files 26c uses. The count modes never print or tally a
+result, and the development modes drop every 2026 row before anything is fitted.
 
 Data: Valuebetennis open data (https://www.valuebetennis.com), CC BY 4.0.
 
-Run from api/: python -m app.backtest.tennis_model_comparison [--count | --count-unpriced]
+Run from api/: python -m app.backtest.tennis_model_comparison [--count | --count-unpriced | --dev-a | --dev-b]
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
 import hashlib
+import json
 import sys
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from itertools import product
 from pathlib import Path
+from typing import TypeVar
 
 import numpy as np
 import pandas as pd
 
+from app.backtest import tennis_model_arms as arms
 from app.backtest.tennis_closing_lines import (
     DATA_DIR, EXCLUSION_ORDER, FILE_PATTERN, build_cases, exclusion, load_valuebetennis,
 )
 from app.core import tennis_model_comparison as rules
+from app.core.tennis_grading import PairedDifference, paired_loss_difference, score_component
 from app.core.tennis_match_repeats import StoredMatch, best_copy_ids
 from app.core.valuebetennis import VbtMatch
 from app.ml.asof_features import HistoryIndex
@@ -35,22 +41,26 @@ from app.services.tennis.history_cache import asof_features
 from train_model import ATP_FEATURES, WTA_FEATURES
 
 EXPORT_PATH = Path(__file__).resolve().parents[2] / "data" / "tennis-model-comparison" / "export-best-copy-ranked.csv"
+# Chosen on development data only; the verdict runs read these and nothing else.
+SETTINGS_PATH = Path(__file__).resolve().parent / "data" / "tennis_model_comparison_settings.json"
 TOURS = ("ATP", "WTA")
 SCORED = "scored"
 MISSING_ELO = "missing ELO"
 
 # Scraped ELO starts 2026-01-05, after every fit window.
 _SCRAPED_ELO = frozenset({"d_elo", "d_surface_elo", "has_p1_elo", "has_p2_elo", "has_both_elo"})
-_CENTERED = frozenset({"h2h_p1_win_pct", "h2h_surface_p1_win_pct"})
 
 
 def _signed(features: Iterable[str]) -> tuple[str, ...]:
     """Inputs that flip sign when the players swap (percentages do once centered)."""
-    return tuple(f for f in features if f.startswith("d_") or f in _CENTERED)
+    return tuple(f for f in features if f.startswith("d_") or f in arms.CENTERED_INPUTS)
 
 
+# Matches before late August 2026 were stored with a later ranking, which already
+# reflects their results.
+_LATER_RANKING = frozenset({"d_rank_log"})
 A_INPUTS: dict[str, tuple[str, ...]] = {
-    tour: tuple(f for f in features if f not in _SCRAPED_ELO)
+    tour: tuple(f for f in features if f not in _SCRAPED_ELO | _LATER_RANKING)
     for tour, features in (("ATP", ATP_FEATURES), ("WTA", WTA_FEATURES))
 }
 A_SIGNED_INPUTS = {tour: _signed(features) for tour, features in A_INPUTS.items()}
@@ -64,13 +74,11 @@ _CONTEXT_INPUTS = ("is_wta", "is_clay", "is_grass", "is_grand_slam", "is_masters
 B_INPUTS = (*_HISTORY_INPUTS, *_CONTEXT_INPUTS)
 B_SIGNED_INPUTS = _signed(B_INPUTS)
 
+# Most restrained first, so `pick` settles a tie the pre-registered way.
+MARKET_LGBM_GRID = tuple(product(rules.B_LGBM_LEAVES_GRID, rules.B_LGBM_ROUNDS_GRID))
+
 Counts = Counter[tuple[int | str, str, str]]
-
-
-def logistic_matrix(frame: pd.DataFrame, inputs: Sequence[str]) -> np.ndarray:
-    """Signed inputs with a missing value as no difference, so a swap negates the row."""
-    columns = [frame[f] - 0.5 if f in _CENTERED else frame[f] for f in inputs]
-    return pd.concat(columns, axis=1).astype(float).fillna(0.0).to_numpy()
+Setting = TypeVar("Setting")
 
 
 def match_inputs(
@@ -166,8 +174,125 @@ def count_report(no_price: Counts, market: Counts) -> str:
     ])
 
 
+def pick(scored: Sequence[tuple[Setting, float]]) -> Setting:
+    """The lowest log loss; an exact tie goes to the setting listed first."""
+    return min(scored, key=lambda item: item[1])[0]
+
+
+def _outcomes(frame: pd.DataFrame) -> list[bool]:
+    return (frame["label"] == 1).tolist()
+
+
+def _loss(p: np.ndarray, frame: pd.DataFrame) -> float:
+    return score_component(p.tolist(), _outcomes(frame)).log_loss
+
+
+def _pm(d: PairedDifference) -> str:
+    return f"{d.mean:+.4f} +/- {d.standard_error or 0.0:.4f}"
+
+
+@dataclass(frozen=True)
+class Development:
+    text: str
+    settings: dict[str, object]
+
+
+def develop_no_price(frame: pd.DataFrame) -> Development:
+    """Study A: fit through 2024, choose each tour's C by the shown blend's 2025 log loss."""
+    lines = ["Study A development: fit through 2024, scored on 2025 (not evidence)",
+             "  log loss of the no-price forecast, lower is better"]
+    chosen: dict[str, float] = {}
+    parts, forecasts = [], {"elo": [], "lgbm": [], "logistic": []}
+    for tour in TOURS:
+        rows = frame[frame["tour"] == tour]
+        fit, dev = rows[rows["window"] == "fit"], rows[rows["window"] == "development"]
+        elo = dev["elo_prob"].to_numpy(dtype=float)
+        recipe = arms.fit_lgbm_recipe(fit, tour, A_INPUTS[tour], rules.A_DEV_FIT_END)
+        lgbm = arms.no_price_blend(tour, elo, arms.predict_lgbm_recipe(recipe, dev, A_INPUTS[tour]))
+        signed = A_SIGNED_INPUTS[tour]
+        logistic = {c: arms.no_price_blend(tour, elo, arms.predict_logistic(arms.fit_logistic(fit, signed, c), dev, signed))
+                    for c in rules.A_LOGISTIC_C_GRID}
+        losses = [(c, _loss(p, dev)) for c, p in logistic.items()]
+        chosen[tour] = pick(losses)
+        lines.append(f"  {tour}  fit {len(fit)}  scored {len(dev)}  elo {_loss(elo, dev):.4f}  "
+                     f"lgbm {_loss(lgbm, dev):.4f} ({recipe.best_iteration} rounds)  "
+                     + "  ".join(f"logistic C={c:g} {loss:.4f}" for c, loss in losses) + f"  -> C={chosen[tour]:g}")
+        parts.append(dev)
+        for name, p in (("elo", elo), ("lgbm", lgbm), ("logistic", logistic[chosen[tour]])):
+            forecasts[name].append(p)
+    pooled = _outcomes(pd.concat(parts))
+    joined = {name: np.concatenate(p).tolist() for name, p in forecasts.items()}
+    lines.append(f"  ATP+WTA paired differences, n={len(pooled)} (negative favors the first)")
+    for label, first, second in (("lgbm - elo", "lgbm", "elo"), ("logistic - elo", "logistic", "elo"),
+                                 ("logistic - lgbm", "logistic", "lgbm")):
+        lines.append(f"    {label:<17}{_pm(paired_loss_difference(joined[first], joined[second], pooled))}")
+    return Development("\n".join(lines), {"logistic_c": chosen})
+
+
+def fold_rows(frame: pd.DataFrame, fold: rules.Fold) -> tuple[pd.DataFrame, pd.DataFrame]:
+    return frame[frame["season"].isin(fold.fit)], frame[frame["season"] == fold.predict]
+
+
+def develop_market(frame: pd.DataFrame) -> Development:
+    """Study B: pooled expanding folds choose one setting per arm, then the gate against the close."""
+    folds = [fold_rows(frame, fold) for fold in rules.B_FOLDS]
+    scored = pd.concat([predict for _, predict in folds])
+    outcomes, close = _outcomes(scored), scored["market_prob"].tolist()
+    logistic: dict[float, list[np.ndarray]] = {c: [] for c in rules.B_LOGISTIC_C_GRID}
+    boosted: dict[tuple[int, int], list[np.ndarray]] = {setting: [] for setting in MARKET_LGBM_GRID}
+    for fit, predict in folds:
+        for c, forecasts in logistic.items():
+            beta = arms.fit_market_logistic(fit, B_SIGNED_INPUTS, c)
+            forecasts.append(arms.predict_market_logistic(beta, predict, B_SIGNED_INPUTS))
+        for leaves in rules.B_LGBM_LEAVES_GRID:
+            model = arms.fit_market_lgbm(fit, B_INPUTS, leaves, max(rules.B_LGBM_ROUNDS_GRID))
+            for rounds in rules.B_LGBM_ROUNDS_GRID:
+                boosted[leaves, rounds].append(arms.predict_market_lgbm(model, predict, B_INPUTS, rounds))
+
+    lines = [f"Study B development: folds 2023, 2024, 2025 pooled, n={len(scored)} (not evidence)",
+             f"  close log loss {score_component(close, outcomes).log_loss:.4f}"]
+    candidates: list[str] = []
+    settings: dict[str, object] = {}
+    for arm, grid in (("market_logistic", logistic), ("market_lgbm", boosted)):
+        pooled = {setting: np.concatenate(p) for setting, p in grid.items()}
+        lines.append(f"  {arm}, minus the close (negative is better)")
+        for setting, p in pooled.items():
+            lines.append(f"    {_setting_label(setting):<22}{_pm(paired_loss_difference(p.tolist(), close, outcomes))}")
+        best = pick([(setting, _loss(p, scored)) for setting, p in pooled.items()])
+        difference = paired_loss_difference(pooled[best].tolist(), close, outcomes)
+        passed = rules.passes_development_gate(difference)
+        by_season = []
+        for season, part in scored.assign(p=pooled[best]).groupby("season"):
+            d = paired_loss_difference(part["p"].tolist(), part["market_prob"].tolist(), _outcomes(part))
+            by_season.append(f"{season} {_pm(d)}")
+        lines.append(f"    -> {_setting_label(best)}, gate {'passed' if passed else 'failed'}; " + "; ".join(by_season))
+        settings[arm] = {"c": best} if arm == "market_logistic" else {"leaves": best[0], "rounds": best[1]}
+        if passed:
+            candidates.append(arm)
+    lines.append(f"  Candidates for 2026: {', '.join(candidates) or 'no candidate'}")
+    return Development("\n".join(lines), {**settings, "candidates": candidates})
+
+
+def _setting_label(setting: float | tuple[int, int]) -> str:
+    return f"{setting[0]} leaves, {setting[1]} rounds" if isinstance(setting, tuple) else f"C={setting:g}"
+
+
+def development_market_rows(matches: Iterable[VbtMatch]) -> tuple[pd.DataFrame, Counts]:
+    return market_rows([m for m in matches if m.season < rules.B_VERDICT_SEASON])
+
+
+def save_settings(path: Path, study: str, settings: Mapping[str, object], inputs: Mapping[str, str]) -> None:
+    saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    saved[study] = {"settings": settings, "inputs": inputs}
+    path.write_text(json.dumps(saved, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+
+
+def input_hashes(paths: Iterable[Path]) -> dict[str, str]:
+    return {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
+
+
 def hash_lines(paths: Iterable[Path]) -> list[str]:
-    return [f"  {path.name}  {hashlib.sha256(path.read_bytes()).hexdigest()}" for path in paths]
+    return [f"  {name}  {digest}" for name, digest in input_hashes(paths).items()]
 
 
 def unpriced_report(rows: Iterable[GradedPrediction]) -> str:
@@ -193,11 +318,23 @@ async def _unpriced() -> str:
         return unpriced_report(await get_graded_predictions(db))
 
 
+def _finish_development(study: str, result: Development, inputs: list[Path], save: bool) -> None:
+    print("Tennis model comparison (75) - DEVELOPMENT, no 2026 match is fitted or scored")
+    print("  Study B data: Valuebetennis open data (valuebetennis.com), CC BY 4.0.\n")
+    print(result.text)
+    print(f"\nSettings {json.dumps(result.settings, sort_keys=True)}")
+    if save:
+        save_settings(SETTINGS_PATH, study, result.settings, input_hashes(inputs))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compare simpler and market-aware tennis models offline (75)")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--count", action="store_true", help="count rows and hash the inputs (default)")
     mode.add_argument("--count-unpriced", action="store_true", help="read-only database count of matches with no price")
+    mode.add_argument("--dev-a", action="store_true", help="Study A development on 2025; never reads 2026")
+    mode.add_argument("--dev-b", action="store_true", help="Study B development on 2023-2025; never reads 2026")
+    parser.add_argument("--save-settings", action="store_true", help="store the chosen settings for the verdict runs")
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR, help="the Valuebetennis folder")
     parser.add_argument("--export", type=Path, default=EXPORT_PATH, help="the frozen train_model.py export")
     args = parser.parse_args()
@@ -207,12 +344,21 @@ def main() -> None:
             asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
         print(asyncio.run(_unpriced()))
         return
+    if args.dev_a:
+        frame, _ = no_price_rows(args.export)
+        _finish_development("A", develop_no_price(frame[frame["window"] != "verdict"]), [args.export], args.save_settings)
+        return
+    price_files = sorted(args.data_dir.glob(FILE_PATTERN))
     matches, _ = load_valuebetennis(args.data_dir)
+    if args.dev_b:
+        frame, _ = development_market_rows(matches)
+        _finish_development("B", develop_market(frame), price_files, args.save_settings)
+        return
     print("Tennis model comparison (75) - COUNTS ONLY, no results read out")
     print("  Data: Valuebetennis open data (valuebetennis.com), CC BY 4.0. Pinnacle closing odds.\n")
     print(count_report(no_price_rows(args.export)[1], market_rows(matches)[1]))
     print("\nInput SHA-256")
-    print("\n".join(hash_lines([args.export, *sorted(args.data_dir.glob(FILE_PATTERN))])))
+    print("\n".join(hash_lines([args.export, *price_files])))
 
 
 if __name__ == "__main__":
