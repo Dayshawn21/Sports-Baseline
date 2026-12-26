@@ -20,6 +20,7 @@ import { nhlBoardMarket, nhlBoardPath, nhlPropBoard } from '~/utils/nhlPropBoard
 import { parseSlateDate, slateDateLabel } from '~/utils/nhlSlate'
 import { countPart } from '~/utils/slatePeriod'
 import { boardPlayerOptions, filterBoardMarkets, isFiltering, visibleMarket } from '~/utils/propFilters'
+import { ROW_STEP, withRowLimit } from '~/utils/rowLimit'
 import './nfl-slate.css'
 import './nfl-prop-board.css'
 import './nhl-prop-board.css'
@@ -60,7 +61,7 @@ export default function NhlPropBoardPage() {
     const next = new URLSearchParams(params)
     if (requested === null) next.delete('date')
     next.set('market', value)
-    setParams(next)
+    setParams(withRowLimit(next, ROW_STEP))
   }
   return <div className="page-shell nfl-slate nhl-prop-board"><div className="page-container is-wide">
     <PageHead title="NHL props" meta={`${slateDateLabel(date)} · ${countPart(games.length, 'game')}`}

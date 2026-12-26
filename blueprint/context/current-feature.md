@@ -1,7 +1,7 @@
 # Fix: Shorten long prop pages
 
 **Type:** Fix
-**Status:** not started
+**Status:** implemented, awaiting review
 **Branch:** `fix/shorten-prop-pages`
 
 ## The problem
@@ -115,26 +115,26 @@ find-in-page only sees shown rows until "Show all".
 
 ## Build steps
 
-- [ ] **1. Row limit on the NBA board.** Write failing tests first for a pure
+- [x] **1. Row limit on the NBA board.** Write failing tests first for a pure
   helper that parses `show`, returns the shown count and gives the next value.
   Add the controls beside `PropRows.tsx` and use them in
   `NbaPropBoardMarket.tsx`. Done when: the NBA board meets its height and control
   targets, and Back from row 35 after "Show 20 more" returns to within 5px.
-- [ ] **2. NFL and NHL boards.** Use the same helper and controls. Add `show` to
+- [x] **2. NFL and NHL boards.** Use the same helper and controls. Add `show` to
   `NflBoardView`, since `boardViewSearch` rebuilds the URL and would drop it.
   Done when: both boards meet their targets, and Back on NFL still focuses the
   opened row, including one past row 20.
-- [ ] **3. Market chips on the NBA game page.** Write failing tests first for a
+- [x] **3. Market chips on the NBA game page.** Write failing tests first for a
   pure helper that picks the market (default, player filter, `all`, emptied,
   unknown value). Use it in `NbaGameProps.tsx`, `NbaProps.tsx` and
   `NbaLineOnlyProps.tsx`. Done when: the page meets its targets, `market=all`
   lists the same rows in the same order as today, and Back restores the market
   and position.
-- [ ] **4. NFL and NHL game pages.** Same helper. Add `market` to `NflGameView`,
+- [x] **4. NFL and NHL game pages.** Same helper. Add `market` to `NflGameView`,
   since `gameViewSearch` rebuilds the URL. Done when: both pages meet their
   targets, and position, alternate-line, team and player controls keep the
   chosen market.
-- [ ] **5. Links that name a market.** Add `?market=` to the NBA and NFL slate
+- [x] **5. Links that name a market.** Add `?market=` to the NBA and NFL slate
   gap boxes and to the game link on the NBA, NFL and NHL player pages. Done when:
   a Blocks gap box opens the game on Blocks, and a player opened from Blocks
   links back to Blocks.
@@ -180,3 +180,26 @@ The spec is buildable as written. These are the choices worth a look:
    at the cost of more clicks.
 2. **Game pages open on the first market**, not "All". Opening on "All" would
    leave the default page as long as it is now.
+
+## Results (2026-12-25)
+
+Production build served locally against the live API. Every target is met.
+
+| Page | 390px | 1440px |
+|---|---|---|
+| NBA board, Points | 6,944px, 216 controls | 3,090px |
+| NFL board, Receiving yards | 4,430px | 2,036px |
+| NHL board, Shots on goal | 5,213px | 2,680px |
+| NBA game, Points | 4,032px | 2,285px |
+| NFL game, Fantasy points | 4,592px | 2,499px |
+| NHL game, Goals | 5,149px | 3,262px |
+
+- **Order and content:** row text under "Show all" and "All" hashes the same as
+  production on all six pages (81, 145, 160, 152, 72 and 160 rows).
+- **Back:** same scroll position on all six pages, including NBA row 35 and NHL
+  row 301. NFL still focuses the opened row past row 20.
+- **Focus** moves to row 21 after "Show 20 more" and "Show all", with no scroll.
+- `show=abc` and `market=nope` fall back; no console errors.
+- **One change beyond the spec:** NBA's game-page gap strip moved above the
+  filters, as on the NFL page, so the chips sit right over their table.
+- **Not checked:** a real phone and a screen reader.

@@ -21,6 +21,7 @@ import { isTargetsReference } from '~/utils/nflTargets'
 import { boardViewSearch, parseBoardView, type NflBoardView } from '~/utils/nflViewParams'
 import { availableNflPropGames, filterNflWeekLineOnly, nflBoardPlayerOptions, nflWeekLineOnlyCategories } from '~/utils/nflWeekLineOnly'
 import { ALL, activeGameFilters, activeTeamFilter, gameTeams, isFiltering, teamAfterGames, visibleMarket } from '~/utils/propFilters'
+import { ROW_STEP } from '~/utils/rowLimit'
 import './nfl-slate.css'
 import './nfl-prop-board.css'
 
@@ -78,13 +79,13 @@ export default function NflPropBoardPage() {
   </div></div>
   return <div className="page-shell nfl-slate nfl-prop-board"><div className="page-container is-wide">
     <NflPropBoardHead season={activeSeason} week={activeWeek} games={availableGames.length}
-      onSeason={value => update({ season: value, week: activeWeek, games: [], market: null, players: [], team: ALL })}
-      onWeek={value => update({ season: activeSeason, week: value, games: [], market: null, players: [], team: ALL })} />
+      onSeason={value => update({ season: value, week: activeWeek, games: [], market: null, players: [], team: ALL, show: ROW_STEP })}
+      onWeek={value => update({ season: activeSeason, week: value, games: [], market: null, players: [], team: ALL, show: ROW_STEP })} />
     <BoardRecordStrip record={record} />
     <NflSlateDigest items={digest} />
-    <NflMarketPills categories={pills} selected={selectedMarket} onSelect={value => update({ market: value })} />
+    <NflMarketPills categories={pills} selected={selectedMarket} onSelect={value => update({ market: value, show: ROW_STEP })} />
     <NflPropBoardFilters position={position} gameFilter={gameFilter} games={availableGames} showAll={showAll} showLineToggle={!otherCategory} players={players} playerNames={playerNames} team={team} teams={teams}
-      onPosition={value => update({ position: value, market: null })} onGames={value => update({ games: value, team: teamAfterGames(team, value, availableGames) })} onShowAll={value => update({ showAll: value })}
+      onPosition={value => update({ position: value, market: null, show: ROW_STEP })} onGames={value => update({ games: value, team: teamAfterGames(team, value, availableGames) })} onShowAll={value => update({ showAll: value })}
       onPlayers={value => update({ players: value })} onTeam={value => update({ team: value })} />
     <BoardLegend>Gaps are projection minus line, in the market's own units. Under each gap is the side of the line the projection falls on, not a bet to place, and the gap as a share of a typical line for that market. Trust describes data quality: Ready, Watch or Review, with the games in the sample. Rows follow kickoff, then player name, and are not ranked. Kickoff times are CT.</BoardLegend>
     <div className="board-watch">
@@ -105,7 +106,7 @@ export default function NflPropBoardPage() {
           <section className="nfl-prop-board__rows" aria-label="Prop lines">
             {selected.rateable.length === 0 && <p className="nfl-prop-table-empty">{isTargetsReference(category.market) ? 'No standard full-game Rec Targets references available.' : `No rateable ${marketLabel(category.market).toLowerCase()} lines this week.`}</p>}
             <NflPropTable category={category} now={Date.now()} week={{ season: activeSeason, week: activeWeek }}
-              rateable={selected.rateable} other={selected.other} showOther={showAll} />
+              rateable={selected.rateable} other={selected.other} showOther={showAll} limit={view.show} onLimit={value => update({ show: value })} />
           </section>
         </>}
         {!pills.length && slate.isSuccess && lineOnly.isSuccess && <div className="nfl-empty">No upcoming prop lines for these filters. Choose another position, game, or week.</div>}

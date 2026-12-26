@@ -11,6 +11,7 @@ import { PlayerContextSections } from '~/components/shared/PlayerContextSections
 import { PlayerNotFound, PlayerPageShell } from '~/components/shared/PlayerPageShell'
 import { useNbaPlayerProps } from '~/hooks/useNba'
 import type { NbaPlayerProps } from '~/types/nba'
+import { gamePath } from '~/utils/gameMarket'
 import { isNotFound } from '~/utils/httpError'
 import { parseGameId } from '~/utils/nbaGame'
 import { nbaInjuryFreshness } from '~/utils/nbaInjuries'
@@ -31,9 +32,10 @@ function PlayerPageState({ children }: { children: ReactNode }) {
 
 /** The board crumb on a board arrival; otherwise the game page, or the board for a player with no game. */
 function Crumb({ player }: { player: NbaPlayerProps }) {
+  const [params] = useSearchParams()
   const board = `/nba/props?date=${player.date}`
   return <BoardCrumb boardPath={board} label="NBA props" fallback={player.game
-    ? <Link className="nfl-player-crumb" to={`/nba/game/${player.game.gameId}`}>← {player.game.awayTeam} @ {player.game.homeTeam}</Link>
+    ? <Link className="nfl-player-crumb" to={gamePath('nba', player.game.gameId, params.get('market'))}>← {player.game.awayTeam} @ {player.game.homeTeam}</Link>
     : <Link className="nfl-player-crumb" to={board}>← NBA props</Link>} />
 }
 

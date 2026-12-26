@@ -1,3 +1,4 @@
+import { gameMarketChips, type MarketCount } from '~/utils/gameMarket'
 import './prop-rows.css'
 
 export interface MarketChip {
@@ -21,4 +22,15 @@ export function MarketChips({ chips, selected, onSelect, label = 'Prop categorie
       {chip.label}<span className="market-chips__count">{chip.count}</span>
     </button>)}
   </nav>
+}
+
+/** A game page's market choice: All, then each market; hidden when there is only one. */
+export function GameMarketChips({ markets, label, selected, onSelect }: {
+  markets: readonly MarketCount[]
+  label: (market: string) => string
+  selected: string | null
+  onSelect: (market: string) => void
+}) {
+  const chips = gameMarketChips(markets, label)
+  return chips.length === 0 ? null : <MarketChips chips={chips} selected={selected} onSelect={onSelect} />
 }

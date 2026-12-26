@@ -19,6 +19,7 @@ import { nbaBoardMarket, nbaBoardPath, nbaPropBoard } from '~/utils/nbaPropBoard
 import { nbaSlateDigest, parseSlateDate, slateDateLabel } from '~/utils/nbaSlate'
 import { countPart } from '~/utils/slatePeriod'
 import { boardPlayerOptions, filterBoardMarkets, isFiltering, visibleMarket } from '~/utils/propFilters'
+import { ROW_STEP, withRowLimit } from '~/utils/rowLimit'
 import './nfl-slate.css'
 import './nfl-prop-board.css'
 import './nba-prop-board.css'
@@ -53,7 +54,7 @@ export default function NbaPropBoardPage() {
     const next = new URLSearchParams(params)
     if (requested === null) next.delete('date')
     next.set('market', value)
-    setParams(next)
+    setParams(withRowLimit(next, ROW_STEP))
   }
   return <div className="page-shell nfl-slate nba-prop-board"><div className="page-container is-wide">
     <PageHead title="NBA props" meta={`${slateDateLabel(date)} · ${countPart(gameCount, 'game')}`}
