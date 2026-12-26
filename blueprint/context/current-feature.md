@@ -2,7 +2,7 @@
 
 **From build-plan:** feature 75
 **Build attempt:** 1
-**Status:** approved 2026-12-25; Steps 1 and 2 built
+**Status:** approved 2026-12-25; Steps 1 to 3 built
 **Branch:** `feature/tennis-model-comparison`
 
 ## Goal
@@ -136,6 +136,7 @@ log loss would probably be missed. "Not shown" is not proof that no edge exists.
 
 **Context only, never decisive:** per-tour splits, Brier score, calibration bins,
 the served v3 blend on the same rows, and flat-stake ROI at 3 points or more.
+For Study A, also the same comparisons without March to May 2026 (see Results).
 
 ## Decision table
 
@@ -206,7 +207,7 @@ was too big, so split it.
   - swapping the players gives `1 - p` to 1e-9
   - a zero-offset fit matches scikit-learn's to 1e-4
 
-- [ ] **Step 3 - Inputs and counts.** Add
+- [x] **Step 3 - Inputs and counts.** Add
   `app/backtest/tennis_model_comparison.py` with:
   - Study A rows read from the exported CSV
   - Study B rows from `load_valuebetennis` and `build_cases`, with form and
@@ -217,7 +218,7 @@ was too big, so split it.
     market price, by tour, to show how often v6 matters
 
   Then run the export once from `api/`:
-  `python train_model.py --export-only --csv data/tennis-model-comparison/export.csv`.
+  `python train_model.py --export-only --csv data/tennis-model-comparison/export-best-copy-ranked.csv`.
   Add that folder to `.gitignore`. Record its SHA-256 and the six Valuebetennis
   hashes.
 
@@ -270,7 +271,9 @@ was too big, so split it.
 | `api/app/core/tennis_model_comparison.py` | new: rules and verdict functions |
 | `api/app/core/offset_logistic.py` | new: solver |
 | `api/app/backtest/tennis_model_comparison.py` | new: rows, arms, CLI |
-| `api/tests/test_tennis_model_comparison.py`, `test_offset_logistic.py` | new |
+| `api/tests/test_tennis_model_comparison.py`, `test_tennis_model_comparison_inputs.py`, `test_offset_logistic.py` | new |
+| `api/app/core/tennis_match_repeats.py`, `api/tests/test_tennis_match_repeats.py` | new: which stored copy of a match counts |
+| `api/train_model.py` | export only: drop repeated copies, add player ids |
 | `.gitignore`, `docs/commands.md`, `blueprint/build-plan.md` | one entry each |
 
 **Reused, not copied:** `load_valuebetennis`, `build_cases` and `exclusion`
@@ -283,7 +286,8 @@ and mirroring.
 - No schema change, no stored row, no new dependency.
 - **Inputs, Study A:** v6's features without the five scraped-ELO ones.
 - **Inputs, Study B:** computed ELO (overall and surface), experience, rest days,
-  matches in 10 and 30 days, streak, win rates and head-to-head.
+  matches in 10 and 30 days, streak, win rates and head-to-head. The LightGBM arm
+  also gets tour, surface, Grand Slam, Masters, round code and `best_of`.
 - **Logistic arms** use only inputs that flip sign when players swap. A missing
   difference is 0, and head-to-head percentage is centered on 0.5. Surface,
   round, tier and `best_of` are left out: alone, they cannot favor either player.
@@ -321,3 +325,77 @@ and mirroring.
 
 - **Pre-registration:** `b55d6137` (2026-12-25), before any arm was fitted
   or scored. No verdict yet.
+
+### Step 3 counts (2026-12-25, no result read out)
+
+| Study A window | ATP scored | WTA scored | ATP missing ELO | WTA missing ELO |
+|---|---:|---:|---:|---:|
+| Fit, through 2024 | 7,858 | 7,485 | 653 | 683 |
+| Development, 2025 | 3,963 | 3,832 | 113 | 131 |
+| Verdict, 2026 | 3,939 | 4,109 | 75 | 162 |
+
+| Study B season | ATP scored | WTA scored |
+|---|---:|---:|
+| 2022 | 1,706 | 1,561 |
+| 2023 | 2,327 | 2,149 |
+| 2024 | 1,792 | 1,673 |
+| 2025 | 2,096 | 2,031 |
+| 2026 | 1,311 | 1,314 |
+
+**How often LightGBM can matter:** of 1,340 settled 2026 ATP and WTA matches with
+a pre-start prediction, 353 (26%) had no two-sided moneyline when last predicted
+(ATP 208 of 636, WTA 145 of 704). LightGBM had a number for all 353.
+
+**Input SHA-256**
+
+| File | SHA-256 |
+|---|---|
+| `export-best-copy-ranked.csv` (33,003 rows, 2023-01-01 to 2026-12-13) | `33961ef4afb326d3657accf193c876399710a5c0319004ee45cd68f24231a7ef` |
+| `export-best-copy.csv` (third export, **superseded, never fit**) | `a10b63ab072791f728eea7d827dc1005d91e846cd8aa5c33cf8f6fe0f72eaa9c` |
+| `export-no-repeats.csv` (second export, **superseded, never fit**) | `ca3ef786f791325be7e606aa3c362d62b3d767703bde273e9147156d845957fe` |
+| `export.csv` (first export, **superseded, never fit**) | `3c66b1b984d796196c2a7ccee0d7436158aee9dd7582974352081cb2a46d7242` |
+| Valuebetennis 2021 | `818f722eecdfdfd4f7c1f0020623334755b44678a7a931888fa27e2005d51d34` |
+| Valuebetennis 2022 | `649b349712bbb975bfa5df4229345df44d67309e22bf281496bae5f064212ca8` |
+| Valuebetennis 2023 | `667cd498423a13c05634c42b43c4238803d2356f5b1999d4db3910eaaa98e882` |
+| Valuebetennis 2024 | `19e6252a8019b85afa69c75ab812a96649a1e2dd76db6a947dfc46f4064c1eab` |
+| Valuebetennis 2025 | `08204555cfb8cf0b6dac600bbdc57e109813671aecdc70c39830b636c1d62b3a` |
+| Valuebetennis 2026 | `985a861542c83c31e5b5edea297e2e953699f5a9e17d1c7e134118d8fc8a817c` |
+
+### Repeated matches in the export (Study A)
+
+- **Found:** the first export held 1,229 matches from 2026 that repeat the same
+  two players within one day (271 same day, 958 a day later), nearly all from
+  March to May, and 19 from 2023. A copy dated a day later has the match's own
+  result in its inputs. No model was fitted or scored on that file.
+- **First fix, replaced:** keeping the earlier-dated copy. Of its 1,247 pairs, the
+  kept copy had a finished score in 662 and the dropped one in 1,050; 19 pairs
+  disagreed on the winner and 81 on the surface; and 5 were real rematches. No
+  model was fitted on that export either.
+- **Current rule (approved 2026-12-25):** two rows are one match when the same
+  players start within 12 hours. The copy with a finished score is kept, then the
+  lowest id (`app/core/tennis_match_repeats.py`). `train_model.py --export-only`
+  applies it to the rows and to the history behind every input. It dropped 1,246
+  matches and kept all 5 rematches. The CLI refuses an export that still holds a
+  repeat.
+- **Rankings (approved 2026-12-25):** the kept copies often lack them, which left
+  `d_rank_log` missing in 25.8% of 2026 rows. A missing rank is now taken from the
+  same player in the dropped copy. That filled 1,214 rows, replaced none and
+  changed no other column. 11.2% of 2026 rows still have no value (34% in April).
+- The live app's rule (`not_a_repeat`, merged to `master` in #96) uses the same
+  12-hour window and favors the same feed.
+- **Still there, a known limit:** a name-similarity check found 99 more likely
+  repeats in 2026, a few of them real, separate matches. They sit behind
+  duplicate player records, such as `Roberto Bautista Agut` and
+  `Roberto Bautista-Agut`. That is about 1% of the verdict rows, and every arm
+  sees the same rows, so fuzzy name matching was not added. The context run
+  without March to May shows whether it matters.
+- Study B is not affected: its files hold 2 repeats across all seasons.
+- These checks were read-only and selected no winner or score.
+
+### Known limit: 2026 price-file scores (Study B)
+
+26c's rule drops 38.2% of priced 2026 main-draw matches as not completed,
+against 13% to 19% in 2022-2025, mostly because the last set's score is cut short.
+Among the best-of-3 matches kept, 36.2% went to three sets, against 35% to 36% in
+earlier seasons, so there is no sign of a tilt toward easy wins. The rule stays
+as registered.

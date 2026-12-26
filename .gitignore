@@ -55,6 +55,9 @@ api/data/valuebetennis/
 # football-data.co.uk season CSVs for the 23e soccer backtest; never republished (23a terms rule).
 api/data/football-data/
 
+# Frozen training export for the tennis model comparison (75).
+api/data/tennis-model-comparison/
+
 # Immutable source files and manifests for candidate tennis ELO (41b).
 api/data/tennismylife-elo/
 

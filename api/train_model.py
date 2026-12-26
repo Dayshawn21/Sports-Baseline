@@ -112,6 +112,7 @@ WITH match_data AS (
     SELECT
         m.id AS match_id,
         m.match_date,
+        m.start_utc,
         m.tour,
         m.surface,
         m.tournament,
@@ -130,9 +131,9 @@ WITH match_data AS (
     WHERE m.status = 'completed'
       AND m.winner_id IS NOT NULL
       AND m.tour IN ('ATP', 'WTA')
-    ORDER BY m.match_date
 )
-SELECT * FROM match_data;
+SELECT * FROM match_data
+ORDER BY match_date, match_id;
 """
 
 ELO_SQL = """
@@ -197,10 +198,10 @@ LIMIT 20;
 
 
 ALL_MATCHES_SQL = """
-SELECT match_date, p1_id, p2_id, winner_id, surface
+SELECT match_date, p1_id, p2_id, winner_id, surface, id, start_utc, score, best_of
 FROM matches
 WHERE status = 'completed' AND winner_id IS NOT NULL
-ORDER BY match_date;
+ORDER BY match_date, id;
 """
 
 ALL_ELO_SQL = """
@@ -238,6 +239,8 @@ async def export_training_data(output_path: Path) -> pd.DataFrame:
     reconstruct what they were on an old match date.
     """
     from sqlalchemy import text as sa_text
+    from app.core.tennis_grading import is_completed_score
+    from app.core.tennis_match_repeats import StoredMatch, dropped_copies, rank_or_copy
     from app.db.pool import SessionLocal
     from app.ml.asof_features import HistoryIndex, h2h_win_pct
     from app.ml.elo_history import EloIndex
@@ -255,6 +258,20 @@ async def export_training_data(output_path: Path) -> pd.DataFrame:
         elo_rows = (await db.execute(sa_text(ALL_ELO_SQL))).fetchall()
 
     logger.info("Found %d completed ATP/WTA matches", len(matches))
+    # A match stored twice a day apart would find its own result in its history. One set of
+    # ids covers both lists, because the copies can sit under different tour labels.
+    stored, stored_history = len(matches), len(history_rows)
+    copies = dropped_copies(
+        StoredMatch(r.id, r.start_utc, r.p1_id, r.p2_id, is_completed_score(r.score, r.best_of or 3))
+        for r in history_rows
+    )
+    dropped = {match_id for ids in copies.values() for match_id in ids}
+    # The feed with the better scores stores no rankings, so the dropped copy supplies them.
+    ranks = {m.match_id: {m.p1_id: m.p1_rank, m.p2_id: m.p2_rank} for m in matches if m.match_id in dropped}
+    matches = [m for m in matches if m.match_id not in dropped]
+    history_rows = [tuple(r)[:5] for r in history_rows if r.id not in dropped]
+    logger.info("Dropped repeated copies: %d matches, %d history rows",
+                stored - len(matches), stored_history - len(history_rows))
     logger.info("Building history index from %d completed matches", len(history_rows))
     index = HistoryIndex(history_rows)
     # Scraped ELO only reaches back to 2026, so most backfilled matches have none.
@@ -297,8 +314,12 @@ async def export_training_data(output_path: Path) -> pd.DataFrame:
         feat["d_surface_elo_computed"] = (cs1 - cs2) if (cs1 is not None and cs2 is not None) else None
 
         # ── Static context ───────────────────────────────────────────────────
-        if m["p1_rank"] and m["p2_rank"] and m["p1_rank"] > 0 and m["p2_rank"] > 0:
-            feat["d_rank_log"] = math.log(m["p2_rank"]) - math.log(m["p1_rank"])
+        copy_ranks = [ranks[i] for i in copies.get(int(m["match_id"]), []) if i in ranks]
+        # A missing rank turns into NaN once pandas holds the column.
+        p1_rank = rank_or_copy(m["p1_rank"] if pd.notna(m["p1_rank"]) else None, p1_id, copy_ranks)
+        p2_rank = rank_or_copy(m["p2_rank"] if pd.notna(m["p2_rank"]) else None, p2_id, copy_ranks)
+        if p1_rank and p2_rank and p1_rank > 0 and p2_rank > 0:
+            feat["d_rank_log"] = math.log(p2_rank) - math.log(p1_rank)
         else:
             feat["d_rank_log"] = None
 
@@ -343,6 +364,8 @@ async def export_training_data(output_path: Path) -> pd.DataFrame:
 
         feat["match_id"] = int(m["match_id"])
         feat["match_date"] = match_date
+        feat["start_utc"] = m["start_utc"]
+        feat["p1_id"], feat["p2_id"] = p1_id, p2_id
         feat["tour"] = m["tour"]
         feat["label"] = 1.0 if m["winner_id"] == p1_id else 0.0
         rows.append(feat)
