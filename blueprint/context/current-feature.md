@@ -2,8 +2,8 @@
 
 **From build-plan:** feature 75
 **Build attempt:** 1
-**Status:** approved 2026-12-25; Steps 1 to 5 done, both studies
-scored on 2026; the write-up (Step 6) is left
+**Status:** approved 2026-12-25; all steps done, both studies
+scored on 2026; awaiting review and merge
 **Branch:** `feature/tennis-model-comparison`
 
 ## Goal
@@ -263,7 +263,7 @@ was too big, so split it.
     recorded under Results
   - a table states each rule's result and the follow-up from `follow_up`
 
-- [ ] **Step 6 - Write-up.** Add the commands, data sources, read history and
+- [x] **Step 6 - Write-up.** Add the commands, data sources, read history and
   verdict to `docs/commands.md`. Update the LightGBM passages in the local
   interview guide if it exists on this machine.
 

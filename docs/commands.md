@@ -171,6 +171,34 @@ per command; read this file before running, scheduling or changing one.
   `ensemble-v3+lgbm-v6`, `CHALLENGER` `ensemble-v3+lgbm-none`); a version
   change interrupts the slice. The first `--score` run per slice needs a
   separate yes in chat. Needs migration `0054`.
+- Tennis model comparison (75): `python -m app.backtest.tennis_model_comparison
+  [--count | --count-unpriced | --dev-a | --dev-b | --verdict-a | --verdict-b]
+  [--data-dir DIR] [--export CSV]`. Offline; it never changes what is served.
+  Rules are pre-registered in `app/core/tennis_model_comparison.py` (commit
+  `b55d6137`). **Both 2026 runs are spent (2026-12-25). Never rerun them, even
+  from a checkout without the saved `verdict-*.txt` files;** a new idea needs its
+  own pre-registration and newer matches.
+  - **No price (Study A), n = 8,048:** logistic regression was as good as the
+    LightGBM recipe (-0.0007 +/- 0.0007 log loss, margin 0.005). Both beat ELO
+    alone, by 0.0193 and 0.0186. Follow-up: replace LightGBM with logistic for
+    matches with no odds, in its own spec. Not shown: that logistic is better, or
+    how the served v6 files compare, since both arms were refitted without
+    rankings.
+  - **Against the close (Study B), n = 2,625:** LightGBM starting from the
+    Pinnacle close was not shown to beat it (-0.0007 +/- 0.0006, needing 2.24
+    SE). A small edge is not ruled out. The logistic version failed in
+    development and was not scored.
+  - **Read before:** 2023 to 2025 was already spent by 26c, 26d and 66a, and 66a
+    had read 2026 matches through 2026-09-30. A 2026 pass makes a candidate, not
+    an adoption.
+  - **Data:** a `train_model.py --export-only` CSV from the app database (read
+    only) and the Valuebetennis files 26c uses (CC BY 4.0). `--count-unpriced`
+    reads the database; the other modes read files.
+- **Tennis rankings are not point in time before late August 2026.** `matches`
+  holds a later ranking for older matches, so `d_rank_log` leaks results into any
+  model trained or tested on them. The served v6 models were trained with it.
+- `train_model.py --export-only` counts a match that two feeds both stored once:
+  same players, starts within 12 hours, the copy with a finished score kept.
 - Tennis prop adoption (48g): `python -m app.ingest.tennis_prop_adoption
   [--version props-v3] [--as-of YYYY-MM-DD] [--dry-run]`. Runs the 48e check
   the same way and stores only the adopted slice keys and counts (no hit
