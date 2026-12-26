@@ -24,7 +24,7 @@ from app.core.tennis_elo import (
     TennisEloContractError, TennisEloMatch, TennisEloReplay, normalize_identities, parse_amendments,
     parse_identity_registry, parse_row, resolve_identity,
 )
-from app.core.tennismylife import PlayerNameIndex, resolve_name
+from app.core.tennismylife import LOCAL_TOURS, PlayerNameIndex, resolve_name
 from app.db.pool import SessionLocal
 from app.ingest.log_config import configure_ingest_logging
 from app.ingest.tennismylife import _retryable
@@ -243,10 +243,6 @@ def collect_matches(
         if file_rows == 0 and "ongoing" not in file.source.path:
             raise TennisEloContractError(f"Empty required annual file: {file.source.path}")
     return list(unique.values()), counts
-
-
-# Men first seen in a Challenger draw keep that label on their player row.
-LOCAL_TOURS: dict[Namespace, tuple[str, ...]] = {"ATP": ("ATP", "CHALLENGER"), "WTA": ("WTA",)}
 
 
 def _local_ids(index: PlayerNameIndex, name: str, namespace: Namespace) -> set[int]:

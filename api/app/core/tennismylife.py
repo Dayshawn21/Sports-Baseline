@@ -42,10 +42,17 @@ class PlayerNameIndex:
     aliases: Mapping[str, int]
 
 
+# Men first seen in a Challenger draw keep that label on their player row.
+LOCAL_TOURS: Mapping[str, tuple[str, ...]] = {"ATP": ("ATP", "CHALLENGER"), "WTA": ("WTA",)}
+
+
 def resolve_name(index: PlayerNameIndex, name_norm: str, tour: str) -> int | None:
-    """Resolve a normalized name by tour, then by globally unique alias."""
-    player_id = index.canonical.get((name_norm, tour.upper()))
-    return player_id if player_id is not None else index.aliases.get(name_norm)
+    """Resolve a normalized name by the tour's local labels, then by globally unique alias."""
+    for label in LOCAL_TOURS[tour.upper()]:
+        player_id = index.canonical.get((name_norm, label))
+        if player_id is not None:
+            return player_id
+    return index.aliases.get(name_norm)
 
 
 def _optional_int(value: str | None) -> int | None:

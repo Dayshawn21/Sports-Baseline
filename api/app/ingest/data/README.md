@@ -109,7 +109,8 @@ From v5, an `ATP` provider identity links to local rows labelled `ATP` or
 v4 those men never got a candidate rating. `WTA` links to `WTA` rows only. An
 exact name wins over an alias, and one name held by two local rows is a
 conflict. The experiment pins do not hash this code, so changing it needs a new
-identity version and a new experiment.
+identity version and a new experiment. The labels are `LOCAL_TOURS` in
+`app/core/tennismylife.py`, shared with the box-score ingest.
 
 ## Local overrides
 
