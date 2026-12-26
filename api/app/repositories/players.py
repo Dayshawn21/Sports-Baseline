@@ -42,6 +42,39 @@ KNOWN_NAME_NORM_ALIASES = {
     "anastasiia sobolieva": "anastasiya soboleva",
     "jasmin ortenzi": "jazmin ortenzi",
     "marvin moeller": "marvin moller",  # Möller
+    # Stored for the same completed matches by Sofascore and livetennis. Each maps
+    # to the spelling TennisAbstract's Elo feed writes to, where it has one.
+    # Hyphens
+    "carol young-suh lee": "carol young suh lee",
+    "carol youngsuh lee": "carol young suh lee",
+    "chun-hsin tseng": "chun hsin tseng",
+    "diego dedura-palomero": "diego dedura palomero",
+    "pablo carreno-busta": "pablo carreno busta",
+    "roberto bautista-agut": "roberto bautista agut",
+    # Reordered name parts
+    "arias valentina mediorreal": "valentina mediorreal arias",
+    "cid maria garcia": "maria garcia cid",
+    "gabriela elena ruse": "elena-gabriela ruse",
+    "kaur karman thandi": "karman kaur thandi",
+    "nicole huergo fossa": "nicole fossa huergo",
+    "peeters anouck vrancken": "anouck vrancken peeters",
+    "tomas vera barrios": "tomas barrios vera",
+    "yunchaokete bu": "bu yunchaokete",
+    # Extra or dropped names
+    "carlota lujan jecalo": "carlota lujan",
+    "daniel merida": "daniel merida aguilar",
+    "daniel salazar martinez": "daniel salazar",
+    "diego dedura": "diego dedura palomero",
+    "guiomar maristany": "guiomar maristany zuleta de reales",
+    "irene burillo": "irene burillo escorihuela",
+    "maria carle": "maria lourdes carle",
+    "miriam bulgaru": "miriam bianca bulgaru",
+    "nicolas villalon valdes": "nicolas villalon",
+    "tiantsoa rakotomanga rajaonah": "tiantsoa sarah rakotomanga rajaonah",
+    # First-name spellings
+    "nadiya kolb": "nadiia kolb",
+    "sarah saito": "sara saito",
+    "yara bartashevich": "yaroslava bartashevich",
 }
 
 def normalize_name(name: str) -> str:
