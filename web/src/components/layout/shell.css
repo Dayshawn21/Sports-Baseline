@@ -118,6 +118,12 @@
   font: 400 14px var(--font-body);
 }
 
+.app-sidebar__scope {
+  margin-left: auto;
+  color: var(--text-muted);
+  font: 400 12px var(--font-body);
+}
+
 .app-sidebar__item:hover {
   color: var(--text-primary);
 }

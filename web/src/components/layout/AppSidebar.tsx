@@ -29,6 +29,7 @@ export default function AppSidebar({ nav, pathname }: { nav: ShellNav, pathname:
                 title={shortcut ? `${section.label} (${shortcut})` : undefined}
               >
                 {section.label}
+                {section.sport && <span className="app-sidebar__scope">{section.sport}</span>}
               </Link>
             )
           })}
@@ -45,6 +46,7 @@ export default function AppSidebar({ nav, pathname }: { nav: ShellNav, pathname:
               title={`${sport.label} (${index + 1})`}
             >
               {sport.label}
+              {sport.scope && <span className="app-sidebar__scope">{sport.scope}</span>}
             </Link>
           ))}
         </nav>

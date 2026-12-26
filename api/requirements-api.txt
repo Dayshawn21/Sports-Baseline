@@ -35,3 +35,6 @@ tenacity==9.0.0
 
 # Ask Lineform
 anthropic==2.3.0
+
+# Error tracking (74); off unless SENTRY_DSN is set
+sentry-sdk==2.77.0

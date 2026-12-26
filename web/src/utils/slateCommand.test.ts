@@ -35,17 +35,17 @@ function row(input: Partial<SlateCommandRowInput> = {}) {
 
 describe('slateCommandPlaceholder', () => {
   it('names each sport event: a tennis match, a team sport game', () => {
-    expect(slateCommandPlaceholder('/tennis', true)).toBe('Jump to a match or player...')
-    expect(slateCommandPlaceholder('/nfl', true)).toBe('Jump to a game or player...')
-    expect(slateCommandPlaceholder('/nba', true)).toBe('Jump to a game or player...')
-    expect(slateCommandPlaceholder('/nhl', true)).toBe('Search teams or games...')
-    expect(slateCommandPlaceholder('/soccer', true)).toBe('Search teams or matches...')
+    expect(slateCommandPlaceholder('/tennis', true)).toBe('Find a match or player')
+    expect(slateCommandPlaceholder('/nfl', true)).toBe('Find a game or player')
+    expect(slateCommandPlaceholder('/nba', true)).toBe('Find a game or player')
+    expect(slateCommandPlaceholder('/nhl', true)).toBe('Find a team or game')
+    expect(slateCommandPlaceholder('/soccer', true)).toBe('Find a team or match')
   })
 
-  it('offers another event off the slate, and says when search is loading', () => {
-    expect(slateCommandPlaceholder('/nfl/game/12', true)).toBe('Jump to another game or player...')
-    expect(slateCommandPlaceholder('/tennis/match/9', true)).toBe('Jump to another match or player...')
-    expect(slateCommandPlaceholder('/nfl', false)).toBe('Slate search loading...')
+  it('keeps the same hint on a game page, and says when search is loading', () => {
+    expect(slateCommandPlaceholder('/nfl/game/12', true)).toBe('Find a game or player')
+    expect(slateCommandPlaceholder('/tennis/match/9', true)).toBe('Find a match or player')
+    expect(slateCommandPlaceholder('/nfl', false)).toBe('Search loading...')
   })
 })
 

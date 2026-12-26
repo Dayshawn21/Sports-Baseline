@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     database_url: str
     api_title: str = "Lineform"
     api_env: str = "dev"
+    # Error tracking stays off unless a DSN is set (74).
+    sentry_dsn: str = ""
+    # Set by Render on every deploy; tags Sentry events with the running commit.
+    render_git_commit: str = ""
     odds_api_key: str = ""
     the_odds_api_key: str = ""
     # Odds-API.io's free plan allows two books; Bet365 went paid-only on 2026-10-26.

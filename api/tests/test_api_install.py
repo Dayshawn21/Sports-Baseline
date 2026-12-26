@@ -27,7 +27,7 @@ def test_the_hosted_install_leaves_out_scikit_learn_and_dev_tools():
     assert "scikit-learn" not in hosted
     assert "pytest" not in hosted
     assert "ruff" not in hosted
-    assert {"fastapi", "lightgbm", "joblib", "pandas"} <= hosted
+    assert {"fastapi", "lightgbm", "joblib", "pandas", "sentry-sdk"} <= hosted
 
 
 def test_the_full_install_is_the_hosted_one_plus_the_extras():
