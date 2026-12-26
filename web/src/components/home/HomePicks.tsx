@@ -1,8 +1,7 @@
 import { memo } from 'react'
 import { Link } from 'react-router-dom'
 import { ValidatedTag } from '~/components/props/PropRows'
-import type { HomeStatus } from '~/utils/home'
-import type { HomePick } from '~/utils/homeToday'
+import type { HomePick, HomePicksView } from '~/utils/homeToday'
 import './home.css'
 
 function PickCard({ pick }: { pick: HomePick }) {
@@ -11,7 +10,7 @@ function PickCard({ pick }: { pick: HomePick }) {
   return <article className="home-pick">
     <div className="home-pick__top">
       <ValidatedTag />
-      {pick.tour && <span className="home-pick__tag">{pick.tour}</span>}
+      {pick.tag && <span className="home-pick__tag">{pick.tag}</span>}
       <span className="home-pick__time">{pick.when}</span>
     </div>
     <div>
@@ -27,8 +26,11 @@ function PickCard({ pick }: { pick: HomePick }) {
 }
 
 /** Only lines whose slice passed its pre-registered check; an empty list says so rather than filling the space. */
-export const HomePicks = memo(function HomePicks({ picks, status }: { picks: HomePick[], status: HomeStatus }) {
-  if (picks.length > 0) return <div className="home-picks">{picks.map(pick => <PickCard key={pick.key} pick={pick} />)}</div>
+export const HomePicks = memo(function HomePicks({ view: { cards, links, status } }: { view: HomePicksView }) {
+  if (cards.length > 0) return <>
+    <div className="home-picks">{cards.map(pick => <PickCard key={pick.key} pick={pick} />)}</div>
+    {links.length > 0 && <p className="home-picks__more">{links.map(link => <Link key={link.path} to={link.path}>{link.label} <span aria-hidden="true">→</span></Link>)}</p>}
+  </>
   const text = status === 'loading' ? 'Loading validated picks'
     : status === 'error' ? 'Validated picks could not load. The slates below still work.'
       : 'No validated picks right now. Lineform compares its models with sportsbook odds and prop lines. A pick turns green and shows here only after its type of bet passes a test on live games; gray numbers are for reference only.'

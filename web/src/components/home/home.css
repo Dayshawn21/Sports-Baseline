@@ -400,7 +400,7 @@
 /* Validated picks (docs/design/lineform.html, Today): the one place the home page uses green. */
 .home-picks {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 14px;
 }
 
@@ -478,6 +478,7 @@
 .home-pick__foot b {
   color: var(--text-primary);
   font: 600 18px var(--font-num);
+  white-space: nowrap;
 }
 
 .home-pick__foot .is-margin {
@@ -488,6 +489,24 @@
 .home-pick__foot .is-margin b {
   color: var(--positive);
   font-weight: 700;
+}
+
+.home-picks__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 8px 0 0;
+}
+
+.home-picks__more a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--text-primary);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .home-picks__empty {

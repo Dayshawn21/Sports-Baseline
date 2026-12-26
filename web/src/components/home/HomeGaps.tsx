@@ -107,7 +107,7 @@ function Body({ body, selected }: { body: GapsBody, selected: GapTabKey }) {
     {body.rows.length > 0 && <p className="home-gaps__footer">
       Gap is model minus line in the stat&apos;s units. Each sport orders its rows by the percentage beside it; NFL lists lines with 8+ games of history first.
     </p>}
-    {selected === 'all' && <p className="home-gaps__footer">NHL props have no projection, so it has no gap rows; see its tab for next games.</p>}
+    {selected === 'all' && <p className="home-gaps__footer">NHL gaps are shown on the NHL props board; its tab here lists next games.</p>}
     {body.footer && <Footer footer={body.footer} />}
   </>
 }

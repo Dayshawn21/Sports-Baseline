@@ -157,6 +157,39 @@ class NhlLineOnlyPropsResponse(_CamelModel):
     projections: list[NhlMarketProjectionSchema]
 
 
+class NhlAdoptedPickSchema(_CamelModel):
+    """A line whose slice the forward check adopted, so it may be shown as a pick (56e)."""
+
+    # Names one of the game's lines; sent beside them so the rest do not each carry a null.
+    provider_prop_id: str
+    side: Literal["over", "under"]
+    probability: float
+    break_even: float
+    # Probability minus break-even, the order picks are shown in.
+    margin: float
+
+
+class NhlValidatedPickSchema(NhlAdoptedPickSchema):
+    """One pick with the line and game it belongs to."""
+
+    game_id: int
+    away_team: str
+    home_team: str
+    start_utc: AwareDatetime
+    player_id: int
+    player_name: str
+    market: NhlLineOnlyMarket
+    odds_type: Literal["standard", "demon", "goblin"]
+    line: float
+
+
+class NhlValidatedPropsResponse(_CamelModel):
+    date: dt.date
+    model_version: str
+    over_probability_version: str | None
+    picks: list[NhlValidatedPickSchema]
+
+
 class NhlPropBoardGameSchema(_CamelModel):
     game_id: int
     away_team: str
@@ -165,6 +198,7 @@ class NhlPropBoardGameSchema(_CamelModel):
     status: str
     lines: list[NhlLineOnlyLineSchema]
     projections: list[NhlMarketProjectionSchema]
+    adopted_picks: list[NhlAdoptedPickSchema] = Field(default_factory=list)
 
 
 class NhlPropBoardResponse(_CamelModel):

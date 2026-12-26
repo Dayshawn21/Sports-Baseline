@@ -11,7 +11,7 @@ from app.core.production_settings import is_production
 from app.db.pool import get_db
 from app.schemas.nhl import (
     NhlGameDetailResponse, NhlLineOnlyPropsResponse, NhlModelRankingResponse, NhlPlayerPropsResponse,
-    NhlProjectionHistoryResponse, NhlPropBoardResponse, NhlSlateResponse,
+    NhlProjectionHistoryResponse, NhlPropBoardResponse, NhlSlateResponse, NhlValidatedPropsResponse,
 )
 from app.season_query import optional_model_season
 from app.services.nhl import ranking_snapshot, track_record
@@ -19,7 +19,7 @@ from app.services.nhl.game_detail import build_game_detail
 from app.services.nhl.line_only_props import build_line_only_props
 from app.services.nhl.player_props import build_player_props
 from app.services.nhl.projection_history import build_projection_history
-from app.services.nhl.prop_board_cache import cached_prop_board_json
+from app.services.nhl.prop_board_cache import cached_prop_board_json, cached_validated_props_json
 from app.services.nhl.slate import cached_slate
 
 router = APIRouter()
@@ -38,6 +38,14 @@ async def get_prop_board(date: dt.date | None = None, db: AsyncSession = Depends
     body = await cached_prop_board_json(db, date, today)
     if body is None:
         raise HTTPException(status_code=503, detail="The NHL prop board is unavailable; try again shortly")
+    return Response(content=body, media_type="application/json")
+
+
+@router.get("/props/validated", response_model=NhlValidatedPropsResponse)
+async def get_validated_props(db: AsyncSession = Depends(get_db)) -> Response:
+    body = await cached_validated_props_json(db, dt.datetime.now(dt.timezone.utc).astimezone(EASTERN).date())
+    if body is None:
+        raise HTTPException(status_code=503, detail="NHL validated picks are unavailable; try again shortly")
     return Response(content=body, media_type="application/json")
 
 

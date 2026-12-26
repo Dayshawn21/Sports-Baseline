@@ -3,7 +3,13 @@
 Feature 45e adds an NHL slate and game page using stored schedule, odds and
 PrizePicks observations. The pages are implemented and verified locally;
 deployment and GitHub workflow acceptance have not been verified in this work.
-There are no NHL projections, edges, picks, grading or player-detail routes.
+
+Later features added what 45e left out: a gray `nhl-reference-v1` projection and
+gap in every market that has one, P(over) in four markets, player pages, and a
+forward ranking check with its own Model page. Since 56e, a PrizePicks line whose
+slice that check adopted is shown as a validated pick on the props board and on
+Today. Everything else NHL serves is still gray reference, including the slate,
+game and player pages.
 
 Feature 45f extends both pages with stored ESPN injuries and starting goalies;
 see [NHL context](nhl-context.md) for source, temporal and operating rules.
@@ -19,9 +25,10 @@ The SPA uses hash routes:
 
 - `/#/nhl?date=2026-10-23`: dated slate, team/game search and game links.
 - `/#/nhl/game/57029`: matchup and Player Props tabs; Player Props opens first.
-- `/#/nhl/board?date=2026-10-24&market=points`: the Props view (56a), one date's stored
-  PrizePicks lines for one market, ordered by puck drop then player and never
-  ranked. Line-only: no projection, gap, probability or pick.
+- `/#/nhl/props?date=2026-10-24&market=points`: the Props view, one date's stored
+  PrizePicks lines for one market with the reference projection, gap and P(over).
+  Rows with a validated pick lead by margin until puck drop; the rest follow puck
+  drop then player and are not ranked.
 - `/#/how-it-works`: NHL coverage and limitations alongside the other sports.
 
 Run the API and web dev commands in `AGENTS.md`. The usual web origin is
@@ -36,7 +43,8 @@ to display; NHL context additionally requires migration 0050 as above.
 | `GET /nhl/slate?date=YYYY-MM-DD` | Selected date, nearest previous/next served date, games and markets |
 | `GET /nhl/games/{game_id}` | Same game fields as the slate, plus line history |
 | `GET /nhl/games/{game_id}/line-only-props` | Game ID and eligible stored offerings |
-| `GET /nhl/props?date=YYYY-MM-DD` | The prop board: the slate's date selection and previous/next dates, each served game with its line-only offerings (identical to that game's endpoint) |
+| `GET /nhl/props?date=YYYY-MM-DD` | The prop board: the slate's date selection and previous/next dates, each served game with its line-only offerings (identical to that game's endpoint) and its `adoptedPicks` |
+| `GET /nhl/props/validated` | The default date's adopted picks alone, largest margin first; an empty list when nothing qualifies |
 
 For example, `curl.exe http://127.0.0.1:8000/nhl/slate?date=2026-10-23`.
 Responses use camelCase fields and aware timestamps. Missing, wrong-sport or
@@ -79,8 +87,24 @@ not replaced with a player's current roster team.
 The twelve markets are Points, Goals, Assists, Shots On Goal, Goalie Saves,
 Blocked Shots, Hits, Faceoffs Won, Time On Ice, Power Play Points, Goals Allowed
 and Plus/Minus. Time On Ice lines stay in provider minutes; box scores store
-seconds. No conversion to a projected result is performed. All offerings use
-neutral gray styling, with no recommendation sorting or player evidence links.
+seconds. Offerings use neutral gray styling; only an adopted pick is green.
+
+### Adopted picks (56e)
+
+`adoptedPicks` names lines by `providerPropId` with the side, probability,
+break-even and margin. A line is one only when all of these hold:
+
+- Its slice (payout and side) reads `adopt` in the stored `nhl_model_ranking`
+  row for that season, under the served model version, P(over) version and rule.
+  A missing or untrusted row logs a warning and means no picks; the check is
+  never graded on request.
+- The game is a regular-season game still to start, and the line has a P(over)
+  at least 3 points above the payout's break-even.
+- It is the best rung of that player's ladder for the market and payout, and
+  PrizePicks still offers it. A weaker rung never replaces a withdrawn one.
+
+The break-even assumes a goblin leg pays 1.32x; PrizePicks does not publish leg
+payouts.
 
 ## Freshness, coverage and request cost
 
@@ -151,5 +175,4 @@ Existing Vite chunk-size and Starlette/AnyIO deprecation warnings remain;
 
 To review manually, open the dated slate, search for Montreal or Tampa, open a
 game, switch tabs, inspect source timestamps and Time On Ice units, then repeat
-at phone width. Try an empty date and historical game as above. NHL navigation
-offers only Slate; existing tennis, NFL and NBA routes remain available.
+at phone width. Try an empty date and historical game as above.

@@ -37,6 +37,32 @@ describe('nhlRowValues', () => {
   })
 })
 
+describe('nhlRowValues with adopted picks', () => {
+  const lines = [line(), line({ providerPropId: 'b', oddsType: 'goblin', line: 1.5 }), line({ providerPropId: 'c', oddsType: 'demon', line: 1.5 })]
+  const picked = { providerPropId: 'b', oddsType: 'goblin' as const, line: 1.5, side: 'over' as const, probability: 0.8857, breakEven: 0.7576, margin: 0.1281 }
+
+  it('marks the picked rung only, with its side, probability and margin', () => {
+    const values = nhlRowValues(row(lines), [picked])
+    expect(values.alts).toEqual([
+      { line: '1.5', type: 'goblin', detail: 'gap +0.6', validated: { side: 'OVER', detail: 'P(over) 88.6% ·\u00a0+12.8\u00a0pts' } },
+      { line: '1.5', type: 'demon', detail: 'gap +0.6' },
+    ])
+    expect(values.standardPick).toBeNull()
+    expect(values).toMatchObject({ standardLine: '2.5', gap: '+0.6', pOver: '58%' })
+  })
+
+  it('puts a standard pick on the standard line, not on a chip', () => {
+    const values = nhlRowValues(row(lines), [{ ...picked, providerPropId: 'a', oddsType: 'standard', line: 2.5, side: 'under', probability: 0.62, margin: 0.0426 }])
+    expect(values.standardPick).toEqual({ side: 'UNDER', detail: 'P(under) 62.0% ·\u00a0+4.3\u00a0pts' })
+    expect(values.alts.some(alt => alt.validated)).toBe(false)
+  })
+
+  it('never puts a pick on another standard line beside the one the row prints', () => {
+    const values = nhlRowValues(row(lines), [{ ...picked, providerPropId: 'z', oddsType: 'standard', line: 3.5 }])
+    expect(values).toMatchObject({ standardLine: '2.5', standardPick: null })
+  })
+})
+
 describe('sharedModelNotes', () => {
   const projection = (value: number | null, flags: NhlProjection['flags']): NhlProjection =>
     ({ modelVersion: 'nhl-reference-v1', value, gamesInSample: 20, gap: null, pOver: null, flags })

@@ -17,15 +17,19 @@ from app.services.nhl.projections import RUNG_FLAGS, ProjectionInputs, line_proj
 _MARKET_ORDER = {market: index for index, market in enumerate(NhlLineOnlyMarket)}
 
 
+def line_team(game: Mapping[str, object], line: Mapping[str, object]) -> str | None:
+    """The provider's team when it is one of the game's; never the player's current roster team."""
+    team = nhl_team_code(cast(str | None, line["team"]))
+    return team if team in (game["home_team"], game["away_team"]) else None
+
+
 def line_only_props(
     game: Mapping[str, object], lines: Sequence[Mapping[str, object]], inputs: ProjectionInputs,
 ) -> NhlLineOnlyPropsResponse:
     parsed: list[NhlLineOnlyLineSchema] = []
     projections: dict[tuple[int, NhlLineOnlyMarket], NhlMarketProjectionSchema] = {}
     for line in lines:
-        team = nhl_team_code(cast(str | None, line["team"]))
-        # Provider team is historical context; never substitute the current roster.
-        team = team if team in (game["home_team"], game["away_team"]) else None
+        team = line_team(game, line)
         market, player_id = NhlLineOnlyMarket(str(line["market"])), int(str(line["player_id"]))
         projection = line_projection(
             market, player_id, float(str(line["line"])), cast(str | None, line["position"]), team, inputs,

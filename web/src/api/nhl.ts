@@ -2,7 +2,7 @@ import client from './client'
 import type { PropRankingRecord } from '~/types/propRanking'
 import type {
   NhlGameDetail, NhlLineOnlyProps, NhlLineOnlyWireProps, NhlPlayerProps, NhlProjectionHistory, NhlPropBoardResponse, NhlPropBoardWireResponse,
-  NhlSlateResponse,
+  NhlSlateResponse, NhlValidatedProps,
 } from '~/types/nhl'
 import { nhlJoinProjections } from '~/utils/nhlLineOnly'
 
@@ -38,6 +38,12 @@ export async function fetchNhlPropBoard(date: string | null): Promise<NhlPropBoa
     ...data,
     games: data.games.map(({ projections, lines, ...game }) => ({ ...game, lines: nhlJoinProjections(lines, projections) })),
   }
+}
+
+/** The default date's adopted picks; the whole board is about 900 KB. */
+export async function fetchNhlValidatedProps(): Promise<NhlValidatedProps> {
+  const { data } = await client.get<NhlValidatedProps>('/nhl/props/validated')
+  return data
 }
 
 /** The current NHL season's ranking check; the API picks the season and 404s when none is loaded. */

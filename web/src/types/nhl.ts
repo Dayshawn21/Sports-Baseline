@@ -157,6 +157,36 @@ export interface NhlLineOnlyProps {
   lines: NhlLineOnlyLine[]
 }
 
+/** A line whose slice the forward check adopted: the only NHL prop line that may turn green (56e). */
+export interface NhlAdoptedPick {
+  providerPropId: string
+  side: 'over' | 'under'
+  probability: number
+  breakEven: number
+  /** Probability minus break-even; the board leads with the largest. */
+  margin: number
+}
+
+/** An adopted pick with its line and game, for a page that does not need the whole board. */
+export interface NhlValidatedPick extends NhlAdoptedPick {
+  gameId: number
+  awayTeam: string
+  homeTeam: string
+  startUtc: string
+  playerId: number
+  playerName: string
+  market: NhlLineOnlyMarket
+  oddsType: NhlLineOnlyLine['oddsType']
+  line: number
+}
+
+export interface NhlValidatedProps {
+  date: string
+  modelVersion: string
+  overProbabilityVersion: string | null
+  picks: NhlValidatedPick[]
+}
+
 export interface NhlPropBoardGame {
   gameId: number
   awayTeam: string
@@ -164,6 +194,8 @@ export interface NhlPropBoardGame {
   startUtc: string | null
   status: string
   lines: NhlLineOnlyLine[]
+  /** Missing from an API older than the picks. */
+  adoptedPicks?: NhlAdoptedPick[]
 }
 
 export interface NhlPropBoardResponse {

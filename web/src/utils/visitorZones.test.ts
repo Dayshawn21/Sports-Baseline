@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NflSlateGame } from '~/types/nfl'
+import type { NhlValidatedProps } from '~/types/nhl'
 
 /** Loads a module as a visitor in `zone` would, whatever zone the machine running the tests is in. */
 async function inZone<T>(zone: string, load: () => Promise<T>): Promise<T> {
@@ -19,6 +20,10 @@ afterEach(() => {
 
 function game(gameId: number, startUtc: string): NflSlateGame {
   return { gameId, startUtc, awayTeam: 'BUF', homeTeam: 'KC', lines: [] } as unknown as NflSlateGame
+}
+
+function nhlPick(startUtc: string): NhlValidatedProps {
+  return { date: '2026-07-15', picks: [{ providerPropId: 'a', market: 'shots_on_goal', line: 0.5, startUtc }] } as unknown as NhlValidatedProps
 }
 
 // 2026 week 5: Sunday 1 PM and 4:25 PM ET, SNF 8:20 PM ET, MNF 8:15 PM ET.
@@ -62,6 +67,7 @@ describe('zone labels across daylight saving', () => {
     ['nbaInjuryTime', async () => (await import('~/utils/nbaInjuries')).nbaInjuryTime(JULY)],
     ['tennis startLabel', async () => (await import('~/utils/tennisPropCards')).startLabel(JULY)],
     ['researchTimestamp', async () => (await import('~/utils/tennisResearch')).researchTimestamp(JULY)],
+    ['nhlValidatedPicks', async () => (await import('~/utils/homeToday')).nhlValidatedPicks(nhlPick(JULY), Date.parse(JULY) - 3_600_000).cards[0].when],
     ['kickoffWindows', async () => (await import('~/utils/nflSlate')).kickoffWindows([game(1, JULY)])[0].title],
   ])('%s labels a July time with the July offset', async (_name, read) => {
     expect(await berlin(read)).toMatch(/8:00 PM GMT\+2$/)

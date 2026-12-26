@@ -42,7 +42,7 @@ it('has a reason for every flag, joins several, and stays silent with none', () 
 it('never uses pick language in the caption or any reason', () => {
   const texts = [NHL_PROJECTION_CAPTION.replace('not a pick', ''), ...ALL_FLAGS.map(flag => nhlProjectionNote(projection({ flags: [flag] })) ?? nhlLineProbabilityNote([flag]) ?? '')]
   for (const text of texts) expect(text).not.toMatch(/\b(pick|bet|edge|value|lock|play)\b/i)
-  expect(NHL_PROJECTION_CAPTION).toContain('not a pick')
+  expect(NHL_PROJECTION_CAPTION).toContain('not a pick on its own')
 })
 
 it('rounds a probability to a whole percent and never prints a rare result as zero or certain', () => {
@@ -70,7 +70,7 @@ it('qualifies only the two markets that tied the plain estimate, without pick la
   expect(nhlProbabilityNote('faceoffs_won')).toBeNull()
   const texts = [NHL_PROBABILITY_CAPTION.replace('not a pick', ''), nhlProbabilityNote('time_on_ice') ?? '']
   for (const text of texts) expect(text).not.toMatch(/\b(pick|bet|edge|value|lock|play)\b/i)
-  expect(NHL_PROBABILITY_CAPTION).toContain('not a pick')
+  expect(NHL_PROBABILITY_CAPTION).toContain('not a pick on its own')
 })
 
 it('keeps the per-line flags out of the projection note and in the line note', () => {
@@ -97,5 +97,6 @@ it('builds the P(over) caption only when a row is covered', () => {
   expect(nhlProbabilityCaption('shots_on_goal', [{ coversProbability: false, standardWholeLine: false }])).toBeNull()
   expect(nhlProbabilityCaption('shots_on_goal', [covered])).toBe(`${NHL_PROBABILITY_CAPTION}. Shown for the standard line only.`)
   expect(nhlProbabilityCaption('shots_on_goal', [covered, whole])).toBe(`${NHL_PROBABILITY_CAPTION}. Shown for the standard line only. ${NHL_WHOLE_LINE_NOTE}`)
+  expect(nhlProbabilityCaption('shots_on_goal', [covered], true)).toBe(`${NHL_PROBABILITY_CAPTION}. Shown for the standard line and any Validated line.`)
   expect(nhlProbabilityCaption('time_on_ice', [covered])).toBe(`${NHL_PROBABILITY_CAPTION}. Shown for the standard line only. ${nhlProbabilityNote('time_on_ice')}`)
 })

@@ -107,8 +107,8 @@ describe('gaps tabs', () => {
 
   it('lists next games for NHL, and says why, with a link to its props board', () => {
     expect(gapsBody('nhl', sports())).toMatchObject({
+      intro: 'NHL gaps are shown on the NHL props board, not in this list. Next games:',
       kind: 'games', games: [{ key: '1' }], footer: { label: 'View all NHL props', path: '/nhl/props' },
-      intro: expect.stringContaining('no gaps to show'),
     })
   })
 

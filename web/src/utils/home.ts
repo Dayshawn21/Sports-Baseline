@@ -59,7 +59,7 @@ export type GapTabKey = 'all' | Sport
 
 const SPORT_TAB_ORDER: Sport[] = ['nfl', 'nba', 'nhl', 'tennis']
 
-/** NHL props have no projection, so it never adds gap rows and never holds up the All tab. */
+/** This list does not carry NHL gaps, so NHL never adds rows and never holds up the All tab. */
 const GAP_SPORTS: Sport[] = ['nfl', 'nba', 'tennis']
 
 export const GAPS_PER_SPORT = 10
@@ -111,7 +111,7 @@ export function gapTabs(sports: HomeSportView[], now: number): HomeGapTab[] {
 }
 
 const GAMES_INTRO: Partial<Record<Sport, string>> = {
-  nhl: 'NHL props are line-only with no model projection, so there are no gaps to show. Next games:',
+  nhl: 'NHL gaps are shown on the NHL props board, not in this list. Next games:',
 }
 
 function footerFor(sport: Sport, view: SportView): GapsFooter {

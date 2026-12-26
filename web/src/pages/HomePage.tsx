@@ -39,7 +39,7 @@ export default function HomePage() {
   return <div className="page-shell"><div className="page-container is-wide">
     <PageHead title="Today" meta={<TodayLine status={todayStatus(home.now, home.refreshedAt)} />} />
     <Heading title="Validated picks" note="passed a test on live games" />
-    <HomePicks picks={home.picks} status={home.picksStatus} />
+    <HomePicks view={home.picks} />
     <div className="home-row">
       <HomeUpNext games={home.upNext} loading={home.sports.some(sport => sport.data.status === 'loading')} />
       <aside className="home-side" aria-labelledby="home-records-title">

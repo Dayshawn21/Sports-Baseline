@@ -208,7 +208,7 @@ export function nbaSource(games: NbaSlateGame[], digest: NbaSlateDigestItem[], d
   })
 }
 
-/** NHL props are line-only with no projection, so it has no gaps to show. */
+/** The home list does not carry NHL gaps; they are on the NHL props board. */
 export function nhlSource(games: NhlSlateGame[], now: number): HomeSource {
   return sourceOf(teamGames('nhl', games), now, {
     gameCount: games.length,
