@@ -267,3 +267,35 @@ forward, never on the 2025 holdout again.
 **Why it matters:** `build_match_detail` reuses `assemble_games`, so every uncached `GET /soccer/matches/{id}` (default rate bucket, no `SerialBuildCache`) reads every final REG match of that season across all five leagues (up to about 1,900 rows at season end) to compute two records the match page deliberately does not display. The spec chose this reuse ("The match detail reuses the slate game, so it carries them too"), and the read is bounded by one season, so this is a lead, not a defect: no timing was measured, and at 512 MB with the default limit it is unlikely to matter.
 **Suggested fix:** None now. If match-page latency shows up, filter `get_final_results` by the match's competition as well as season, or reuse the slate cache's records for that date. No current requirement is lost.
 **Resolution:** Re-examined 2026-12-02 by /audit independent (target 3276f8e7): still a lead with no timing evidence. Also noted: with prices hidden, `build_match_detail` still runs `get_latest_three_way` through `assemble_games` and then drops the market, one more small indexed read per uncached request. Neither changes what is served. Status stays unverified. Re-examined 2026-12-03 by /audit independent (target 87cecb72, 23g1): `get_final_results` filters by season only, so MLS rows now join that read wherever the season numbers coincide (MLS 2026 adds about 510 rows to a 2026-27 European match page, and the reverse). Records stay correct because `team_records` keys on competition; the read grows by roughly a quarter. Still no timing evidence; status stays unverified.
+
+### F-105 [P3] open - With Sentry on, every outgoing request carries Sentry trace headers to third parties
+
+**File:** api/app/core/error_tracking.py:44-54; api/app/main.py:48-54
+**Found:** 2026-12-25 by /audit independent (scope: current; lenses: quality, security, performance, tests)
+**Why it matters:** `sentry_options` never sets `trace_propagation_targets`, and the pinned SDK defaults it to `['.*']`. The auto-enabled httpx integration therefore adds `sentry-trace` and `baggage` to outgoing calls even with tracing off. Reproduced with a fake transport: a GET to another host carried the environment, release commit, DSN public key, org id and trace id. In production that covers Anthropic and Voyage calls. No visitor data or full DSN was in them (a visitor's own `baggage` was not forwarded), so the harm is low, but the spec's list of what leaves the process does not include it.
+**Suggested fix:** Add `trace_propagation_targets: []` to `SentryOptions` and `sentry_options`, with an assertion in `test_error_tracking.py`. No current requirement is lost: nothing downstream reads these headers.
+**Resolution:**
+
+### F-106 [P3] open - A malformed `SENTRY_DSN` stops the API from starting
+
+**File:** api/app/main.py:48; api/app/core/error_tracking.py:43-45
+**Found:** 2026-12-25 by /audit independent (scope: current; lenses: quality, security, performance, tests)
+**Why it matters:** `sentry_sdk.init` raises `BadDsn` on an unparsable value, and `configure_error_tracking()` runs at import. Reproduced with `SENTRY_DSN=not-a-dsn`: `import app.main` fails. The DSN is pasted by hand into the dashboard, so an optional monitoring setting can fail a deploy. The failure is immediate and names the DSN, and only a bad value triggers it.
+**Suggested fix:** Catch `sentry_sdk.utils.BadDsn` around `init`, log an error without the value and continue with tracking off; or keep failing fast and say so in the `docs/commands.md` setup steps. No current requirement is lost.
+**Resolution:**
+
+### F-107 [P3] open - Nothing in the suite exercises the Sentry wiring
+
+**File:** api/app/main.py:38-57; api/tests/test_error_tracking.py:13-49
+**Found:** 2026-12-25 by /audit independent (scope: current; lenses: quality, security, performance, tests)
+**Why it matters:** The tests cover the option values and `scrub_event` on a hand-built event, but no test calls `configure_error_tracking`. Dropping the `integrations=` argument (so 503s report again), or an SDK upgrade that renames an option or adds a new event field, would leave the suite green. Both leaks in the spec's Evidence (frame locals and access-log breadcrumbs) were found only by running the real SDK by hand. The spec chose not to unit-test startup and delivery, so this is a follow-up, not a broken contract.
+**Suggested fix:** Add one test that runs the init with an in-memory transport in a subprocess (as `test_api_install.py` does), then asserts that a 500 reports without marker headers, body or locals and a 503 does not. CI already installs `sentry-sdk` through `requirements.txt`. No current requirement is lost.
+**Resolution:**
+
+### F-108 [P3] open - Database error messages carry bound SQL parameters into events
+
+**File:** api/app/core/error_tracking.py:31-37; api/app/db/pool.py:4-9; docs/commands.md:599-603
+**Found:** 2026-12-25 by /audit independent (scope: current; lenses: quality, security, performance, tests)
+**Why it matters:** SQLAlchemy puts `[parameters: ...]` in a statement error's text, and `scrub_event` keeps exception messages. Reproduced: a marker bound to a failing statement appeared in the event. The values reachable today are low risk: slate dates and ids, an admin route's public `ta_slug`, and a truncated piece of the `search_docs` query's embedding, never the question text. But the docs say request bodies are kept out, and a later query that binds visitor text would leak it with no warning.
+**Suggested fix:** Set `hide_parameters=True` on the engine in `pool.py` (it also cleans the Render log), or state in `AGENTS.md` and `docs/commands.md` that exception messages can hold SQL parameters. The first loses parameter values when debugging; no current requirement is lost.
+**Resolution:**
