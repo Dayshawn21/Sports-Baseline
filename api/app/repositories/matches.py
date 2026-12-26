@@ -314,6 +314,12 @@ async def get_odds_history(
     ]
 
 
+# A new alias can move a stored match's player to another row, and winner_id follows
+# it, so the player ids must too. Odds and predictions are stored by side, so a feed
+# that only swaps the two players keeps the stored sides.
+_SIDES_SWAPPED = "(EXCLUDED.p1_id = matches.p2_id OR EXCLUDED.p2_id = matches.p1_id)"
+
+
 async def upsert_match(
     db: AsyncSession,
     match_key: str,
@@ -353,7 +359,7 @@ async def upsert_match(
             {"lt": livetennis_id, "key": match_key},
         )
     row = await db.execute(
-        text("""
+        text(f"""
             INSERT INTO matches
               (match_key, match_date, start_utc, tour, surface, tournament, round, best_of,
                p1_id, p2_id, p1_rank, p2_rank, sofascore_id, status, winner_id, score, livetennis_id,
@@ -366,6 +372,8 @@ async def upsert_match(
             ON CONFLICT (match_key) DO UPDATE
               SET match_date   = EXCLUDED.match_date,
                   start_utc    = EXCLUDED.start_utc,
+                  p1_id        = CASE WHEN {_SIDES_SWAPPED} THEN EXCLUDED.p2_id ELSE EXCLUDED.p1_id END,
+                  p2_id        = CASE WHEN {_SIDES_SWAPPED} THEN EXCLUDED.p1_id ELSE EXCLUDED.p2_id END,
                   surface      = COALESCE(EXCLUDED.surface, matches.surface),
                   tournament   = COALESCE(EXCLUDED.tournament, matches.tournament),
                   round        = COALESCE(EXCLUDED.round, matches.round),

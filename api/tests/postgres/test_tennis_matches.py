@@ -337,13 +337,13 @@ async def test_without_a_start_time_copies_match_within_one_day(db: AsyncSession
         DAY - timedelta(days=9), DAY - timedelta(days=7)]
 
 
-def _feed_record(match_id: int, start: datetime, status: str = "completed") -> dict:
+def _feed_record(match_id: int, start: datetime, status: str = "completed", p1_name: str = "Ana One") -> dict:
     player = {"ranking": 5, "birthday": None, "tour": "atp"}
     record = livetennis.normalize_match({
         "id": match_id, "tour": "atp", "draw": "singles", "status": status, "surface": "clay",
         "scheduled_time": start.isoformat(), "tournament": "Rome", "round_code": "F", "format": "BO3",
         "winner": 1 if status == "completed" else None, "score": {"games": [[6, 6], [3, 4]]},
-        "players": {"p1": {**player, "id": 901, "name": "Ana One"}, "p2": {**player, "id": 902, "name": "Bea Two"}},
+        "players": {"p1": {**player, "id": 901, "name": p1_name}, "p2": {**player, "id": 902, "name": "Bea Two"}},
     })
     assert record is not None
     return record
@@ -375,3 +375,71 @@ async def test_the_ingest_still_finishes_a_match_it_already_stored(db: AsyncSess
     row = (await db.execute(text("SELECT status, winner_id FROM matches WHERE match_key = 'livetennis:9'"))).one()
     assert tuple(row) == ("completed", ana)
     assert len(await matches.get_completed_results(db)) == 1
+
+
+async def test_the_ingest_files_another_spelling_under_the_stored_player(db: AsyncSession) -> None:
+    barrios = await add_player(db, "Tomas Barrios Vera")
+    bea = await add_player(db, "Bea Two")
+    await add_match(db, "sofascore:1", barrios, bea, status="completed", winner=barrios)
+
+    await _ingest(db, _feed_record(1, START + timedelta(hours=3), p1_name="Tomas Vera Barrios"),
+                  _feed_record(2, START + timedelta(hours=28), p1_name="Tomas Vera Barrios"))
+
+    assert await count(db, "players") == 2
+    assert (await players.resolve_player(db, "Tomas Vera Barrios", "ATP")).id == barrios
+    # One id lets the ingest recognise the first match as already stored.
+    stored = await db.execute(text("SELECT match_key, p1_id FROM matches ORDER BY match_key"))
+    assert [tuple(row) for row in stored] == [("livetennis:2", barrios), ("sofascore:1", barrios)]
+
+
+async def test_an_alias_moves_the_provider_id_off_a_row_stored_under_the_old_spelling(db: AsyncSession) -> None:
+    barrios = await add_player(db, "Tomas Barrios Vera")
+    fork = (await db.execute(text("""
+        INSERT INTO players (name, name_norm, tour, livetennis_id)
+        VALUES ('Tomas Vera Barrios', 'tomas vera barrios', 'ATP', 901) RETURNING id
+    """))).scalar_one()
+
+    await _ingest(db, _feed_record(1, START, p1_name="Tomas Vera Barrios"))
+
+    assert (await players.get_player_by_id(db, fork)).livetennis_id is None
+    assert (await players.get_player_by_id(db, barrios)).livetennis_id == 901
+    assert (await db.execute(text("SELECT p1_id FROM matches"))).scalar_one() == barrios
+
+
+async def test_a_stored_match_follows_a_player_who_now_resolves_to_another_row(db: AsyncSession) -> None:
+    barrios = await add_player(db, "Tomas Barrios Vera")
+    bea = await add_player(db, "Bea Two")
+    fork = (await db.execute(text("""
+        INSERT INTO players (name, name_norm, tour)
+        VALUES ('Tomas Vera Barrios', 'tomas vera barrios', 'ATP') RETURNING id
+    """))).scalar_one()
+    await add_match(db, "livetennis:1", fork, bea)
+
+    await _ingest(db, _feed_record(1, START, p1_name="Tomas Vera Barrios"))
+
+    row = (await db.execute(text("SELECT p1_id, p2_id, winner_id FROM matches"))).one()
+    assert tuple(row) == (barrios, bea, barrios)
+
+
+async def test_a_feed_that_swaps_sides_keeps_the_stored_sides(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    await add_match(db, "k1", ana, bea)
+    await add_match(db, "k1", bea, ana, status="completed", winner=bea)
+
+    # Stored odds and predictions are by side, so the sides must not move under them.
+    row = (await db.execute(text("SELECT p1_id, p2_id, winner_id FROM matches"))).one()
+    assert tuple(row) == (ana, bea, bea)
+
+
+@pytest.mark.parametrize("kept_side", [1, 2])
+async def test_a_swapped_feed_still_moves_a_player_who_now_resolves_to_another_row(
+    db: AsyncSession, kept_side: int,
+) -> None:
+    old, bea = await _pair(db)
+    kept = await add_player(db, "Ana Kept")
+    stored, swapped = ((old, bea), (bea, kept)) if kept_side == 1 else ((bea, old), (kept, bea))
+    await add_match(db, "k1", *stored)
+    await add_match(db, "k1", *swapped, status="completed", winner=kept)
+
+    row = (await db.execute(text("SELECT p1_id, p2_id, winner_id FROM matches"))).one()
+    assert tuple(row) == ((kept, bea, kept) if kept_side == 1 else (bea, kept, kept))
