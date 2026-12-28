@@ -5,6 +5,8 @@ import datetime as dt
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from app.schemas.ask import FindInput, GetSlateInput, GetTopPropsInput
 from app.services.ask import tools
 from app.services.tennis.best_picks_response import PredictionsUnavailable
@@ -128,6 +130,37 @@ def _stub_nba_find(monkeypatch, lines):
     monkeypatch.setattr(tools, "build_nba_slate", slate)
     monkeypatch.setattr(tools.nba_repo, "get_team_players", roster)
     monkeypatch.setattr(tools.nba_repo, "get_date_modelled_lines", modelled)
+
+
+def _stub_nfl_find(monkeypatch):
+    async def week(_db, _now):
+        return 2026, 16
+
+    async def snapshot(_db, _season, _week, _production):
+        games = [
+            {"gameId": game_id, "awayTeam": away, "homeTeam": home, "startUtc": None, "status": "scheduled", "lines": []}
+            for game_id, away, home in ((1, "HOU", "PHI"), (2, "NYJ", "LA"), (3, "NYG", "SF"))
+        ]
+        return json.dumps({"games": games}).encode()
+
+    monkeypatch.setattr(tools.nfl_repo, "get_current_week", week)
+    monkeypatch.setattr(tools, "cached_slate_json", snapshot)
+
+
+@pytest.mark.parametrize("query", ["Eagles", "Philadelphia", "Philadelphia Eagles", "PHI"])
+def test_nfl_find_matches_nickname_city_full_name_and_code(monkeypatch, query):
+    _stub_nfl_find(monkeypatch)
+    result = _run(tools.find, FindInput(sport="nfl", query=query))
+    assert result.data[0]["kind"] == "team"
+    assert "Philadelphia Eagles" in [row["name"] for row in result.data]
+    assert {(row["game_id"], row["url"]) for row in result.data} == {(1, "/nfl/game/1")}
+
+
+def test_nfl_find_returns_both_new_york_teams(monkeypatch):
+    _stub_nfl_find(monkeypatch)
+    result = _run(tools.find, FindInput(sport="nfl", query="New York"))
+    assert [(row["name"], row["game_id"]) for row in result.data] == [("New York Giants", 3), ("New York Jets", 2)]
+    assert "Several matches" in result.note
 
 
 def test_nba_find_reaches_a_rostered_player_without_lines(monkeypatch):

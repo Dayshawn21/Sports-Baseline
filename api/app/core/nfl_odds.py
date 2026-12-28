@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import date
 from math import isfinite
+from string import capwords
 from typing import Mapping
 
 from app.core.game_odds import GameMarket
@@ -12,6 +13,11 @@ from app.core.odds import implied_prob_from_american
 _TEAM_CODES = {
     "arizona cardinals": "ARI", "atlanta falcons": "ATL", "baltimore ravens": "BAL", "buffalo bills": "BUF", "carolina panthers": "CAR", "chicago bears": "CHI", "cincinnati bengals": "CIN", "cleveland browns": "CLE", "dallas cowboys": "DAL", "denver broncos": "DEN", "detroit lions": "DET", "green bay packers": "GB", "houston texans": "HOU", "indianapolis colts": "IND", "jacksonville jaguars": "JAX", "kansas city chiefs": "KC", "las vegas raiders": "LV", "los angeles chargers": "LAC", "los angeles rams": "LA", "miami dolphins": "MIA", "minnesota vikings": "MIN", "new england patriots": "NE", "new orleans saints": "NO", "new york giants": "NYG", "new york jets": "NYJ", "philadelphia eagles": "PHI", "pittsburgh steelers": "PIT", "san francisco 49ers": "SF", "seattle seahawks": "SEA", "tampa bay buccaneers": "TB", "tennessee titans": "TEN", "washington commanders": "WAS",
 }
+_TEAM_NAMES = {code: capwords(name) for name, code in _TEAM_CODES.items()}
+
+
+def team_full_name(code: str) -> str | None:
+    return _TEAM_NAMES.get(code)
 
 
 def provider_team_code(name: object) -> str | None:

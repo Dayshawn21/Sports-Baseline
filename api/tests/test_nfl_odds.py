@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from app.core.nfl_odds import match_scheduled_game, parse_game_markets
+from app.core.nfl_odds import match_scheduled_game, parse_game_markets, provider_team_code, team_full_name
 from app.config import settings
 from app.ingest import game_odds_the_odds_api as runner
 from app.ingest import nfl_odds
@@ -247,3 +247,19 @@ def test_run_checks_the_free_balance_before_the_paid_call(monkeypatch: pytest.Mo
     assert asyncio.run(nfl_odds.run(min_requests_remaining=5)) == {"matched": 1, "skipped": 0, "stored": 3}
     assert requested == ["/sports", "/sports/americanfootball_nfl/odds/"]
     assert stored == ["the_odds_api_us"] * 3
+
+
+NFL_SLATE_CODES = (
+    "ARI ATL BAL BUF CAR CHI CIN CLE DAL DEN DET GB HOU IND JAX KC "
+    "LA LAC LV MIA MIN NE NO NYG NYJ PHI PIT SEA SF TB TEN WAS"
+).split()
+
+
+def test_every_slate_code_has_a_full_name():
+    names = {code: team_full_name(code) for code in NFL_SLATE_CODES}
+    assert len(names) == 32
+    assert all(names.values())
+    assert [provider_team_code(name) for name in names.values()] == NFL_SLATE_CODES
+    assert names["LA"] == "Los Angeles Rams"
+    assert names["SF"] == "San Francisco 49ers"
+    assert team_full_name("XYZ") is None
