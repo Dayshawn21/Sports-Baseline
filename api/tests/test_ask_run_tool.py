@@ -67,3 +67,20 @@ def test_the_system_prompt_names_the_sports_ask_cannot_look_up():
     assert "Never say Lineform does not cover them" in SYSTEM_PROMPT
     for page in ("NHL page", "NHL props page", "Soccer page"):
         assert page in SYSTEM_PROMPT
+
+
+@pytest.mark.parametrize("name", ["get_slate", "get_top_props", "get_game_detail", "get_player", "get_model_track_record", "find"])
+def test_a_sport_with_no_branch_raises_instead_of_answering_with_tennis(monkeypatch, name):
+    async def tennis(*_args, **_kwargs):
+        pytest.fail(f"{name} read tennis data for another sport")
+
+    for reader in ("_tennis_predictions", "best_picks_for", "build_match_detail", "build_tennis_player", "_tennis_record"):
+        monkeypatch.setattr(tools, reader, tennis)
+    # Skips validation, as widening the sport list before adding a branch would.
+    inp = TOOL_INPUTS[name].model_construct(
+        sport="cricket", date=None, week=None, tour=None, market=None, limit=5, season=None, query="Smith",
+        game_id=1, player_id=1,
+    )
+    ctx = tools.ToolContext(db=None, registry=object(), now=NOW, production=True)
+    with pytest.raises(AssertionError, match="cricket"):
+        asyncio.run(tools.EXECUTORS[name](inp, ctx))

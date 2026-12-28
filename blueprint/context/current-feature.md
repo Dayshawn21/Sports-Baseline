@@ -53,7 +53,7 @@ checkpoint commit is your choice per step. `/complete` makes the final commit.
 
 ## Build steps
 
-- [ ] **1. Stop unknown sports falling through to tennis.** In `tools.py`, every tool
+- [x] **1. Stop unknown sports falling through to tennis.** In `tools.py`, every tool
   treats a sport that is not NBA or NFL as tennis, so adding `nhl` first would return
   tennis data under an NHL label. Give tennis its own branch and make any other sport
   an error.

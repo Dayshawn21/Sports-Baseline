@@ -8,6 +8,7 @@ import datetime as dt
 import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
+from typing import assert_never
 from zoneinfo import ZoneInfo
 
 from pydantic import JsonValue, ValidationError
@@ -143,6 +144,8 @@ async def get_slate(inp: GetSlateInput, ctx: ToolContext) -> ToolResult:
         rows, truncated = trim_nfl_slate(games)
         note = None if rows else f"The NFL slate for {season} week {week} is not available yet."
         return _result("get_slate", "nfl", slate_path("nfl", season=season, week=week), ctx, rows, note, truncated)
+    if inp.sport != "tennis":
+        assert_never(inp.sport)
     predictions = await _tennis_predictions(ctx, inp.date)
     if predictions is None:
         return _result("get_slate", "tennis", slate_path("tennis"), ctx, [], "Tennis predictions are unavailable right now.")
@@ -161,6 +164,8 @@ async def get_top_props(inp: GetTopPropsInput, ctx: ToolContext) -> ToolResult:
         rows, truncated = trim_nba_gaps([i.model_dump(mode="json") for i in gaps.items], inp.limit)
         note = None if rows else f"No upcoming NBA modelled lines on {date} (games may have tipped or lines not posted)."
         return _result("get_top_props", "nba", slate_path("nba", date=date), ctx, rows, note, truncated)
+    if inp.sport != "tennis":
+        assert_never(inp.sport)
     picks = await best_picks_for(ctx.db, ctx.registry, inp.date, dt.date.today()) if ctx.registry else None
     if picks is None:
         return _result("get_top_props", "tennis", slate_path("tennis"), ctx, [], "Tennis picks are unavailable right now.")
@@ -228,6 +233,8 @@ async def _find_candidates(inp: FindInput, ctx: ToolContext) -> tuple[list[Candi
                 for line in (lines if isinstance(lines, list) else []) if isinstance(line, dict)
             ]
         return candidates, slate_path("nfl", season=season, week=week)
+    if inp.sport != "tennis":
+        assert_never(inp.sport)
     candidates: list[Candidate] = []
     for p in await _tennis_predictions(ctx, inp.date) or []:
         match_id = int(str(p["match_id"]))
@@ -291,6 +298,8 @@ async def get_game_detail(inp: GetGameDetailInput, ctx: ToolContext) -> ToolResu
             inp.player_id,
         )
         return _result("get_game_detail", "nfl", url, ctx, data, note)
+    if inp.sport != "tennis":
+        assert_never(inp.sport)
     if ctx.registry is None:
         return _result("get_game_detail", "tennis", url, ctx, None, "Tennis match detail is unavailable right now.")
     match = await build_match_detail(ctx.db, ctx.registry, inp.game_id, dt.date.today())
@@ -308,6 +317,8 @@ async def get_player(inp: GetPlayerInput, ctx: ToolContext) -> ToolResult:
         games = await _nfl_week_games(ctx, detail.season, detail.week)
         this_week = [line for game in games for line in nfl_lines(game) if line["player_id"] == inp.player_id]
         return _result("get_player", "nfl", url, ctx, trim_nfl_player(detail.model_dump(mode="json"), this_week))
+    if inp.sport != "tennis":
+        assert_never(inp.sport)
     today = dt.date.today()
     detail = await build_tennis_player(ctx.db, inp.player_id, today)
     if detail is None:
@@ -364,6 +375,8 @@ async def get_model_track_record(inp: GetModelTrackRecordInput, ctx: ToolContext
         return await _nba_record(inp, ctx)
     if inp.sport == "nfl":
         return await _nfl_record(inp, ctx)
+    if inp.sport != "tennis":
+        assert_never(inp.sport)
     return await _tennis_record(inp, ctx)
 
 
