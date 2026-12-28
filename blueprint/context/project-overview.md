@@ -1,6 +1,6 @@
 # Lineform - Project Overview
 
-<!-- blueprint:source-hash 4e733c5f0984e7c261be8e34e6993a2bd7a4ed278246d625017cb65c9f6bd435 -->
+<!-- blueprint:source-hash 4c4ccbf6b862eed860dc64e8529706ff57bb5b9ffe5e47df970fd21f3d1a22c8 -->
 
 > A single-owner sports betting intelligence app (formerly SportApp V2): it ingests
 > tennis, NFL, NBA and NHL schedules, odds, stats and PrizePicks props, models
@@ -106,6 +106,7 @@ admin surface.
   `doc_chunks` with Voyage `voyage-4`; measured 2026-11-29 (recall@4 10/10;
   search 9/10 answer checks at $0.00066 a question; full context 10/10 at
   $0.00132); not enabled in production.
+- [ ] 77 - Ask Lineform NHL answers: games, players, validated picks and record.
 
 **Content analysis:** [x] 46 - `analysis/` notebooks for the Numbers Behind the
 Game account, read-only, own venv, never part of the app.
