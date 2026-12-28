@@ -106,7 +106,7 @@ admin surface.
   `doc_chunks` with Voyage `voyage-4`; measured 2026-11-29 (recall@4 10/10;
   search 9/10 answer checks at $0.00066 a question; full context 10/10 at
   $0.00132); not enabled in production.
-- [ ] 77 - Ask Lineform NHL answers: games, players, validated picks and record.
+- [x] 77 - Ask Lineform NHL answers: games, players, validated picks and record.
 
 **Content analysis:** [x] 46 - `analysis/` notebooks for the Numbers Behind the
 Game account, read-only, own venv, never part of the app.
