@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.tennis_identity import Identity
 from app.core.tennis_player import EloSnapshot, ServeReturnStats
 from app.core.tennismylife import PlayerNameIndex
 
@@ -197,6 +198,29 @@ async def get_player_name_index(db: AsyncSession) -> PlayerNameIndex:
         canonical={(name_norm, tour): player_id for name_norm, tour, player_id in players.fetchall()},
         aliases={name_norm: player_id for name_norm, player_id in aliases.fetchall()},
     )
+
+
+async def get_identities(db: AsyncSession) -> dict[str, Identity]:
+    """Every player by normalized name and alias, with provider id and decided matches per circuit."""
+    rows = await db.execute(text("""
+        WITH decided AS (
+            SELECT side.player_id,
+                   COUNT(*) FILTER (WHERE m.tour = 'ATP') AS atp,
+                   COUNT(*) FILTER (WHERE m.tour = 'WTA') AS wta
+            FROM matches m CROSS JOIN LATERAL (VALUES (m.p1_id), (m.p2_id)) AS side(player_id)
+            WHERE m.status = 'completed' AND m.winner_id IS NOT NULL
+            GROUP BY side.player_id
+        ), names AS (
+            SELECT alias_name_norm AS key, canonical_player_id AS id, 0 AS priority FROM player_aliases
+            UNION ALL
+            SELECT name_norm, id, 1 FROM players
+        )
+        SELECT n.key, p.name_norm, p.livetennis_id, COALESCE(d.atp, 0), COALESCE(d.wta, 0)
+        FROM names n JOIN players p ON p.id = n.id LEFT JOIN decided d ON d.player_id = p.id
+        -- A player's own name comes last, so it wins over another row's alias.
+        ORDER BY n.priority
+    """))
+    return {key: Identity(name, lt_id, atp, wta) for key, name, lt_id, atp, wta in rows.fetchall()}
 
 
 async def upsert_player(

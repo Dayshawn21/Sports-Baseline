@@ -38,6 +38,7 @@ import httpx
 from tenacity import AsyncRetrying, retry_if_not_exception_type, stop_after_attempt, wait_incrementing
 
 from app.core.tennis_format import infer_best_of_or_none
+from app.core.tennis_identity import IdentityBook
 from app.core.tennis_surface_overrides import apply_surface_override
 
 from app.ingest.http_retry import log_retry, wait_retry_after
@@ -763,17 +764,34 @@ async def write_to_db(
 ) -> dict:
     """Upsert players and matches, and optionally refresh H2H. Returns a summary."""
     from app.repositories.matches import is_stored_under_another_key, upsert_h2h, upsert_match
+    from app.repositories.players import get_identities, normalize_name
 
+    identities = IdentityBook(await get_identities(db))
     unmatched: list[tuple[str, str]] = []
     stubs: set[str] = set()
     written = 0
     repeats = 0
+    doubtful = 0
     h2h_written = 0
     h2h_seen: set[tuple[int, int]] = set()
     h2h_blocked = False
 
     for rec in records:
         tour = rec["tour"]
+        # An abbreviated name is not a different person, so it is left to the stub check.
+        sides = [
+            (normalize_name(rec[f"{side}_name"]), None if _is_stub_name(rec[f"{side}_name"]) else rec[f"{side}_lt_id"])
+            for side in ("p1", "p2")
+        ]
+        # Before any player write, which would move a provider id to the wrong person.
+        doubt = identities.doubt(*sides)
+        if doubt:
+            doubtful += 1
+            logger.warning(
+                "Skipped livetennis:%s (%s, %s, %s v %s): %s",
+                rec["match_id"], rec["day"], rec["tournament"], rec["p1_name"], rec["p2_name"], doubt,
+            )
+            continue
         # Player rows take the player-level circuit, not the match's — see
         # normalize_match. The match itself still stores `tour`.
         p1_id = await _resolve_or_create(
@@ -786,6 +804,8 @@ async def write_to_db(
         )
         if p1_id is None or p2_id is None:
             continue  # dry-run, an unresolved stub name, or an unresolvable player
+        for name_norm, lt_id in sides:
+            identities.remember(name_norm, lt_id)
 
         winner_id = None
         if rec["winner_code"] == 1:
@@ -873,6 +893,9 @@ async def write_to_db(
 
     if repeats:
         logger.info("Skipped %d completed match(es) already stored under another key", repeats)
+
+    if doubtful:
+        logger.warning("Skipped %d match(es) that may name the wrong player", doubtful)
 
     if stubs:
         logger.info(
