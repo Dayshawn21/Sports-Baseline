@@ -7,6 +7,7 @@ describe('toolLabel', () => {
     ['get_top_props', 'tennis', 'Reading the tennis prop board'],
     ['get_game_detail', 'nfl', 'Opening the NFL game'],
     ['get_game_detail', 'tennis', 'Opening the tennis match'],
+    ['get_game_detail', 'nhl', 'Opening the NHL game'],
     ['get_player', 'nfl', 'Looking up the NFL player'],
     ['get_model_track_record', 'nba', "Reading the NBA model's track record"],
     ['find', 'nba', 'Searching Lineform'],

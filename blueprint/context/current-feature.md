@@ -77,7 +77,7 @@ checkpoint commit is your choice per step. `/complete` makes the final commit.
   **Done when** tests cover picks present, none, unavailable, a market filter, another
   date and a game that has started since the picks were cached; and `ask.preview` picks
   match the home page's green cards.
-- [ ] **5. Prompt, links and starters.** Update the system prompt and tool descriptions
+- [x] **5. Prompt, links and starters.** Update the system prompt and tool descriptions
   (wording rules below). Allow the new links in `askAnswer.ts` and add three NHL starter
   questions. Replace the `nhl-not-covered` eval with the cases under Testing.
   **Done when** the prompt test covers the NHL pick wording and soccer's page-only

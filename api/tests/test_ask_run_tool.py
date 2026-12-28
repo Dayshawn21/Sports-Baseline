@@ -3,7 +3,7 @@ import datetime as dt
 
 import pytest
 
-from app.schemas.ask import TOOL_INPUTS, tool_definitions
+from app.schemas.ask import TOOL_DESCRIPTIONS, TOOL_INPUTS, tool_definitions
 from app.services.ask import tools
 from app.services.ask.prompt import SYSTEM_PROMPT
 
@@ -62,11 +62,24 @@ def test_the_system_prompt_is_static_and_states_the_signal_rules():
     assert "2026" not in SYSTEM_PROMPT and "{" not in SYSTEM_PROMPT
 
 
-def test_the_system_prompt_names_the_sports_ask_cannot_look_up():
-    assert "Lineform also covers NHL and soccer, but you have no tools for them" in SYSTEM_PROMPT
-    assert "Never say Lineform does not cover them" in SYSTEM_PROMPT
-    for page in ("NHL page", "NHL props page", "Soccer page"):
-        assert page in SYSTEM_PROMPT
+def test_the_system_prompt_names_the_one_sport_ask_cannot_look_up():
+    assert "Your tools cover NBA, NFL, NHL and tennis" in SYSTEM_PROMPT
+    assert "Lineform also covers soccer, but you have no tools for it" in SYSTEM_PROMPT
+    assert "Never say Lineform does not cover it" in SYSTEM_PROMPT and "Soccer page" in SYSTEM_PROMPT
+
+
+def test_the_system_prompt_states_what_an_nhl_pick_is_and_is_not():
+    for rule in (
+        "NHL validated pick", "passed a pre-registered check", "model probability and break-even",
+        "no tier, odds or EV", "not the player or the single pick", "easier line at a lower payout",
+        "Never rank NHL gaps", "never suggest stakes or parlays",
+    ):
+        assert rule in SYSTEM_PROMPT
+
+
+@pytest.mark.parametrize("name", ["get_slate", "get_top_props", "get_player"])
+def test_the_tool_descriptions_offer_nhl(name):
+    assert "NHL" in TOOL_DESCRIPTIONS[name]
 
 
 @pytest.mark.parametrize("name", ["get_slate", "get_top_props", "get_game_detail", "get_player", "get_model_track_record", "find"])

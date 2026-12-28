@@ -146,16 +146,18 @@ SEARCH_TOOL = "search_docs"
 
 TOOL_DESCRIPTIONS: dict[str, str] = {
     "get_slate": (
-        "List the games or matches on one day (NBA, tennis) or one week (NFL): teams or players, start time, "
+        "List the games or matches on one day (NBA, NHL, tennis) or one week (NFL): teams or players, start time, "
         "status and score, market lines, and the model's win probability where it has one. Call this when the "
         "user asks what is on, who is playing, or about the lines for a day or week. Each row has a game_id for "
         "get_game_detail."
     ),
     "get_top_props": (
-        "The model's largest prop gaps for one day, ranked the way the Lineform page ranks them. NBA rows are "
+        "The model's top props for one day, ranked the way the Lineform page ranks them. NBA rows are the largest gaps, "
         "reference projections only (signal reference_only), never picks. Tennis rows are upcoming match-market "
         "best picks with a confidence tier: priced best bets have signal pick, unpriced angles have signal "
-        "reference_only. Tennis PrizePicks player props are never picks and are not listed here. "
+        "reference_only. Tennis PrizePicks player props are never picks and are not listed here. NHL rows are "
+        "today's validated picks only (signal pick), each with its model probability and break-even; other NHL lines "
+        "and gaps are not listed. "
         "Call this when the user asks which props the model likes, the biggest edges, or best plays. NFL is not "
         "supported: say so and offer get_slate instead."
     ),
@@ -166,7 +168,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "a player's props tonight."
     ),
     "get_player": (
-        "One NFL or tennis player's page: recent games or matches, current lines, and record splits. Call this "
+        "One NFL, NHL or tennis player's page: recent games or matches, current lines, and record splits. Call this "
         "when the user asks how a player has been doing. Needs a player_id from find or another tool. NBA has "
         "no player page; use get_game_detail for NBA players."
     ),

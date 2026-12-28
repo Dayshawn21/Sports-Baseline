@@ -6,15 +6,16 @@ const DATE = String.raw`\d{4}-\d{2}-\d{2}`
 // model writes to any other place renders as plain text.
 const INTERNAL_PATHS: readonly RegExp[] = [
   /^\/tennis$/,
-  new RegExp(`^/nba(\\?date=${DATE})?$`),
+  new RegExp(`^/(nba|nhl)(\\?date=${DATE})?$`),
   /^\/nfl(\?season=\d{4}&week=\d{1,2})?$/,
-  /^\/(nba|nfl)\/game\/\d+$/,
+  /^\/(nba|nfl|nhl)\/game\/\d+$/,
   /^\/tennis\/match\/\d+$/,
-  /^\/(nfl|tennis)\/player\/\d+$/,
-  /^\/(nba|nfl|tennis)\/model$/,
+  /^\/(nfl|nhl|tennis)\/player\/\d+$/,
+  /^\/(nba|nfl|nhl|tennis)\/model$/,
   // `board` is the pre-rename spelling an API not yet redeployed still writes; the web redirects it.
   new RegExp(`^/nba/(props|board)(\\?date=${DATE})?$`),
   /^\/tennis\/(props|board)$/,
+  /^\/nhl\/props$/,
 ]
 
 const LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/g

@@ -51,8 +51,14 @@ describe('parseSseChunks', () => {
     expect(parseSseChunks(buffer).events).toEqual([{ type: 'text', delta: 'kept' }])
   })
 
+  it.each(['nba', 'nfl', 'nhl', 'tennis'])('keeps the sport of a %s tool', sport => {
+    expect(parseSseChunks(frame('tool_start', { name: 'find', sport })).events).toEqual([
+      { type: 'tool_start', name: 'find', sport },
+    ])
+  })
+
   it('reads an unknown or missing sport as null', () => {
-    const buffer = frame('tool_start', { name: 'find', sport: 'nhl' }) + frame('tool_start', { name: 'find' })
+    const buffer = frame('tool_start', { name: 'find', sport: 'soccer' }) + frame('tool_start', { name: 'find' })
     expect(parseSseChunks(buffer).events).toEqual([
       { type: 'tool_start', name: 'find', sport: null },
       { type: 'tool_start', name: 'find', sport: null },
