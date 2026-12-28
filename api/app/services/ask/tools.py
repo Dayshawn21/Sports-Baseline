@@ -7,7 +7,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import assert_never
 from zoneinfo import ZoneInfo
 
@@ -50,6 +50,7 @@ from app.repositories import doc_chunks as doc_chunks_repo
 from app.repositories import nba as nba_repo
 from app.repositories import nfl as nfl_repo
 from app.repositories import nhl as nhl_repo
+from app.core.nfl_odds import team_full_name
 from app.core.nfl_targets_projection import NFL_TARGETS_MODEL_VERSION
 from app.schemas.ask import (
     FindInput,
@@ -324,6 +325,9 @@ async def _find_candidates(inp: FindInput, ctx: ToolContext) -> tuple[list[Candi
         season, week, games = loaded
         rows, _ = trim_nfl_slate(games)
         candidates = _team_and_game_candidates("nfl", rows)
+        candidates += [
+            replace(c, name=name) for c in candidates if c.kind == "team" and (name := team_full_name(c.name))
+        ]
         for game in games:
             lines = game.get("lines")
             candidates += [

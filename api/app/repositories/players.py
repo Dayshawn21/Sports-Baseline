@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.tennis_identity import Identity
 from app.core.tennis_player import EloSnapshot, ServeReturnStats
 from app.core.tennismylife import PlayerNameIndex
 
@@ -75,6 +76,86 @@ KNOWN_NAME_NORM_ALIASES = {
     "nadiya kolb": "nadiia kolb",
     "sarah saito": "sara saito",
     "yara bartashevich": "yaroslava bartashevich",
+    # Found by the second review, each confirmed by box scores, provider ids or
+    # TennisAbstract's own match list. Hyphens
+    "anna-lena friedsam": "anna lena friedsam",
+    "cedrik-marcel stebe": "cedrik marcel stebe",
+    "en-shuo liang": "en shuo liang",
+    "inaki montes-de la torre": "inaki montes de la torre",
+    "irina-camelia begu": "irina camelia begu",
+    "jia-jing lu": "jia jing lu",
+    "lucija ciric-bagaric": "lucija ciric bagaric",
+    "marc-andrea huesler": "marc andrea huesler",
+    "nuria parrizas-diaz": "nuria parrizas diaz",
+    "pierre-hugues herbert": "pierre hugues herbert",
+    "thai-son kwiatkowski": "thai son kwiatkowski",
+    "tsung-hao huang": "tsung hao huang",
+    "tung-lin wu": "tung lin wu",
+    "ylena in-albon": "ylena in albon",
+    "yu-hsiou hsu": "yu hsiou hsu",
+    # Reordered name parts
+    "alexia anca todoni": "anca alexia todoni",
+    "cosano javier barranco": "javier barranco cosano",
+    "elahi galan daniel": "daniel elahi galan",
+    "hernando sergio callejon": "sergio callejon hernando",
+    "huang yujia": "yujia huang",
+    "kang leong mitsuki wei": "mitsuki wei kang leong",
+    "koning loes ebeling": "loes ebeling koning",
+    "rivera antonia vergara": "antonia vergara rivera",
+    "sophie steur joelle lilly": "joelle lilly sophie steur",
+    "te rigele": "rigele te",
+    "vitor ceolin joao goncalves": "joao vitor goncalves ceolin",
+    # Extra or dropped names
+    "alafia ayeni": "olukayode alafia damina ayeni",
+    "albert ramos-vinolas": "albert ramos",
+    "aran teixido garcia": "maria aran teixido garcia",
+    "ariana geerlings martinez": "ariana geerlings",
+    "arklon cordova huertas del pino": "arklon huertas del pino",
+    "arklon huertas del pino cordova": "arklon huertas del pino",
+    "cemil tugra duran": "tugra duran",
+    "el natour": "mustapha el natour",
+    "gabriela knutson": "gabriela andrea knutson",
+    "igor marcondes": "igor ribeiro marcondes",
+    "james kent trotter": "james trotter",
+    "jay friend": "jay dylan hara friend",
+    "lily yuriko miyazaki": "yuriko miyazaki",
+    "luis carlos alvarez valdes": "luis carlos alvarez",
+    "makk": "peter makk",
+    "manuel aguilar juan carlos": "juan carlos aguilar",
+    "matthew donald": "matthew william donald",
+    "murkel dellien": "murkel alejandro dellien velasco",
+    "pedro de almeida santos": "pedro andre de almeida santos",
+    "pietro orlando fellin": "pietro fellin",
+    "roberto cid subervi": "roberto cid",
+    "santiago rodriguez taverna": "santiago fa rodriguez taverna",
+    "tai leonard sach": "tai sach",
+    # Other first names and transliterations
+    "abdullah shelbayh": "abedallah shelbayh",
+    "adelina lacinova": "adelina lachinova",
+    "alexander binda": "alexandr binda",
+    "caroline werner": "caroline uebelhoer",
+    "christopher o'connell": "christopher oconnell",
+    "connor huertas del pino": "conner huertas del pino",
+    "denis klok": "denys klok",
+    "digvijay pratap singh": "digvijaypratap singh",
+    "giorgia pedone": "georgia pedone",
+    "jeffrey john wolf": "j j wolf",
+    "johan alexander rodriguez": "johan alexander rodriguez rodriguez",
+    "john jeffrey wolf": "j j wolf",
+    "ka. pliskova": "karolina pliskova",
+    "khumoyun sultanov": "khumoun sultanov",
+    "luis augusto miguel": "luis guto miguel",
+    "mukund sasikumar": "sasi kumar mukund",
+    "nikita belozertsev": "nikita bilozertsev",
+    "pyotr nesterov": "petr nesterov",
+    "raluca georgiana serban": "raluka serban",
+    "sanhui shin": "san hui sin",
+    "sasikumar mukund": "sasi kumar mukund",
+    "soonwoo kwon": "soon woo kwon",
+    "tara wuerth": "tara wurth",
+    "xinyu wang": "xin yu wang",
+    "yeonwoo ku": "yeon woo ku",
+    "yexin ma": "ye xin ma",
 }
 
 def normalize_name(name: str) -> str:
@@ -197,6 +278,29 @@ async def get_player_name_index(db: AsyncSession) -> PlayerNameIndex:
         canonical={(name_norm, tour): player_id for name_norm, tour, player_id in players.fetchall()},
         aliases={name_norm: player_id for name_norm, player_id in aliases.fetchall()},
     )
+
+
+async def get_identities(db: AsyncSession) -> dict[str, Identity]:
+    """Every player by normalized name and alias, with provider id and decided matches per circuit."""
+    rows = await db.execute(text("""
+        WITH decided AS (
+            SELECT side.player_id,
+                   COUNT(*) FILTER (WHERE m.tour = 'ATP') AS atp,
+                   COUNT(*) FILTER (WHERE m.tour = 'WTA') AS wta
+            FROM matches m CROSS JOIN LATERAL (VALUES (m.p1_id), (m.p2_id)) AS side(player_id)
+            WHERE m.status = 'completed' AND m.winner_id IS NOT NULL
+            GROUP BY side.player_id
+        ), names AS (
+            SELECT alias_name_norm AS key, canonical_player_id AS id, 0 AS priority FROM player_aliases
+            UNION ALL
+            SELECT name_norm, id, 1 FROM players
+        )
+        SELECT n.key, p.name_norm, p.livetennis_id, COALESCE(d.atp, 0), COALESCE(d.wta, 0)
+        FROM names n JOIN players p ON p.id = n.id LEFT JOIN decided d ON d.player_id = p.id
+        -- A player's own name comes last, so it wins over another row's alias.
+        ORDER BY n.priority
+    """))
+    return {key: Identity(name, lt_id, atp, wta) for key, name, lt_id, atp, wta in rows.fetchall()}
 
 
 async def upsert_player(

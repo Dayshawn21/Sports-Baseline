@@ -102,7 +102,7 @@ async def test_run_commits_fetched_matches_and_skips_later_windows(
 ):
     from app.config import settings
     from app.db import retry
-    from app.repositories import matches
+    from app.repositories import matches, players
 
     raw = json.loads((Path(__file__).parent / "fixtures" / "livetennis_matches.json")
                      .read_text(encoding="utf-8"))["data"]
@@ -130,6 +130,7 @@ async def test_run_commits_fetched_matches_and_skips_later_windows(
     monkeypatch.setattr(settings, "livetennis_api_key", "test-key")
     resolve = AsyncMock(side_effect=[1, 2, 3, 4])
     monkeypatch.setattr(lt, "_resolve_or_create", resolve)
+    monkeypatch.setattr(players, "get_identities", AsyncMock(return_value={}))
     upsert = AsyncMock()
     monkeypatch.setattr(matches, "upsert_match", upsert)
     monkeypatch.setattr(matches, "is_stored_under_another_key", AsyncMock(return_value=False))

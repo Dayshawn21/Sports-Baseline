@@ -486,3 +486,37 @@ async def test_the_input_check_finds_no_difference_on_stored_matches(db: AsyncSe
     result = compare(await read_export(db), served)
     assert result.compared == {"ATP": 5}
     assert result.differences.empty and result.only_training == result.only_served == set()
+
+
+async def test_the_ingest_skips_a_match_that_names_another_circuits_player(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    man, rival = await add_player(db, "Carl Three"), await add_player(db, "Dan Four")
+    for n in (1, 2):
+        await add_match(db, f"w{n}", ana, await add_player(db, f"Woman {n}"), tour="WTA", status="completed", winner=ana)
+        await add_match(db, f"m{n}", bea, man if n == 1 else rival, tour="ATP", status="completed", winner=bea)
+
+    await _ingest(db, _feed_record(50, START + timedelta(days=5)))
+
+    assert await count(db, "matches") == 4
+    assert (await players.get_player_by_id(db, ana)).livetennis_id is None
+
+
+async def test_the_ingest_skips_a_name_that_arrives_with_another_players_id(db: AsyncSession) -> None:
+    real = await players.upsert_player(db, "Zoe One", "ATP", livetennis_id=901)
+    ana, _ = await _pair(db)
+
+    await _ingest(db, _feed_record(50, START))
+
+    assert await count(db, "matches") == 0
+    assert (await players.get_player_by_id(db, real)).livetennis_id == 901
+    assert (await players.get_player_by_id(db, ana)).livetennis_id is None
+
+
+async def test_the_ingest_checks_an_alias_as_the_player_it_stands_for(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    await players.upsert_alias(db, ana, "Nickname", "manual")
+    await players.upsert_player(db, "Ana One", "ATP", livetennis_id=901)
+
+    await _ingest(db, _feed_record(50, START, p1_name="Nickname"))
+
+    assert await count(db, "matches") == 1
