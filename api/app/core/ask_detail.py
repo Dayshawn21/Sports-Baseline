@@ -8,11 +8,12 @@ are unranked (20g2), and only the slate digest may sort a gap.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from typing import Literal
 
 from pydantic import JsonValue
 
 from app.core.ask_links import game_path, model_path, player_path
-from app.core.ask_results import Row, Source, ct_label, signal_for, win_pcts_no_vig
+from app.core.ask_results import MAX_PROPS, Row, Source, ct_label, nhl_game_row, nhl_pick_fields, signal_for, win_pcts_no_vig
 
 MAX_GAME_PROPS = 20
 MAX_INJURIES = 12
@@ -308,8 +309,11 @@ def trim_tennis_player(detail: Source, matches: Source | None) -> JsonValue:
     }
 
 
-def _ranking_slices(record: Source, sport: str) -> list[Row]:
-    url = model_path("nba" if sport == "nba" else "nfl")
+RankingSport = Literal["nba", "nfl", "nhl"]
+
+
+def _ranking_slices(record: Source, sport: RankingSport) -> list[Row]:
+    url = model_path(sport)
     return [
         {
             "slice": f"{s.get('odds_type')} {s.get('side')}", "verdict": s.get("verdict"),
@@ -323,8 +327,8 @@ def _ranking_slices(record: Source, sport: str) -> list[Row]:
     ]
 
 
-def trim_ranking_record(record: Source, sport: str, label: str) -> JsonValue:
-    """From a prop RankingRecord (NBA, or one NFL model version)."""
+def trim_ranking_record(record: Source, sport: RankingSport, label: str) -> JsonValue:
+    """From a prop RankingRecord (NBA, NHL, or one NFL model version)."""
     funnel = _map(record.get("funnel"))
     return {
         "label": label, "season": record.get("season"), "model_version": record.get("model_version"),
@@ -390,3 +394,123 @@ def trim_tennis_grading(predictions: Source | None, tiers: Source | None) -> Jso
 
 def first_matching(rows: Sequence[Source], key: str, value: int) -> Source | None:
     return next((row for row in rows if row.get(key) == value), None)
+
+
+MAX_RUNGS = 6
+
+
+def _nhl_injuries(report: Source) -> JsonValue:
+    """Half the cap per team, so one long list never hides the other team's."""
+    return {
+        "source": report.get("source"), "freshness": report.get("freshness"),
+        "players": [
+            {"player": i.get("player_name"), "team": i.get("team"), "status": i.get("status"),
+             "detail": _short(i.get("detail"), 80), "return_date": i.get("return_date"), "signal": "none"}
+            for side in ("away", "home") for i in _list(report.get(side))[:MAX_INJURIES // 2]
+        ],
+    }
+
+
+def _nhl_goalies(report: Source) -> JsonValue:
+    if not report:
+        return None
+    sides = {side: _map(report.get(side)) for side in ("away", "home")}
+    return {
+        "freshness": report.get("freshness"),
+        **{side: {"team": g.get("team"), "player": g.get("player_name"), "status": g.get("status")}
+           for side, g in sides.items()},
+    }
+
+
+def _nhl_game_line(line: Source, projections: Mapping[tuple[object, object], Source], url: str) -> Row:
+    projection = projections.get((line["player_id"], line["market"]), {})
+    return {
+        "player_id": line["player_id"], "player": line["player_name"], "team": line.get("team"),
+        "market": line["market"], "odds_type": line.get("odds_type"), "line": line["line"],
+        "projection": _num(projection.get("value"), 2), "gap": _num(line.get("gap"), 2),
+        "p_over": _num(line.get("p_over"), 3), "games_in_sample": projection.get("games_in_sample"),
+        "flags": [*(projection.get("flags") or []), *(line.get("flags") or [])],
+        "url": url, "signal": signal_for("nhl", "model"),
+    }
+
+
+def trim_nhl_game(detail: Source, props: Source | None, player_id: int | None) -> tuple[JsonValue, str | None]:
+    """From NhlGameDetailResponse and NhlLineOnlyPropsResponse, dumped with field names.
+    A line is a pick only when the response's `adopted_picks` names it."""
+    game, context = nhl_game_row(detail), _map(detail.get("context"))
+    url = str(game["url"])
+    source = _map(props)
+    projections = {(p["player_id"], p["market"]): p for p in _list(source.get("projections"))}
+    lines = {str(line["provider_prop_id"]): line for line in _list(source.get("lines"))}
+    adopted = {str(pick["provider_prop_id"]): pick for pick in _list(source.get("adopted_picks"))}
+    picks: list[Row] = [
+        {**_nhl_game_line(lines[prop_id], projections, url), **nhl_pick_fields(pick)}
+        for prop_id, pick in adopted.items() if player_id is None or lines[prop_id]["player_id"] == player_id
+    ]
+    others = [_nhl_game_line(line, projections, url) for prop_id, line in lines.items() if prop_id not in adopted]
+    shown, note = _game_props(others, player_id)
+    notes = [f"Not counting validated picks: {note}" if note and picks else note]
+    if len(picks) > MAX_PROPS:
+        notes.append(f"{len(picks)} validated picks; showing {MAX_PROPS}.")
+    data: dict[str, JsonValue] = {
+        "game": {
+            **game,
+            "line_movement": [
+                {"market": m.get("market"), "open": m.get("open_line"), "current": m.get("current_line")}
+                for m in _list(detail.get("line_movement"))
+            ],
+        },
+        "injuries": _nhl_injuries(_map(context.get("injuries"))),
+        "goalies": _nhl_goalies(_map(context.get("goalies"))),
+        "validated_picks": picks[:MAX_PROPS],
+        "props": shown,
+        "props_label": "reference projections, not picks; gap = projection minus line",
+    }
+    return data, " ".join(n for n in notes if n) or None
+
+
+def _nhl_rung(line: Source) -> Row:
+    pick = _map(line.get("adopted_pick"))
+    return {
+        "line": line["line"], "odds_type": line.get("odds_type"), "gap": _num(line.get("gap"), 2),
+        "p_over": _num(line.get("p_over"), 3), "signal": signal_for("nhl", "model"),
+        **(nhl_pick_fields(pick) if pick else {}),
+    }
+
+
+def _nhl_rungs(lines: Sequence[Source]) -> list[JsonValue]:
+    """At most MAX_RUNGS, in line order, dropping gray lines before picks."""
+    by_need = sorted(range(len(lines)), key=lambda n: (not lines[n].get("adopted_pick"), lines[n].get("odds_type") != "standard", n))
+    return [_nhl_rung(lines[n]) for n in sorted(by_need[:MAX_RUNGS])]
+
+
+def trim_nhl_player(detail: Source) -> JsonValue:
+    """From NhlPlayerPropsResponse, dumped with field names."""
+    player_id = int(str(detail["player_id"]))
+    game, report = _map(detail.get("game")), _map(detail.get("injury"))
+    injury = _map(report.get("entry"))
+    return {
+        "player": {
+            "player_id": player_id, "name": detail.get("name"), "position": detail.get("position"),
+            "team": detail.get("team"), "opponent": detail.get("opponent"), "date": detail.get("date"),
+            "game_id": game.get("game_id"), "start": ct_label(game.get("start_utc")), "game_status": game.get("status"),
+            "injury_status": injury.get("status"), "injury_detail": _short(injury.get("detail")),
+            "injury_report_freshness": report.get("freshness"),
+            "url": player_path("nhl", player_id), "signal": "none",
+        },
+        "goalies": _nhl_goalies(_map(detail.get("goalies"))),
+        "markets": [
+            {
+                "market": m["market"], "projection": _num(_map(m.get("projection")).get("value"), 2),
+                "games_in_sample": _map(m.get("projection")).get("games_in_sample"),
+                "flags": _map(m.get("projection")).get("flags") or [],
+                "line_count": len(_list(m.get("lines"))), "lines": _nhl_rungs(_list(m.get("lines"))),
+                "last_5": [
+                    {"date": g.get("game_date"), "opponent": g.get("opponent"), "value": g.get("value")}
+                    for g in _list(m.get("recent"))[:5]
+                ],
+            }
+            for m in _list(detail.get("markets"))
+        ],
+        "markets_label": "lines marked reference_only are not picks; gap = projection minus line",
+    }

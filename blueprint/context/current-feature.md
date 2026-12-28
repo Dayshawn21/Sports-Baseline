@@ -59,7 +59,7 @@ checkpoint commit is your choice per step. `/complete` makes the final commit.
   an error.
   **Done when** a test, seen failing first, shows an unhandled sport raises in each of
   the six tools, and every existing Ask test passes unchanged.
-- [ ] **2. NHL links and rows.** In `ask_links.py` add `/nhl?date=`, `/nhl/game/:id`,
+- [x] **2. NHL links and rows.** In `ask_links.py` add `/nhl?date=`, `/nhl/game/:id`,
   `/nhl/player/:id`, `/nhl/model` and `/nhl/props`. In `app/core/` add pure trimmers for
   the slate, game, player, picks and record. `signal_for` returns `pick` for NHL only
   when the caller passes an adopted pick.

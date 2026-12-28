@@ -11,6 +11,8 @@ from app.core.ask_detail import (
     trim_nba_game,
     trim_nfl_game,
     trim_nfl_player,
+    trim_nhl_game,
+    trim_nhl_player,
     trim_ranking_record,
     trim_tennis_grading,
     trim_tennis_match,
@@ -203,3 +205,131 @@ def test_clv_and_tennis_grading_carry_their_baselines():
 def test_player_filter_is_rejected_for_tennis_games():
     with pytest.raises(ValidationError, match="use get_player"):
         GetGameDetailInput.model_validate({"sport": "tennis", "game_id": 1, "player_id": 2})
+
+
+def _nhl_detail() -> dict:
+    def injured(name: str) -> dict:
+        return {"player_name": name, "team": "PHI", "status": "Out", "detail": "x" * 400, "return_date": "2027-01-01"}
+
+    return {
+        "game_id": 6, "away_team": "PHI", "home_team": "CHI", "start_utc": "2026-10-28T00:30:00Z", "status": "scheduled",
+        "away_record": {"wins": 15, "losses": 17, "ot_losses": 7},
+        "moneyline": {"book": "fanduel", "home_odds": 132, "away_odds": -160, "home_win_probability": 0.4119},
+        "line_movement": [{"market": "total", "open_line": 6.5, "current_line": 5.5}],
+        "context": {
+            "injuries": {"source": "ESPN", "freshness": "stale", "away": [injured(f"Away {n}") for n in range(9)],
+                         "home": [injured("Home 0")]},
+            "goalies": {"source": "ESPN", "freshness": "fresh",
+                        "away": {"team": "PHI", "player_name": "Joseph Woll", "status": "expected"},
+                        "home": {"team": "CHI", "player_name": None, "status": "not_reported"}},
+        },
+    }
+
+
+def _nhl_line(player_id: int, prop_id: str, odds_type: str = "standard", line: float = 2.5) -> dict:
+    return {"provider_prop_id": prop_id, "player_id": player_id, "player_name": f"Player {player_id}", "team": "PHI",
+            "market": "shots_on_goal", "odds_type": odds_type, "line": line, "gap": -0.55, "p_over": 0.4412, "flags": []}
+
+
+def _adopted(prop_id: str) -> dict:
+    return {"provider_prop_id": prop_id, "side": "over", "probability": 0.8312, "break_even": 0.7576, "margin": 0.0736}
+
+
+def _nhl_props(lines: list[dict], picks: tuple[str, ...] = ()) -> dict:
+    return {
+        "lines": lines, "adopted_picks": [_adopted(p) for p in picks],
+        "projections": [{"player_id": 1, "market": "shots_on_goal", "value": 1.95, "games_in_sample": 20, "flags": ["low_toi"]}],
+    }
+
+
+class TestNhlGame:
+    def test_only_lines_the_server_adopted_are_picks(self):
+        lines = [_nhl_line(1, "std"), _nhl_line(1, "gob", "goblin", 1.5), _nhl_line(2, "gob2", "goblin", 0.5)]
+        data, note = trim_nhl_game(_nhl_detail(), _nhl_props(lines, ("gob",)), None)
+        assert [(p["line"], p["signal"], p["break_even"]) for p in data["validated_picks"]] == [(1.5, "pick", 0.758)]
+        assert [(p["line"], p["signal"]) for p in data["props"]] == [(2.5, "reference_only")]
+        assert note.startswith("Not counting validated picks: 2 lines")
+
+    def test_a_players_other_lines_stay_reference_beside_a_pick(self):
+        lines = [_nhl_line(1, "std"), _nhl_line(1, "gob", "goblin", 1.5), _nhl_line(1, "gob3", "goblin", 0.5), _nhl_line(2, "x")]
+        data, note = trim_nhl_game(_nhl_detail(), _nhl_props(lines, ("gob",)), 1)
+        assert [p["line"] for p in data["validated_picks"]] == [1.5]
+        assert [(p["line"], p["signal"]) for p in data["props"]] == [(0.5, "reference_only"), (2.5, "reference_only")]
+        assert note is None
+
+    def test_no_picks_leaves_every_line_gray(self):
+        data, _ = trim_nhl_game(_nhl_detail(), _nhl_props([_nhl_line(1, "a", "goblin")]), 1)
+        assert data["validated_picks"] == []
+        assert data["props"][0]["signal"] == "reference_only"
+
+    def test_a_line_takes_its_market_projection_or_none(self):
+        data, _ = trim_nhl_game(_nhl_detail(), _nhl_props([_nhl_line(1, "a"), _nhl_line(2, "b")]), None)
+        first, second = data["props"]
+        assert (first["projection"], first["games_in_sample"], first["flags"]) == (1.95, 20, ["low_toi"])
+        assert (second["projection"], second["games_in_sample"]) == (None, None)
+
+    def test_injuries_are_shared_between_teams_and_carry_their_freshness(self):
+        data, _ = trim_nhl_game(_nhl_detail(), None, None)
+        names = [p["player"] for p in data["injuries"]["players"]]
+        assert "Home 0" in names and len(names) <= 12
+        assert data["injuries"]["freshness"] == "stale"
+        assert data["goalies"]["away"] == {"team": "PHI", "player": "Joseph Woll", "status": "expected"}
+        assert data["goalies"]["home"]["player"] is None
+        assert data["game"]["url"] == "/nhl/game/6" and data["game"]["line_movement"][0]["open"] == 6.5
+        assert data["props"] == []
+
+    def test_a_busy_game_stays_in_budget(self):
+        lines = [_nhl_line(n, str(n)) for n in range(60)] + [_nhl_line(n, f"g{n}", "goblin", 1.5) for n in range(30)]
+        data, note = trim_nhl_game(_nhl_detail(), _nhl_props(lines, tuple(f"g{n}" for n in range(30))), None)
+        assert len(data["props"]) == MAX_GAME_PROPS
+        assert len(data["validated_picks"]) == 10 and "30 validated picks; showing 10" in note
+        assert len(json.dumps(data)) < SIZE_BUDGET
+
+
+def _nhl_player(markets: int = 1, rungs: int = 2) -> dict:
+    def rung(n: int, adopted: bool) -> dict:
+        return {"line": n + 0.5, "odds_type": "goblin", "gap": 0.2, "p_over": 0.8312, "flags": [],
+                "adopted_pick": _adopted("a") if adopted else None}
+
+    recent = [{"game_date": f"2026-10-{20 - n}", "opponent": "WSH", "value": None if n == 0 else 3.0} for n in range(10)]
+    return {
+        "player_id": 1, "name": "Alex Bump", "position": "L", "team": "PHI", "opponent": "CHI", "date": "2026-10-27",
+        "game": {"game_id": 6, "away_team": "PHI", "home_team": "CHI", "start_utc": "2026-10-28T00:30:00Z", "status": "scheduled"},
+        "injury": {"freshness": "fresh", "entry": None}, "goalies": None,
+        "markets": [
+            {"market": f"market_{m}", "lines": [rung(n, n == rungs - 1) for n in range(rungs)],
+             "projection": {"value": 1.75, "games_in_sample": 20, "flags": []}, "recent": recent, "opponent_games": recent}
+            for m in range(markets)
+        ],
+    }
+
+
+class TestNhlPlayer:
+    def test_each_line_is_labeled_on_its_own(self):
+        data = trim_nhl_player(_nhl_player())
+        gray, pick = data["markets"][0]["lines"]
+        assert gray["signal"] == "reference_only" and "break_even" not in gray
+        assert pick["signal"] == "pick" and (pick["side"], pick["break_even"]) == ("over", 0.758)
+        assert data["player"]["url"] == "/nhl/player/1" and data["player"]["game_id"] == 6
+
+    def test_last_five_keeps_an_unloaded_stat_missing_rather_than_zero(self):
+        last = trim_nhl_player(_nhl_player())["markets"][0]["last_5"]
+        assert len(last) == 5
+        assert last[0] == {"date": "2026-10-20", "opponent": "WSH", "value": None}
+
+    def test_a_player_with_no_lines_has_no_markets(self):
+        data = trim_nhl_player(_nhl_player() | {"game": None, "team": None, "opponent": None, "markets": []})
+        assert data["markets"] == [] and data["player"]["game_id"] is None
+
+    def test_a_long_ladder_keeps_its_picks_and_the_budget(self):
+        data = trim_nhl_player(_nhl_player(markets=8, rungs=15))
+        for market in data["markets"]:
+            assert len(market["lines"]) == 6 and market["lines"][-1]["signal"] == "pick"
+            assert market["line_count"] == 15
+        assert len(json.dumps(data)) < SIZE_BUDGET
+
+
+def test_nhl_ranking_slices_link_the_nhl_record():
+    data = trim_ranking_record(_record(("adopt", "reject")), "nhl", "NHL")
+    assert {row["url"] for row in data["slices"]} == {"/nhl/model"}
+    assert data["slices"][0]["meaning"] == "passed its pre-registered check"

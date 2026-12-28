@@ -29,6 +29,7 @@ def test_every_builder_targets_a_registered_web_route():
         player_path("nfl", 4), player_path("tennis", 5),
         model_path("nba"), model_path("nfl"), model_path("tennis"),
         board_path("nba"), board_path("tennis"),
+        slate_path("nhl"), game_path("nhl", 6), player_path("nhl", 7), model_path("nhl"), board_path("nhl"),
     ]
     assert [path for path in built if not _routed(path, patterns)] == []
 
@@ -50,3 +51,10 @@ def test_board_date_applies_to_nba_only():
     date = dt.date(2026, 10, 27)
     assert board_path("nba", date) == "/nba/props?date=2026-10-27"
     assert board_path("tennis", date) == "/tennis/props"
+
+
+def test_nhl_slate_takes_a_date_and_its_board_shows_only_the_current_one():
+    date = dt.date(2026, 12, 27)
+    assert slate_path("nhl", date=date) == "/nhl?date=2026-12-27"
+    assert slate_path("nhl") == "/nhl"
+    assert board_path("nhl", date) == "/nhl/props"

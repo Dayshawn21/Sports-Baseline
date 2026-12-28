@@ -11,6 +11,8 @@ from app.core.ask_results import (
     trim_nba_gaps,
     trim_nba_slate,
     trim_nfl_slate,
+    trim_nhl_picks,
+    trim_nhl_slate,
     trim_tennis_picks,
     trim_tennis_slate,
     win_pcts_no_vig,
@@ -111,6 +113,19 @@ class TestSignalRule:
         assert is_priced_best_bet(_pick(**over)) is priced
 
 
+class TestNhlSignal:
+    def test_only_a_pick_the_server_adopted_is_a_pick(self):
+        assert signal_for("nhl", "pick", adopted=True) == "pick"
+        assert signal_for("nhl", "pick") == "reference_only"
+        assert signal_for("nhl", "pick", priced_best_bet=True) == "reference_only"
+        assert signal_for("nhl", "model", adopted=True) == "reference_only"
+        assert signal_for("nhl", "fact") == "none"
+
+    @pytest.mark.parametrize("sport", ["nba", "nfl", "tennis"])
+    def test_adoption_never_makes_another_sport_a_pick(self, sport):
+        assert signal_for(sport, "pick", adopted=True) == "reference_only"
+
+
 def test_times_read_in_central():
     assert ct_label("2026-10-28T00:30:00Z") == "Tue Oct 27, 7:30 PM CT"
     assert ct_label(dt.datetime(2026, 1, 5, 18, 0, tzinfo=dt.UTC)) == "Mon Jan 5, 12:00 PM CT"
@@ -204,3 +219,76 @@ def test_tennis_picks_skip_pass_tier_and_started_matches():
     upcoming = _match(2, [_pick(confidence="PASS"), _pick(label="Aces OVER 6.5")])
     rows, _ = trim_tennis_picks([started, upcoming], None, 10, NOW)
     assert [(r["game_id"], r["label"]) for r in rows] == [(2, "Aces OVER 6.5")]
+
+
+def _nhl_game(game_id: int, **over) -> dict:
+    return {
+        "game_id": game_id, "start_utc": START, "status": "scheduled", "away_team": "PHI", "home_team": "CHI",
+        "away_team_name": "Philadelphia Flyers", "home_team_name": "Chicago Blackhawks",
+        "away_score": None, "home_score": None, "end_period": None,
+        "away_record": {"wins": 15, "losses": 17, "ot_losses": 7}, "home_record": {"wins": 13, "losses": 21, "ot_losses": 2},
+        "prop_line_count": 263,
+        "moneyline": {"book": "fanduel", "home_odds": 132, "away_odds": -160, "home_win_probability": 0.4119},
+        "spread": {"book": "fanduel", "home_line": 1.5}, "total": {"book": "fanduel", "line": 5.5},
+        "context": {"injuries": {"away": [{"player_name": "x" * 500}]}},
+    } | over
+
+
+def _nhl_pick(player_id: int, start: str = START, market: str = "shots_on_goal") -> dict:
+    return {
+        "provider_prop_id": str(player_id), "side": "over", "probability": 0.8312, "break_even": 0.7576, "margin": 0.0736,
+        "game_id": 6, "away_team": "PHI", "home_team": "CHI", "start_utc": start, "player_id": player_id,
+        "player_name": f"Player {player_id}", "market": market, "odds_type": "goblin", "line": 1.5,
+    }
+
+
+class TestNhlSlate:
+    def test_rows_are_facts_with_overtime_losses_and_the_books_win_percents(self):
+        rows, truncated = trim_nhl_slate([_nhl_game(6)])
+        _assert_rows(rows)
+        assert not truncated
+        assert rows[0]["url"] == "/nhl/game/6" and rows[0]["signal"] == "none"
+        assert (rows[0]["away_record"], rows[0]["home_record"]) == ("15-17-7", "13-21-2")
+        assert (rows[0]["home_win_pct_no_vig"], rows[0]["away_win_pct_no_vig"]) == (41, 59)
+        assert (rows[0]["home_puck_line"], rows[0]["total"]) == (1.5, 5.5)
+        assert "context" not in rows[0]
+
+    @pytest.mark.parametrize("period", ["REG", "OT", "SO"])
+    def test_a_final_says_how_it_ended(self, period):
+        rows, _ = trim_nhl_slate([_nhl_game(6, status="final", away_score=3, home_score=2, end_period=period)])
+        assert (rows[0]["away_score"], rows[0]["home_score"], rows[0]["ended_in"]) == (3, 2, period)
+
+    def test_a_game_with_no_odds_keeps_its_row(self):
+        rows, _ = trim_nhl_slate([_nhl_game(6, moneyline=None, spread=None, total=None)])
+        assert rows[0]["matchup"] == "PHI @ CHI"
+        assert rows[0]["book"] is None and rows[0]["home_win_pct_no_vig"] is None
+
+    def test_a_full_night_stays_in_budget(self):
+        rows, truncated = trim_nhl_slate([_nhl_game(n) for n in range(1, MAX_GAMES + 2)])
+        assert len(rows) == MAX_GAMES and truncated
+        _assert_rows(rows)
+
+
+class TestNhlPicks:
+    def test_a_pick_carries_its_side_probability_and_break_even_and_no_tier_or_odds(self):
+        rows, total = trim_nhl_picks([_nhl_pick(1)], None, 5, NOW)
+        _assert_rows(rows)
+        assert total == 1
+        assert rows[0]["signal"] == "pick" and rows[0]["url"] == "/nhl/player/1"
+        assert (rows[0]["side"], rows[0]["line"], rows[0]["payout_type"]) == ("over", 1.5, "goblin")
+        assert (rows[0]["model_probability"], rows[0]["break_even"], rows[0]["margin"]) == (0.831, 0.758, 0.074)
+        assert not {"tier", "odds", "ev_pct"} & set(rows[0])
+
+    def test_a_started_game_has_no_picks(self):
+        started = "2026-10-27T11:59:00Z"
+        rows, total = trim_nhl_picks([_nhl_pick(1, start=started), _nhl_pick(2)], None, 5, NOW)
+        assert [row["player_id"] for row in rows] == [2] and total == 1
+
+    def test_the_server_order_is_kept_and_the_full_count_reported(self):
+        rows, total = trim_nhl_picks([_nhl_pick(n) for n in (9, 3, 7)], None, 2, NOW)
+        assert [row["player_id"] for row in rows] == [9, 3] and total == 3
+
+    def test_the_market_filter_applies_before_the_limit(self):
+        picks = [_nhl_pick(1), _nhl_pick(2, market="points"), _nhl_pick(3, market="points")]
+        rows, total = trim_nhl_picks(picks, "points", 1, NOW)
+        assert [row["player_id"] for row in rows] == [2] and total == 2
