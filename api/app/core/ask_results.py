@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import JsonValue
 
-from app.core.ask_links import AskSport, game_path
+from app.core.ask_links import AskSport, game_path, player_path
 
 Signal = Literal["pick", "reference_only", "none"]
 Row = dict[str, JsonValue]
@@ -29,13 +29,17 @@ MAX_PROPS = 10
 MIN_BEST_BET_EV_PCT = 5.0
 
 
-def signal_for(sport: AskSport, kind: Literal["fact", "model", "pick"], priced_best_bet: bool = False) -> Signal:
-    """How the app labels a row. Only a tennis priced best bet is a pick; NFL and
-    NBA projections, gaps and probabilities are reference only, as is every
-    tennis moneyline (moneyline picks are off) and every unpriced tennis angle."""
+def signal_for(
+    sport: AskSport, kind: Literal["fact", "model", "pick"],
+    priced_best_bet: bool = False, *, adopted: bool = False,
+) -> Signal:
+    """How the app labels a row. Only a tennis priced best bet or an NHL line in the
+    server's adopted picks is a pick; NFL, NBA and other NHL projections, gaps and
+    probabilities are reference only, as is every tennis moneyline (moneyline
+    picks are off) and every unpriced tennis angle."""
     if kind == "fact":
         return "none"
-    if kind == "pick" and sport == "tennis" and priced_best_bet:
+    if kind == "pick" and ((sport == "tennis" and priced_best_bet) or (sport == "nhl" and adopted)):
         return "pick"
     return "reference_only"
 
@@ -237,3 +241,74 @@ def trim_tennis_picks(
             "signal": signal_for("tennis", "pick", priced_best_bet=priced),
         })
     return _capped(rows, min(limit, MAX_PROPS))
+
+
+def _nhl_record(value: object) -> str | None:
+    """W-L-OT, as the standings write it."""
+    record = _map(value)
+    return f"{record['wins']}-{record['losses']}-{record['ot_losses']}" if record else None
+
+
+SCORE_PENDING = "started_score_not_loaded"
+SCORE_PENDING_NOTE = (
+    f"{SCORE_PENDING}: the start time has passed, but NHL scores load once a day, usually the next morning, "
+    "so Lineform cannot say whether the game is in progress or final."
+)
+
+
+def nhl_status(game: Source, now: dt.datetime) -> JsonValue:
+    """The stored status, except that `scheduled` past its start would read as not yet started."""
+    status = game.get("status")
+    return SCORE_PENDING if status == "scheduled" and _started(game.get("start_utc"), now) else status
+
+
+def nhl_game_row(game: Source, now: dt.datetime) -> Row:
+    """The facts of one game, from NhlSlateGameSchema dumped with field names."""
+    moneyline, spread, total = _map(game.get("moneyline")), _map(game.get("spread")), _map(game.get("total"))
+    return {
+        "game_id": game["game_id"], "matchup": f"{game['away_team']} @ {game['home_team']}",
+        "start": ct_label(game.get("start_utc")), "start_utc": _iso(game.get("start_utc")),
+        "status": nhl_status(game, now), "away_score": game.get("away_score"), "home_score": game.get("home_score"),
+        "ended_in": game.get("end_period"),
+        "away_record": _nhl_record(game.get("away_record")), "home_record": _nhl_record(game.get("home_record")),
+        "book": moneyline.get("book") or spread.get("book") or total.get("book"),
+        "home_moneyline": moneyline.get("home_odds"), "away_moneyline": moneyline.get("away_odds"),
+        **win_pcts_no_vig(moneyline.get("home_win_probability")),
+        "home_puck_line": spread.get("home_line"), "total": total.get("line"),
+        "url": game_path("nhl", int(str(game["game_id"]))), "signal": signal_for("nhl", "fact"),
+    }
+
+
+def trim_nhl_slate(games: Sequence[Source], now: dt.datetime) -> tuple[list[Row], bool]:
+    """Rows from NhlSlateResponse.games."""
+    return _capped([{**nhl_game_row(game, now), "prop_lines": game.get("prop_line_count")} for game in games], MAX_GAMES)
+
+
+def nhl_pick_fields(pick: Source) -> Row:
+    """What an adopted pick adds to its line. The caller passes only the server's own adopted picks."""
+    return {
+        "side": pick["side"], "model_probability": _num(pick.get("probability"), 3),
+        "break_even": _num(pick.get("break_even"), 3), "margin": _num(pick.get("margin"), 3),
+        "signal": signal_for("nhl", "pick", adopted=True),
+    }
+
+
+def trim_nhl_picks(
+    picks: Sequence[Source], market: str | None, limit: int, now: dt.datetime
+) -> tuple[list[Row], int]:
+    """Rows from NhlValidatedPropsResponse.picks in the server's order, and how many matched.
+    The stored copy can be 30 minutes old, so games started since are dropped here."""
+    live = [
+        p for p in picks
+        if not _started(p.get("start_utc"), now) and (market is None or p.get("market") == market)
+    ]
+    rows: list[Row] = [
+        {
+            "player_id": p["player_id"], "player": p["player_name"], "game_id": p["game_id"],
+            "matchup": f"{p['away_team']} @ {p['home_team']}", "start": ct_label(p.get("start_utc")),
+            "market": p["market"], "line": p["line"], "payout_type": p["odds_type"], **nhl_pick_fields(p),
+            "url": player_path("nhl", int(str(p["player_id"]))),
+        }
+        for p in live[:min(limit, MAX_PROPS)]
+    ]
+    return rows, len(live)

@@ -1,4 +1,4 @@
-export type AskSport = 'nba' | 'nfl' | 'tennis'
+export type AskSport = 'nba' | 'nfl' | 'nhl' | 'tennis'
 
 export type AskStop = 'answered' | 'truncated' | 'refused' | 'iteration_limit' | 'error'
 

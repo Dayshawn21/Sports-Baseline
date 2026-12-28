@@ -8,11 +8,11 @@ from __future__ import annotations
 import datetime as dt
 from typing import Literal
 
-AskSport = Literal["nba", "nfl", "tennis"]
-PlayerSport = Literal["nfl", "tennis"]
-BoardSport = Literal["nba", "tennis"]
+AskSport = Literal["nba", "nfl", "nhl", "tennis"]
+PlayerSport = Literal["nfl", "nhl", "tennis"]
+BoardSport = Literal["nba", "nhl", "tennis"]
 
-_SLATE: dict[AskSport, str] = {"nba": "/nba", "nfl": "/nfl", "tennis": "/tennis"}
+_SLATE: dict[AskSport, str] = {"nba": "/nba", "nfl": "/nfl", "nhl": "/nhl", "tennis": "/tennis"}
 
 
 def slate_path(
@@ -22,9 +22,9 @@ def slate_path(
     season: int | None = None,
     week: int | None = None,
 ) -> str:
-    """NBA slates take an Eastern date, NFL a season and week; the tennis slate takes neither."""
+    """NBA and NHL slates take an Eastern date, NFL a season and week; the tennis slate takes neither."""
     base = _SLATE[sport]
-    if sport == "nba" and date is not None:
+    if sport in ("nba", "nhl") and date is not None:
         return f"{base}?date={date.isoformat()}"
     if sport == "nfl" and season is not None and week is not None:
         return f"{base}?season={season}&week={week}"

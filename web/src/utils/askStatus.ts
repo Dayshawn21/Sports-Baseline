@@ -1,6 +1,6 @@
 import type { AskSport } from '~/types/ask'
 
-const SPORT_LABELS: Record<AskSport, string> = { nba: 'NBA', nfl: 'NFL', tennis: 'tennis' }
+const SPORT_LABELS: Record<AskSport, string> = { nba: 'NBA', nfl: 'NFL', nhl: 'NHL', tennis: 'tennis' }
 
 /** What the drawer shows while a tool runs, e.g. "Checking the NBA slate". */
 export function toolLabel(name: string, sport: AskSport | null): string {

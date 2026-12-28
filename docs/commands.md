@@ -484,7 +484,11 @@ per command; read this file before running, scheduling or changing one.
 - Tool preview: `python -m app.services.ask.preview <tool> key=value ...`
   (e.g. `get_top_props sport=nba limit=3`). Runs one tool against the local
   database and prints exactly what the model receives, or the one-line error
-  it would get. Arguments are `key=value` because Windows PowerShell strips the
+  it would get. Sports are `nba`, `nfl`, `nhl` and `tennis` (77 added NHL;
+  `get_top_props` takes no `nfl`, `get_player` no `nba`). For NHL,
+  `get_top_props` returns only the server's validated picks for the current
+  board, and a started game with no stored result reads
+  `started_score_not_loaded`. Arguments are `key=value` because Windows PowerShell strips the
   quotes from a JSON argument. Makes no Anthropic API call.
 - Chat: `python -m app.services.ask.chat <question>` (quotes optional). Runs
   the full tool loop (`run_ask` in `app/services/ask/loop.py`) against the
@@ -498,7 +502,7 @@ per command; read this file before running, scheduling or changing one.
   time, then prints PASS/FAIL/ERROR per case with failure reasons and
   ungrounded numbers, the pass count, tokens and estimated cost (47d's
   `estimate_cost_usd`). Every real run is paid and refuses without
-  `--confirm-spend`; 30 cases cost about $0.02. `--out` writes results JSON
+  `--confirm-spend`; 36 cases cost about $0.02. `--out` writes results JSON
   (answers, no tool content) to `api/data/ask-evals/`, which is gitignored.
   Exit 0 only when every case passed, 1 otherwise, 2 on setup errors. Never
   part of Verify or CI. Case rules (`app/core/ask_eval.py`) describe the shape

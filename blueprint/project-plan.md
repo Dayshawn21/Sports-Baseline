@@ -100,6 +100,7 @@ These already exist and are working. This section describes the shipped app.
 
 - A public chat panel answering questions about slates, props, games, players
   and model track records, using Claude with tools over the existing services.
+  It covers NBA, NFL, NHL (77) and tennis; for soccer it names the page only.
   Answers come only from tool results, cite the Lineform page behind each
   number, and keep reference-only signals labelled as reference. Limited to 20
   questions per IP per day under a global daily spend cap.

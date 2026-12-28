@@ -61,8 +61,8 @@ under a rule written down before the data is read.
 ![Ask Lineform answering "What are today's top tennis picks?"](docs/screenshots/ask-lineform.png)
 
 A chat panel, opened from the sidebar (or the Ask tab on phones), answers
-questions such as "what are tonight's
-NBA props?" or "how has the NFL model done?". It is built on the Claude API
+questions about NBA, NFL, NHL and tennis, such as "what are tonight's
+NBA props?" or "what are today's validated NHL picks?". It is built on the Claude API
 with six tools that call the same services the pages use, so the assistant
 and a page cannot describe one line differently. A seventh, `search_docs`,
 answers questions about how Lineform works from its written docs (see

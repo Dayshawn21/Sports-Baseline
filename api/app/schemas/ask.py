@@ -17,10 +17,11 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints,
 from app.core.ask_cost import MAX_QUERY_CHARS
 from app.core.ask_links import AskSport, BoardSport, PlayerSport
 from app.nba.markets import NbaPropMarket
+from app.nhl.markets import NhlLineOnlyMarket
 
 DESCRIPTION_LIMIT = 1200
 
-_DATE = "Calendar date, YYYY-MM-DD. NBA dates are US Eastern. Omit for today."
+_DATE = "Calendar date, YYYY-MM-DD. NBA and NHL dates are US Eastern. Omit for today."
 _WEEK = "NFL regular-season week, 1-18. Omit for the current week."
 
 
@@ -38,7 +39,7 @@ class _DatedInput(_ToolInput):
     def _period_fits_sport(self) -> _DatedInput:
         sport = getattr(self, "sport")
         if self.week is not None and sport != "nfl":
-            raise ValueError("week applies to nfl only; use date for nba and tennis")
+            raise ValueError("week applies to nfl only; use date for nba, nhl and tennis")
         if self.date is not None and sport == "nfl":
             raise ValueError("nfl slates are by week, not date; use week")
         return self
@@ -65,15 +66,18 @@ class GetTopPropsInput(_ToolInput):
         max_length=40,
         description=(
             "NBA: one of " + ", ".join(m.value for m in NbaPropMarket)
+            + ". NHL: one of " + ", ".join(m.value for m in NhlLineOnlyMarket)
             + ". Tennis: text matched against the pick label, e.g. 'aces' or 'total games'."
         ),
     )
     limit: int = Field(default=5, ge=1, le=10, description="How many rows to return.")
 
     @model_validator(mode="after")
-    def _known_nba_market(self) -> GetTopPropsInput:
+    def _known_market(self) -> GetTopPropsInput:
         if self.sport == "nba" and self.market is not None and self.market not in set(NbaPropMarket):
             raise ValueError(f"unknown nba market {self.market!r}")
+        if self.sport == "nhl" and self.market is not None and self.market not in set(NhlLineOnlyMarket):
+            raise ValueError(f"unknown nhl market {self.market!r}")
         return self
 
 
@@ -81,13 +85,13 @@ class GetGameDetailInput(_ToolInput):
     sport: AskSport
     game_id: int = Field(ge=1, description="The game id (tennis: match id) from get_slate, get_top_props or find.")
     player_id: int | None = Field(
-        default=None, ge=1, description="NBA or NFL: return only this player's prop lines, every payout type."
+        default=None, ge=1, description="NBA, NFL or NHL: return only this player's prop lines, every payout type."
     )
 
     @model_validator(mode="after")
     def _player_filter_has_props(self) -> GetGameDetailInput:
         if self.player_id is not None and self.sport == "tennis":
-            raise ValueError("player_id applies to nba and nfl; use get_player for a tennis player")
+            raise ValueError("player_id applies to nba, nfl and nhl; use get_player for a tennis player")
         return self
 
 
@@ -142,16 +146,18 @@ SEARCH_TOOL = "search_docs"
 
 TOOL_DESCRIPTIONS: dict[str, str] = {
     "get_slate": (
-        "List the games or matches on one day (NBA, tennis) or one week (NFL): teams or players, start time, "
+        "List the games or matches on one day (NBA, NHL, tennis) or one week (NFL): teams or players, start time, "
         "status and score, market lines, and the model's win probability where it has one. Call this when the "
         "user asks what is on, who is playing, or about the lines for a day or week. Each row has a game_id for "
         "get_game_detail."
     ),
     "get_top_props": (
-        "The model's largest prop gaps for one day, ranked the way the Lineform page ranks them. NBA rows are "
+        "The model's top props for one day, ranked the way the Lineform page ranks them. NBA rows are the largest gaps, "
         "reference projections only (signal reference_only), never picks. Tennis rows are upcoming match-market "
         "best picks with a confidence tier: priced best bets have signal pick, unpriced angles have signal "
-        "reference_only. Tennis PrizePicks player props are never picks and are not listed here. "
+        "reference_only. Tennis PrizePicks player props are never picks and are not listed here. NHL rows are "
+        "today's validated picks only (signal pick), each with its model probability and break-even; other NHL lines "
+        "and gaps are not listed. "
         "Call this when the user asks which props the model likes, the biggest edges, or best plays. NFL is not "
         "supported: say so and offer get_slate instead."
     ),
@@ -162,7 +168,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "a player's props tonight."
     ),
     "get_player": (
-        "One NFL or tennis player's page: recent games or matches, current lines, and record splits. Call this "
+        "One NFL, NHL or tennis player's page: recent games or matches, current lines, and record splits. Call this "
         "when the user asks how a player has been doing. Needs a player_id from find or another tool. NBA has "
         "no player page; use get_game_detail for NBA players."
     ),

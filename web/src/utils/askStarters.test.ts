@@ -3,15 +3,15 @@ import { askErrorMessage, askRetryable } from '~/utils/askError'
 import { askStarters } from '~/utils/askStarters'
 
 describe('askStarters', () => {
-  it.each(['nba', 'nfl', 'tennis'] as const)('offers three %s questions', sport => {
+  it.each(['nba', 'nfl', 'nhl', 'tennis'] as const)('offers three %s questions', sport => {
     const starters = askStarters(sport)
     expect(starters).toHaveLength(3)
     expect(starters).not.toEqual(askStarters(null))
   })
 
-  it('uses the general set off a sport page and on NHL, which Ask does not cover', () => {
+  it('uses the general set off a sport page and on soccer, which Ask cannot look up', () => {
     expect(askStarters(null)).toHaveLength(3)
-    expect(askStarters('nhl')).toEqual(askStarters(null))
+    expect(askStarters('soccer')).toEqual(askStarters(null))
   })
 })
 

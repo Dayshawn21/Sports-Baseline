@@ -17,6 +17,11 @@ const BY_SPORT: Partial<Record<Sport, string[]>> = {
     'Which NFL games are in prime time this week?',
     'How has the NFL model done this season?',
   ],
+  nhl: [
+    'Which NHL games are on today?',
+    "What are today's validated NHL picks?",
+    'How has the NHL model done this season?',
+  ],
   tennis: [
     "What are today's top tennis picks?",
     'Which tennis matches are on today?',
@@ -24,7 +29,7 @@ const BY_SPORT: Partial<Record<Sport, string[]>> = {
   ],
 }
 
-/** Three starter questions for the sport in view; NHL has no Ask tools, so it gets the general set. */
+/** Three starter questions for the sport in view; soccer has no Ask tools, so it gets the general set. */
 export function askStarters(sport: Sport | null): string[] {
   return (sport && BY_SPORT[sport]) || GENERAL
 }

@@ -41,7 +41,7 @@ def test_descriptions_stay_within_the_limit(name):
 @pytest.mark.parametrize(
     ("model", "payload"),
     [
-        (GetSlateInput, {"sport": "nhl"}),
+        (GetSlateInput, {"sport": "soccer"}),
         (GetTopPropsInput, {"sport": "nfl"}),
         (GetPlayerInput, {"sport": "nba", "player_id": 1}),
         (GetGameDetailInput, {"sport": "soccer", "game_id": 1}),

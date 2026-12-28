@@ -1,6 +1,6 @@
 import type { AskEvent, AskSport, AskStop } from '~/types/ask'
 
-const SPORTS: readonly string[] = ['nba', 'nfl', 'tennis'] satisfies AskSport[]
+const SPORTS: readonly string[] = ['nba', 'nfl', 'nhl', 'tennis'] satisfies AskSport[]
 const STOPS: readonly string[] = ['answered', 'truncated', 'refused', 'iteration_limit', 'error'] satisfies AskStop[]
 
 function isRecord(value: unknown): value is Record<string, unknown> {
