@@ -83,11 +83,16 @@ checkpoint commit is your choice per step. `/complete` makes the final commit.
   **Done when** the prompt test covers the NHL pick wording and soccer's page-only
   wording, web tests accept the NHL links and still reject `/soccer`, and
   `python -m app.evals.ask --dry-run` lists the cases.
-- [ ] **6. Paid check, docs and Verify.** Run the NHL eval cases, then the full set once.
+- [x] **6. Paid check, docs and Verify.** Run the NHL eval cases, then the full set once.
   Update the docs.
   **Done when** the NHL cases pass, no case that passed before now fails, the answers
   are shown to you, and Verify passes. **Needs a yes:** about 36 paid questions, a few
   cents in total.
+  Result, 2026-12-27: the 7 new cases passed 7 of 7, then the full set 33 of 36
+  ($0.024 for both). Two NBA misses are honest "no lines" answers the pattern
+  does not match. `nfl-team-next-game` is an older bug: NFL `find` matches team
+  codes, not nicknames, so "Eagles" finds nothing. No picks were open that
+  evening, so the model has not yet been seen presenting a real NHL pick.
 
 ## Files / areas
 
