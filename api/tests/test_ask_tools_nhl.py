@@ -1,0 +1,217 @@
+"""NHL paths of the Ask Lineform tools (77). Services are stubbed with the real response models."""
+import asyncio
+import datetime as dt
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+
+from app.schemas.ask import FindInput, GetGameDetailInput, GetModelTrackRecordInput, GetSlateInput
+from app.schemas.nhl import NhlGameDetailResponse, NhlLineOnlyPropsResponse, NhlSlateResponse
+from app.services.ask import tools
+from app.services.nhl.context import unavailable_context
+
+# 10 PM Eastern on Dec 27, already Dec 28 in UTC: every NHL date below is the Eastern one.
+NOW = dt.datetime(2026, 12, 28, 3, 0, tzinfo=dt.UTC)
+TODAY = dt.date(2026, 12, 27)
+
+
+class FakeDb:
+    def __init__(self) -> None:
+        self.rollbacks = 0
+
+    async def rollback(self) -> None:
+        self.rollbacks += 1
+
+
+def _run(executor, inp, db=None, production=True):
+    ctx = tools.ToolContext(db=db or FakeDb(), registry=None, now=NOW, production=production)
+    return asyncio.run(executor(inp, ctx))
+
+
+def _returns(value):
+    async def call(*_args, **_kwargs):
+        return value
+    return call
+
+
+async def _unavailable(*_args, **_kwargs):
+    raise HTTPException(status_code=503, detail="The NHL slate is unavailable; try again shortly")
+
+
+def _game(**over) -> dict:
+    record = {"wins": 15, "losses": 17, "ot_losses": 7}
+    return {
+        "game_id": 6, "season": 2026, "week": 13, "game_type": "REG", "game_date": TODAY,
+        "start_utc": dt.datetime(2026, 12, 28, 4, 0, tzinfo=dt.UTC), "status": "scheduled",
+        "away_team": "PHI", "home_team": "CHI", "away_team_name": "Philadelphia Flyers",
+        "home_team_name": "Chicago Blackhawks", "away_score": None, "home_score": None, "end_period": None,
+        "away_record": record, "home_record": record, "prop_line_count": 2, "moneyline": None, "spread": None,
+        "total": None, "line_movement": [], "context": unavailable_context("PHI", "CHI"),
+    } | over
+
+
+def _stub_slate(monkeypatch, date=TODAY, games=None):
+    seen = []
+
+    async def slate(_db, requested, today, *, as_of):
+        assert as_of == NOW
+        seen.append((requested, today))
+        return NhlSlateResponse(
+            date=requested or date, previous_date=None, next_date=None, games=[_game()] if games is None else games,
+        )
+
+    monkeypatch.setattr(tools, "cached_nhl_slate", slate)
+    return seen
+
+
+def _stub_lines(monkeypatch):
+    line = {"player_id": 9, "player_name": "Matvei Michkov", "market": "points"}
+
+    async def lines(_db, _date):
+        return {6: [line, line | {"market": "shots_on_goal"}]}
+
+    monkeypatch.setattr(tools.nhl_repo, "get_date_line_only_lines", lines)
+
+
+class TestSlate:
+    def test_todays_games_link_the_date_and_need_no_note(self, monkeypatch):
+        seen = _stub_slate(monkeypatch)
+        result = _run(tools.get_slate, GetSlateInput(sport="nhl"))
+        assert seen == [(None, TODAY)]  # the key the NHL page's own cache uses
+        assert result.url == "/nhl?date=2026-12-27" and result.note is None
+        assert result.data[0]["matchup"] == "PHI @ CHI" and result.data[0]["url"] == "/nhl/game/6"
+
+    def test_a_day_off_shows_the_next_date_and_says_it_is_not_today(self, monkeypatch):
+        _stub_slate(monkeypatch, dt.date(2026, 12, 29))
+        result = _run(tools.get_slate, GetSlateInput(sport="nhl"))
+        assert result.note == "No NHL games today (2026-12-27). Showing the next date with games, 2026-12-29."
+        assert result.url == "/nhl?date=2026-12-29"
+
+    def test_the_offseason_shows_the_last_date_as_the_last(self, monkeypatch):
+        _stub_slate(monkeypatch, dt.date(2026, 6, 20))
+        result = _run(tools.get_slate, GetSlateInput(sport="nhl"))
+        assert "Showing the last date with games, 2026-06-20." in result.note
+
+    def test_a_requested_date_without_games_says_so(self, monkeypatch):
+        _stub_slate(monkeypatch, games=[])
+        result = _run(tools.get_slate, GetSlateInput(sport="nhl", date=dt.date(2026, 12, 25)))
+        assert result.data == [] and result.note == "No NHL games on 2026-12-25."
+
+    def test_a_failed_slate_is_a_note_and_leaves_the_session_usable(self, monkeypatch):
+        monkeypatch.setattr(tools, "cached_nhl_slate", _unavailable)
+        db = FakeDb()
+        result = _run(tools.get_slate, GetSlateInput(sport="nhl"), db)
+        assert result.data == [] and result.note == "The NHL slate is unavailable right now."
+        assert db.rollbacks == 1
+
+    def test_week_is_refused(self):
+        with pytest.raises(ValueError, match="use date for nba, nhl and tennis"):
+            GetSlateInput(sport="nhl", week=3)
+
+
+class TestFind:
+    @pytest.mark.parametrize(
+        ("query", "kind", "name", "url"),
+        [
+            ("PHI", "team", "PHI", "/nhl/game/6"),
+            ("Philadelphia Flyers", "team", "Philadelphia Flyers", "/nhl/game/6"),
+            ("Blackhawks", "team", "Chicago Blackhawks", "/nhl/game/6"),
+            ("michkov", "player", "Matvei Michkov", "/nhl/player/9"),
+        ],
+    )
+    def test_teams_and_players_with_a_line_are_found(self, monkeypatch, query, kind, name, url):
+        _stub_slate(monkeypatch)
+        _stub_lines(monkeypatch)
+        rows = _run(tools.find, FindInput(sport="nhl", query=query)).data
+        row, *_ = [r for r in rows if r["kind"] == kind]
+        assert (row["name"], row["url"], row["game_id"]) == (name, url, 6)
+
+    def test_a_miss_explains_who_is_searchable(self, monkeypatch):
+        _stub_slate(monkeypatch)
+        _stub_lines(monkeypatch)
+        note = _run(tools.find, FindInput(sport="nhl", query="Gretzky")).note
+        assert "Nothing named 'Gretzky'" in note and "only when they have a prop line" in note
+
+    def test_a_match_on_another_date_says_which(self, monkeypatch):
+        _stub_slate(monkeypatch, dt.date(2026, 12, 29))
+        _stub_lines(monkeypatch)
+        result = _run(tools.find, FindInput(sport="nhl", query="michkov"))
+        assert len(result.data) == 1 and "2026-12-29" in result.note
+
+    def test_a_failed_slate_is_not_reported_as_no_match(self, monkeypatch):
+        monkeypatch.setattr(tools, "cached_nhl_slate", _unavailable)
+        result = _run(tools.find, FindInput(sport="nhl", query="michkov"))
+        assert result.data == [] and result.note == "The NHL slate is unavailable right now."
+
+
+class TestGameDetail:
+    def _stub(self, monkeypatch):
+        line = {
+            "provider": "prizepicks", "provider_prop_id": "a", "player_id": 9, "player_name": "Matvei Michkov",
+            "position": "R", "team": "PHI", "market": "points", "odds_type": "goblin", "line": 0.5, "fetched_at": NOW,
+            "gap": 0.3, "p_over": 0.83, "flags": [],
+        }
+        pick = {"provider_prop_id": "a", "side": "over", "probability": 0.83, "break_even": 0.7576, "margin": 0.0724}
+        monkeypatch.setattr(tools, "build_nhl_game", _returns(NhlGameDetailResponse.model_validate(_game(line_history=[]))))
+        monkeypatch.setattr(tools, "build_nhl_props", _returns(NhlLineOnlyPropsResponse.model_validate({
+            "game_id": 6, "lines": [line, line | {"provider_prop_id": "b", "line": 1.5, "odds_type": "standard"}],
+            "projections": [], "adopted_picks": [pick],
+        })))
+
+    def test_a_game_carries_its_picks_and_its_other_lines(self, monkeypatch):
+        self._stub(monkeypatch)
+        result = _run(tools.get_game_detail, GetGameDetailInput(sport="nhl", game_id=6))
+        assert result.url == "/nhl/game/6" and result.data["game"]["matchup"] == "PHI @ CHI"
+        assert [(p["line"], p["signal"]) for p in result.data["validated_picks"]] == [(0.5, "pick")]
+        assert [(p["line"], p["signal"]) for p in result.data["props"]] == [(1.5, "reference_only")]
+
+    def test_a_player_filter_is_allowed(self, monkeypatch):
+        self._stub(monkeypatch)
+        result = _run(tools.get_game_detail, GetGameDetailInput(sport="nhl", game_id=6, player_id=1))
+        assert result.data["validated_picks"] == [] and result.data["props"] == []
+
+    def test_an_unknown_game_is_not_found(self, monkeypatch):
+        monkeypatch.setattr(tools, "build_nhl_game", _returns(None))
+        result = _run(tools.get_game_detail, GetGameDetailInput(sport="nhl", game_id=999))
+        assert result.note == "not_found: no nhl game with that id" and result.url is None
+
+    def test_a_failed_build_is_a_note_and_leaves_the_session_usable(self, monkeypatch):
+        monkeypatch.setattr(tools, "build_nhl_game", _unavailable)
+        db = FakeDb()
+        result = _run(tools.get_game_detail, GetGameDetailInput(sport="nhl", game_id=6), db)
+        assert result.data is None and result.note == "NHL game detail is unavailable right now."
+        assert db.rollbacks == 1
+
+
+class TestRecord:
+    def test_the_stored_copy_is_read_for_the_current_season(self, monkeypatch):
+        payload = {
+            "season": 2026, "rule": {"min_picks": 200}, "funnel": {},
+            "slices": [{"odds_type": "goblin", "side": "over", "verdict": "adopt", "n": 722}],
+        }
+
+        async def stored(_db, season, production):
+            assert (season, production) == (2026, True)
+            return SimpleNamespace(model_dump=lambda mode: payload)
+
+        monkeypatch.setattr(tools.nhl_track_record, "nhl_season", _returns(2026))
+        monkeypatch.setattr(tools, "get_nhl_ranking", stored)
+        result = _run(tools.get_model_track_record, GetModelTrackRecordInput(sport="nhl"))
+        assert result.url == "/nhl/model" and result.note is None
+        assert [(s["slice"], s["verdict"], s["url"]) for s in result.data["slices"]] == [
+            ("goblin over", "adopt", "/nhl/model")]
+
+    def test_a_missing_copy_in_production_is_a_note_and_never_a_live_build(self, monkeypatch):
+        async def live(*_args):
+            pytest.fail("built the NHL ranking record live")
+
+        monkeypatch.setattr(tools.nhl_track_record, "get_ranking_record", live)
+        monkeypatch.setattr("app.repositories.report_snapshots.get_snapshot", _returns(None))
+        result = _run(tools.get_model_track_record, GetModelTrackRecordInput(sport="nhl", season=2024))
+        assert result.data is None and result.note == "Lineform has no NHL track record ready for the 2024 season."
+
+    def test_no_loaded_season_is_a_note(self, monkeypatch):
+        monkeypatch.setattr(tools.nhl_track_record, "nhl_season", _returns(None))
+        result = _run(tools.get_model_track_record, GetModelTrackRecordInput(sport="nhl"))
+        assert result.note == "No NHL regular-season games are loaded."

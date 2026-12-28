@@ -20,7 +20,7 @@ from app.nba.markets import NbaPropMarket
 
 DESCRIPTION_LIMIT = 1200
 
-_DATE = "Calendar date, YYYY-MM-DD. NBA dates are US Eastern. Omit for today."
+_DATE = "Calendar date, YYYY-MM-DD. NBA and NHL dates are US Eastern. Omit for today."
 _WEEK = "NFL regular-season week, 1-18. Omit for the current week."
 
 
@@ -38,7 +38,7 @@ class _DatedInput(_ToolInput):
     def _period_fits_sport(self) -> _DatedInput:
         sport = getattr(self, "sport")
         if self.week is not None and sport != "nfl":
-            raise ValueError("week applies to nfl only; use date for nba and tennis")
+            raise ValueError("week applies to nfl only; use date for nba, nhl and tennis")
         if self.date is not None and sport == "nfl":
             raise ValueError("nfl slates are by week, not date; use week")
         return self
@@ -81,13 +81,13 @@ class GetGameDetailInput(_ToolInput):
     sport: AskSport
     game_id: int = Field(ge=1, description="The game id (tennis: match id) from get_slate, get_top_props or find.")
     player_id: int | None = Field(
-        default=None, ge=1, description="NBA or NFL: return only this player's prop lines, every payout type."
+        default=None, ge=1, description="NBA, NFL or NHL: return only this player's prop lines, every payout type."
     )
 
     @model_validator(mode="after")
     def _player_filter_has_props(self) -> GetGameDetailInput:
         if self.player_id is not None and self.sport == "tennis":
-            raise ValueError("player_id applies to nba and nfl; use get_player for a tennis player")
+            raise ValueError("player_id applies to nba, nfl and nhl; use get_player for a tennis player")
         return self
 
 

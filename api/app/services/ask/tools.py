@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass
 from typing import assert_never
 from zoneinfo import ZoneInfo
 
+from fastapi import HTTPException
 from pydantic import JsonValue, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +22,7 @@ from app.core.ask_detail import (
     trim_nba_game,
     trim_nfl_game,
     trim_nfl_player,
+    trim_nhl_game,
     trim_ranking_record,
     trim_tennis_grading,
     trim_tennis_match,
@@ -34,6 +36,7 @@ from app.core.ask_results import (
     trim_nba_gaps,
     trim_nba_slate,
     trim_nfl_slate,
+    trim_nhl_slate,
     trim_tennis_picks,
     trim_tennis_slate,
 )
@@ -41,6 +44,7 @@ from app.ml.registry import ModelRegistry
 from app.repositories import doc_chunks as doc_chunks_repo
 from app.repositories import nba as nba_repo
 from app.repositories import nfl as nfl_repo
+from app.repositories import nhl as nhl_repo
 from app.core.nfl_targets_projection import NFL_TARGETS_MODEL_VERSION
 from app.schemas.ask import (
     FindInput,
@@ -55,6 +59,7 @@ from app.schemas.ask import (
     ToolResult,
     tool_definitions,
 )
+from app.schemas.nhl import NhlSlateResponse
 from app.services.ask.embeddings import EmbeddingError, SearchLimitReached
 from app.services.nba import track_record as nba_track_record
 from app.services.nba.game_detail import build_game_detail as build_nba_game
@@ -66,6 +71,11 @@ from app.services.nfl.game_detail import build_game_detail as build_nfl_game
 from app.services.nfl.game_notes import build_game_notes
 from app.services.nfl.player_detail import build_player_detail as build_nfl_player
 from app.services.nfl.slate_cache import cached_slate_json
+from app.services.nhl import track_record as nhl_track_record
+from app.services.nhl.game_detail import build_game_detail as build_nhl_game
+from app.services.nhl.line_only_props import build_line_only_props as build_nhl_props
+from app.services.nhl.ranking_snapshot import get_ranking_response as get_nhl_ranking
+from app.services.nhl.slate import cached_slate as cached_nhl_slate
 from app.services.tennis import track_record as tennis_track_record
 from app.services.tennis.best_picks_response import PredictionsUnavailable, best_picks_for, slate_predictions
 from app.services.tennis.match_detail import build_match_detail
@@ -92,7 +102,7 @@ class ToolContext:
     docs: DocsEmbedder | None = None
 
     @property
-    def nba_today(self) -> dt.date:
+    def eastern_today(self) -> dt.date:
         return self.now.astimezone(EASTERN).date()
 
 
@@ -130,9 +140,31 @@ async def _tennis_predictions(ctx: ToolContext, date: dt.date | None) -> list[di
     return [asdict(p) for p in predictions]
 
 
+NHL_SLATE_UNAVAILABLE = "The NHL slate is unavailable right now."
+
+
+async def _nhl_slate(ctx: ToolContext, date: dt.date | None) -> NhlSlateResponse | None:
+    """The NHL page's own cached slate. None when it cannot be served."""
+    try:
+        return await cached_nhl_slate(ctx.db, date, ctx.eastern_today, as_of=ctx.now)
+    except HTTPException:
+        # A failed read aborts the transaction, which the question's next tool call would inherit.
+        await ctx.db.rollback()
+        return None
+
+
+def _nhl_date_note(slate: NhlSlateResponse, requested: dt.date | None, today: dt.date) -> str | None:
+    if not slate.games:
+        return f"No NHL games on {slate.date}."
+    if requested is not None or slate.date == today:
+        return None
+    which = "next" if slate.date > today else "last"
+    return f"No NHL games today ({today}). Showing the {which} date with games, {slate.date}."
+
+
 async def get_slate(inp: GetSlateInput, ctx: ToolContext) -> ToolResult:
     if inp.sport == "nba":
-        slate = await build_nba_slate(ctx.db, inp.date, ctx.nba_today)
+        slate = await build_nba_slate(ctx.db, inp.date, ctx.eastern_today)
         rows, truncated = trim_nba_slate([g.model_dump(mode="json") for g in slate.games])
         note = None if rows else f"No NBA games on {slate.date}."
         return _result("get_slate", "nba", slate_path("nba", date=slate.date), ctx, rows, note, truncated)
@@ -144,6 +176,13 @@ async def get_slate(inp: GetSlateInput, ctx: ToolContext) -> ToolResult:
         rows, truncated = trim_nfl_slate(games)
         note = None if rows else f"The NFL slate for {season} week {week} is not available yet."
         return _result("get_slate", "nfl", slate_path("nfl", season=season, week=week), ctx, rows, note, truncated)
+    if inp.sport == "nhl":
+        slate = await _nhl_slate(ctx, inp.date)
+        if slate is None:
+            return _result("get_slate", "nhl", slate_path("nhl", date=inp.date), ctx, [], NHL_SLATE_UNAVAILABLE)
+        rows, truncated = trim_nhl_slate([g.model_dump(mode="json") for g in slate.games])
+        note = _nhl_date_note(slate, inp.date, ctx.eastern_today)
+        return _result("get_slate", "nhl", slate_path("nhl", date=slate.date), ctx, rows, note, truncated)
     if inp.sport != "tennis":
         assert_never(inp.sport)
     predictions = await _tennis_predictions(ctx, inp.date)
@@ -158,7 +197,7 @@ async def get_slate(inp: GetSlateInput, ctx: ToolContext) -> ToolResult:
 
 async def get_top_props(inp: GetTopPropsInput, ctx: ToolContext) -> ToolResult:
     if inp.sport == "nba":
-        date = inp.date or ctx.nba_today
+        date = inp.date or ctx.eastern_today
         # One extra row tells the trimmer whether more exist.
         gaps = await build_slate_gaps(ctx.db, date, ctx.now, inp.market, inp.limit + 1)
         rows, truncated = trim_nba_gaps([i.model_dump(mode="json") for i in gaps.items], inp.limit)
@@ -204,10 +243,32 @@ async def _nba_roster_candidates(ctx: ToolContext, games: Sequence[Row]) -> list
     return candidates
 
 
-async def _find_candidates(inp: FindInput, ctx: ToolContext) -> tuple[list[Candidate], str]:
+async def _nhl_candidates(inp: FindInput, ctx: ToolContext) -> tuple[list[Candidate], str, str | None]:
+    """The date's games, teams by code and full name, and the players with a line on it."""
+    slate = await _nhl_slate(ctx, inp.date)
+    if slate is None:
+        return [], slate_path("nhl", date=inp.date), NHL_SLATE_UNAVAILABLE
+    rows, _ = trim_nhl_slate([g.model_dump(mode="json") for g in slate.games])
+    candidates = _team_and_game_candidates("nhl", rows)
+    for game in slate.games:
+        candidates += [
+            Candidate("team", name, game_path("nhl", game.game_id), None, game.game_id)
+            for name in (game.away_team_name, game.home_team_name)
+        ]
+    for game_id, lines in (await nhl_repo.get_date_line_only_lines(ctx.db, slate.date)).items():
+        players = {int(str(line["player_id"])): str(line["player_name"]) for line in lines}
+        candidates += [
+            Candidate("player", name, player_path("nhl", player_id), player_id, game_id)
+            for player_id, name in players.items()
+        ]
+    return candidates, slate_path("nhl", date=slate.date), _nhl_date_note(slate, inp.date, ctx.eastern_today)
+
+
+async def _find_candidates(inp: FindInput, ctx: ToolContext) -> tuple[list[Candidate], str, str | None]:
+    """The searchable names, the page they are on, and anything to say about that page."""
     if inp.sport == "nba":
-        date = inp.date or ctx.nba_today
-        slate = await build_nba_slate(ctx.db, date, ctx.nba_today)
+        date = inp.date or ctx.eastern_today
+        slate = await build_nba_slate(ctx.db, date, ctx.eastern_today)
         games = [g.model_dump(mode="json") for g in slate.games]
         rows, _ = trim_nba_slate(games)
         candidates = _team_and_game_candidates("nba", rows)
@@ -217,11 +278,11 @@ async def _find_candidates(inp: FindInput, ctx: ToolContext) -> tuple[list[Candi
                 Candidate("player", str(line["player_name"]), game_path("nba", game_id), int(str(line["player_id"])), game_id)
                 for line in lines
             ]
-        return candidates, slate_path("nba", date=slate.date)
+        return candidates, slate_path("nba", date=slate.date), None
     if inp.sport == "nfl":
         loaded = await _nfl_slate(ctx, inp.week)
         if loaded is None:
-            return [], slate_path("nfl")
+            return [], slate_path("nfl"), None
         season, week, games = loaded
         rows, _ = trim_nfl_slate(games)
         candidates = _team_and_game_candidates("nfl", rows)
@@ -232,7 +293,9 @@ async def _find_candidates(inp: FindInput, ctx: ToolContext) -> tuple[list[Candi
                           int(str(line["playerId"])), int(str(game["gameId"])))
                 for line in (lines if isinstance(lines, list) else []) if isinstance(line, dict)
             ]
-        return candidates, slate_path("nfl", season=season, week=week)
+        return candidates, slate_path("nfl", season=season, week=week), None
+    if inp.sport == "nhl":
+        return await _nhl_candidates(inp, ctx)
     if inp.sport != "tennis":
         assert_never(inp.sport)
     candidates: list[Candidate] = []
@@ -247,22 +310,26 @@ async def _find_candidates(inp: FindInput, ctx: ToolContext) -> tuple[list[Candi
             candidates.append(Candidate("player", str(p[f"{side}_name"]), player_url, entity, match_id))
         if p.get("tournament"):
             candidates.append(Candidate("tournament", str(p["tournament"]), slate_path("tennis"), None, match_id))
-    return candidates, slate_path("tennis")
+    return candidates, slate_path("tennis"), None
 
 
 async def find(inp: FindInput, ctx: ToolContext) -> ToolResult:
-    candidates, url = await _find_candidates(inp, ctx)
+    candidates, url, about = await _find_candidates(inp, ctx)
     matches = match_candidates(inp.query, candidates)
     rows: list[Row] = [
         {"kind": c.kind, "name": c.name, "id": c.entity_id, "game_id": c.game_id, "url": c.url, "signal": "none"}
         for c in matches
     ]
     note = None
+    if about and not candidates:
+        return _result("find", inp.sport, url, ctx, rows, about)
     if not rows:
         note = f"Nothing named {inp.query!r} on this {inp.sport} slate. It may play on another day or week."
+        if inp.sport == "nhl":
+            note += " NHL players are listed only when they have a prop line that day."
     elif len(rows) > 1:
         note = "Several matches; pick the one the user means, or ask them."
-    return _result("find", inp.sport, url, ctx, rows, note)
+    return _result("find", inp.sport, url, ctx, rows, " ".join(n for n in (about, note) if n) or None)
 
 
 def _not_found(tool: str, sport: str, what: str, ctx: ToolContext) -> ToolResult:
@@ -272,6 +339,21 @@ def _not_found(tool: str, sport: str, what: str, ctx: ToolContext) -> ToolResult
 def _plain(obj: object) -> dict[str, JsonValue]:
     """A dataclass as JSON-ready values (dates and datetimes become strings)."""
     return json.loads(json.dumps(asdict(obj), default=str))
+
+
+async def _nhl_game(inp: GetGameDetailInput, ctx: ToolContext, url: str) -> ToolResult:
+    try:
+        detail = await build_nhl_game(ctx.db, inp.game_id, as_of=ctx.now)
+        props = await build_nhl_props(ctx.db, inp.game_id, as_of=ctx.now) if detail else None
+    except HTTPException:
+        await ctx.db.rollback()
+        return _result("get_game_detail", "nhl", url, ctx, None, "NHL game detail is unavailable right now.")
+    if detail is None:
+        return _not_found("get_game_detail", "nhl", "game", ctx)
+    data, note = trim_nhl_game(
+        detail.model_dump(mode="json"), props.model_dump(mode="json") if props else None, inp.player_id
+    )
+    return _result("get_game_detail", "nhl", url, ctx, data, note)
 
 
 async def get_game_detail(inp: GetGameDetailInput, ctx: ToolContext) -> ToolResult:
@@ -298,6 +380,8 @@ async def get_game_detail(inp: GetGameDetailInput, ctx: ToolContext) -> ToolResu
             inp.player_id,
         )
         return _result("get_game_detail", "nfl", url, ctx, data, note)
+    if inp.sport == "nhl":
+        return await _nhl_game(inp, ctx, url)
     if inp.sport != "tennis":
         assert_never(inp.sport)
     if ctx.registry is None:
@@ -360,6 +444,21 @@ async def _nfl_record(inp: GetModelTrackRecordInput, ctx: ToolContext) -> ToolRe
     return _result("get_model_track_record", "nfl", url, ctx, data, None if v4 and clv else UNAVAILABLE_RECORD)
 
 
+async def _nhl_record(inp: GetModelTrackRecordInput, ctx: ToolContext) -> ToolResult:
+    url = model_path("nhl")
+    season = inp.season or await nhl_track_record.nhl_season(ctx.db, ctx.now)
+    if season is None:
+        return _result("get_model_track_record", "nhl", url, ctx, None, "No NHL regular-season games are loaded.")
+    record = await get_nhl_ranking(ctx.db, season, ctx.production)
+    if record is None:
+        note = f"Lineform has no NHL track record ready for the {season} season."
+        return _result("get_model_track_record", "nhl", url, ctx, None, note)
+    data = trim_ranking_record(
+        record.model_dump(mode="json"), "nhl", "NHL forward ranking check (frozen pre-puck-drop predictions)"
+    )
+    return _result("get_model_track_record", "nhl", url, ctx, data)
+
+
 async def _tennis_record(inp: GetModelTrackRecordInput, ctx: ToolContext) -> ToolResult:
     predictions = await tennis_track_record.get_prediction_grading(ctx.db)
     tiers = await tennis_track_record.get_tier_grading(ctx.db)
@@ -375,6 +474,8 @@ async def get_model_track_record(inp: GetModelTrackRecordInput, ctx: ToolContext
         return await _nba_record(inp, ctx)
     if inp.sport == "nfl":
         return await _nfl_record(inp, ctx)
+    if inp.sport == "nhl":
+        return await _nhl_record(inp, ctx)
     if inp.sport != "tennis":
         assert_never(inp.sport)
     return await _tennis_record(inp, ctx)

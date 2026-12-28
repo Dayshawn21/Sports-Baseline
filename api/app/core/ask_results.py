@@ -30,7 +30,7 @@ MIN_BEST_BET_EV_PCT = 5.0
 
 
 def signal_for(
-    sport: AskSport | Literal["nhl"], kind: Literal["fact", "model", "pick"],
+    sport: AskSport, kind: Literal["fact", "model", "pick"],
     priced_best_bet: bool = False, *, adopted: bool = False,
 ) -> Signal:
     """How the app labels a row. Only a tennis priced best bet or an NHL line in the

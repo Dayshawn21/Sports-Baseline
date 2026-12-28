@@ -65,7 +65,7 @@ checkpoint commit is your choice per step. `/complete` makes the final commit.
   when the caller passes an adopted pick.
   **Done when** tests show the row rules under Data / contracts, and the link test
   finds every new path in the web's routes.
-- [ ] **3. Games, search and record.** Add NHL to `get_slate`, `find`,
+- [x] **3. Games, search and record.** Add NHL to `get_slate`, `find`,
   `get_game_detail` and `get_model_track_record`, reading `cached_slate`,
   `build_game_detail`, `build_line_only_props` and `ranking_snapshot`.
   **Done when** tests cover a normal day, a failed slate, a date with no games, an unknown game id, a

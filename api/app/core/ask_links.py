@@ -8,18 +8,18 @@ from __future__ import annotations
 import datetime as dt
 from typing import Literal
 
-AskSport = Literal["nba", "nfl", "tennis"]
+AskSport = Literal["nba", "nfl", "nhl", "tennis"]
 PlayerSport = Literal["nfl", "tennis"]
 BoardSport = Literal["nba", "tennis"]
 
-# Apart from the tool sports above until each tool has its NHL branch (77).
+# Apart from the two lists above until get_player and get_top_props have an NHL branch (77).
 _Nhl = Literal["nhl"]
 
-_SLATE: dict[AskSport | _Nhl, str] = {"nba": "/nba", "nfl": "/nfl", "nhl": "/nhl", "tennis": "/tennis"}
+_SLATE: dict[AskSport, str] = {"nba": "/nba", "nfl": "/nfl", "nhl": "/nhl", "tennis": "/tennis"}
 
 
 def slate_path(
-    sport: AskSport | _Nhl,
+    sport: AskSport,
     *,
     date: dt.date | None = None,
     season: int | None = None,
@@ -34,7 +34,7 @@ def slate_path(
     return base
 
 
-def game_path(sport: AskSport | _Nhl, game_id: int) -> str:
+def game_path(sport: AskSport, game_id: int) -> str:
     if sport == "tennis":
         return f"/tennis/match/{game_id}"
     return f"/{sport}/game/{game_id}"
@@ -44,7 +44,7 @@ def player_path(sport: PlayerSport | _Nhl, player_id: int) -> str:
     return f"/{sport}/player/{player_id}"
 
 
-def model_path(sport: AskSport | _Nhl) -> str:
+def model_path(sport: AskSport) -> str:
     return f"/{sport}/model"
 
 

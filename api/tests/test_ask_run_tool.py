@@ -42,8 +42,8 @@ def test_unknown_tool_lists_the_real_ones():
 @pytest.mark.parametrize(
     ("name", "raw", "message"),
     [
-        ("get_slate", {"sport": "nba", "week": 3}, "get_slate: week applies to nfl only; use date for nba and tennis"),
-        ("get_slate", {"sport": "hockey"}, "get_slate: sport: Input should be 'nba', 'nfl' or 'tennis'"),
+        ("get_slate", {"sport": "nba", "week": 3}, "get_slate: week applies to nfl only; use date for nba, nhl and tennis"),
+        ("get_slate", {"sport": "hockey"}, "get_slate: sport: Input should be 'nba', 'nfl', 'nhl' or 'tennis'"),
         ("get_player", {"sport": "nfl"}, "get_player: player_id: Field required"),
     ],
 )
