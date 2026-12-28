@@ -60,3 +60,10 @@ def test_the_system_prompt_is_static_and_states_the_signal_rules():
         assert rule in SYSTEM_PROMPT
     # The date arrives in the user turn; a timestamp here would break prompt caching.
     assert "2026" not in SYSTEM_PROMPT and "{" not in SYSTEM_PROMPT
+
+
+def test_the_system_prompt_names_the_sports_ask_cannot_look_up():
+    assert "Lineform also covers NHL and soccer, but you have no tools for them" in SYSTEM_PROMPT
+    assert "Never say Lineform does not cover them" in SYSTEM_PROMPT
+    for page in ("NHL page", "NHL props page", "Soccer page"):
+        assert page in SYSTEM_PROMPT
