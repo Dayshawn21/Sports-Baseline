@@ -249,13 +249,26 @@ def _nhl_record(value: object) -> str | None:
     return f"{record['wins']}-{record['losses']}-{record['ot_losses']}" if record else None
 
 
-def nhl_game_row(game: Source) -> Row:
+SCORE_PENDING = "started_score_not_loaded"
+SCORE_PENDING_NOTE = (
+    f"{SCORE_PENDING}: the start time has passed, but NHL scores load once a day, usually the next morning, "
+    "so Lineform cannot say whether the game is in progress or final."
+)
+
+
+def nhl_status(game: Source, now: dt.datetime) -> JsonValue:
+    """The stored status, except that `scheduled` past its start would read as not yet started."""
+    status = game.get("status")
+    return SCORE_PENDING if status == "scheduled" and _started(game.get("start_utc"), now) else status
+
+
+def nhl_game_row(game: Source, now: dt.datetime) -> Row:
     """The facts of one game, from NhlSlateGameSchema dumped with field names."""
     moneyline, spread, total = _map(game.get("moneyline")), _map(game.get("spread")), _map(game.get("total"))
     return {
         "game_id": game["game_id"], "matchup": f"{game['away_team']} @ {game['home_team']}",
         "start": ct_label(game.get("start_utc")), "start_utc": _iso(game.get("start_utc")),
-        "status": game.get("status"), "away_score": game.get("away_score"), "home_score": game.get("home_score"),
+        "status": nhl_status(game, now), "away_score": game.get("away_score"), "home_score": game.get("home_score"),
         "ended_in": game.get("end_period"),
         "away_record": _nhl_record(game.get("away_record")), "home_record": _nhl_record(game.get("home_record")),
         "book": moneyline.get("book") or spread.get("book") or total.get("book"),
@@ -266,9 +279,9 @@ def nhl_game_row(game: Source) -> Row:
     }
 
 
-def trim_nhl_slate(games: Sequence[Source]) -> tuple[list[Row], bool]:
+def trim_nhl_slate(games: Sequence[Source], now: dt.datetime) -> tuple[list[Row], bool]:
     """Rows from NhlSlateResponse.games."""
-    return _capped([{**nhl_game_row(game), "prop_lines": game.get("prop_line_count")} for game in games], MAX_GAMES)
+    return _capped([{**nhl_game_row(game, now), "prop_lines": game.get("prop_line_count")} for game in games], MAX_GAMES)
 
 
 def nhl_pick_fields(pick: Source) -> Row:

@@ -1,3 +1,4 @@
+import datetime as dt
 import json
 
 import pytest
@@ -21,6 +22,7 @@ from app.core.ask_detail import (
 from app.schemas.ask import GetGameDetailInput
 
 SIZE_BUDGET = 12_000
+NOW = dt.datetime(2026, 10, 27, 12, 0, tzinfo=dt.UTC)
 
 
 def _nba_detail() -> dict:
@@ -245,31 +247,31 @@ def _nhl_props(lines: list[dict], picks: tuple[str, ...] = ()) -> dict:
 class TestNhlGame:
     def test_only_lines_the_server_adopted_are_picks(self):
         lines = [_nhl_line(1, "std"), _nhl_line(1, "gob", "goblin", 1.5), _nhl_line(2, "gob2", "goblin", 0.5)]
-        data, note = trim_nhl_game(_nhl_detail(), _nhl_props(lines, ("gob",)), None)
+        data, note = trim_nhl_game(_nhl_detail(), _nhl_props(lines, ("gob",)), None, NOW)
         assert [(p["line"], p["signal"], p["break_even"]) for p in data["validated_picks"]] == [(1.5, "pick", 0.758)]
         assert [(p["line"], p["signal"]) for p in data["props"]] == [(2.5, "reference_only")]
         assert note.startswith("Not counting validated picks: 2 lines")
 
     def test_a_players_other_lines_stay_reference_beside_a_pick(self):
         lines = [_nhl_line(1, "std"), _nhl_line(1, "gob", "goblin", 1.5), _nhl_line(1, "gob3", "goblin", 0.5), _nhl_line(2, "x")]
-        data, note = trim_nhl_game(_nhl_detail(), _nhl_props(lines, ("gob",)), 1)
+        data, note = trim_nhl_game(_nhl_detail(), _nhl_props(lines, ("gob",)), 1, NOW)
         assert [p["line"] for p in data["validated_picks"]] == [1.5]
         assert [(p["line"], p["signal"]) for p in data["props"]] == [(0.5, "reference_only"), (2.5, "reference_only")]
         assert note is None
 
     def test_no_picks_leaves_every_line_gray(self):
-        data, _ = trim_nhl_game(_nhl_detail(), _nhl_props([_nhl_line(1, "a", "goblin")]), 1)
+        data, _ = trim_nhl_game(_nhl_detail(), _nhl_props([_nhl_line(1, "a", "goblin")]), 1, NOW)
         assert data["validated_picks"] == []
         assert data["props"][0]["signal"] == "reference_only"
 
     def test_a_line_takes_its_market_projection_or_none(self):
-        data, _ = trim_nhl_game(_nhl_detail(), _nhl_props([_nhl_line(1, "a"), _nhl_line(2, "b")]), None)
+        data, _ = trim_nhl_game(_nhl_detail(), _nhl_props([_nhl_line(1, "a"), _nhl_line(2, "b")]), None, NOW)
         first, second = data["props"]
         assert (first["projection"], first["games_in_sample"], first["flags"]) == (1.95, 20, ["low_toi"])
         assert (second["projection"], second["games_in_sample"]) == (None, None)
 
     def test_injuries_are_shared_between_teams_and_carry_their_freshness(self):
-        data, _ = trim_nhl_game(_nhl_detail(), None, None)
+        data, _ = trim_nhl_game(_nhl_detail(), None, None, NOW)
         names = [p["player"] for p in data["injuries"]["players"]]
         assert "Home 0" in names and len(names) <= 12
         assert data["injuries"]["freshness"] == "stale"
@@ -280,7 +282,7 @@ class TestNhlGame:
 
     def test_a_busy_game_stays_in_budget(self):
         lines = [_nhl_line(n, str(n)) for n in range(60)] + [_nhl_line(n, f"g{n}", "goblin", 1.5) for n in range(30)]
-        data, note = trim_nhl_game(_nhl_detail(), _nhl_props(lines, tuple(f"g{n}" for n in range(30))), None)
+        data, note = trim_nhl_game(_nhl_detail(), _nhl_props(lines, tuple(f"g{n}" for n in range(30))), None, NOW)
         assert len(data["props"]) == MAX_GAME_PROPS
         assert len(data["validated_picks"]) == 10 and "30 validated picks; showing 10" in note
         assert len(json.dumps(data)) < SIZE_BUDGET
@@ -306,23 +308,23 @@ def _nhl_player(markets: int = 1, rungs: int = 2) -> dict:
 
 class TestNhlPlayer:
     def test_each_line_is_labeled_on_its_own(self):
-        data = trim_nhl_player(_nhl_player())
+        data = trim_nhl_player(_nhl_player(), NOW)
         gray, pick = data["markets"][0]["lines"]
         assert gray["signal"] == "reference_only" and "break_even" not in gray
         assert pick["signal"] == "pick" and (pick["side"], pick["break_even"]) == ("over", 0.758)
         assert data["player"]["url"] == "/nhl/player/1" and data["player"]["game_id"] == 6
 
     def test_last_five_keeps_an_unloaded_stat_missing_rather_than_zero(self):
-        last = trim_nhl_player(_nhl_player())["markets"][0]["last_5"]
+        last = trim_nhl_player(_nhl_player(), NOW)["markets"][0]["last_5"]
         assert len(last) == 5
         assert last[0] == {"date": "2026-10-20", "opponent": "WSH", "value": None}
 
     def test_a_player_with_no_lines_has_no_markets(self):
-        data = trim_nhl_player(_nhl_player() | {"game": None, "team": None, "opponent": None, "markets": []})
+        data = trim_nhl_player(_nhl_player() | {"game": None, "team": None, "opponent": None, "markets": []}, NOW)
         assert data["markets"] == [] and data["player"]["game_id"] is None
 
     def test_a_long_ladder_keeps_its_picks_and_the_budget(self):
-        data = trim_nhl_player(_nhl_player(markets=8, rungs=15))
+        data = trim_nhl_player(_nhl_player(markets=8, rungs=15), NOW)
         for market in data["markets"]:
             assert len(market["lines"]) == 6 and market["lines"][-1]["signal"] == "pick"
             assert market["line_count"] == 15

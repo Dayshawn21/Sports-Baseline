@@ -5,6 +5,7 @@ import pytest
 
 from app.core.ask_results import (
     MAX_GAMES,
+    SCORE_PENDING,
     ct_label,
     is_priced_best_bet,
     signal_for,
@@ -244,7 +245,7 @@ def _nhl_pick(player_id: int, start: str = START, market: str = "shots_on_goal")
 
 class TestNhlSlate:
     def test_rows_are_facts_with_overtime_losses_and_the_books_win_percents(self):
-        rows, truncated = trim_nhl_slate([_nhl_game(6)])
+        rows, truncated = trim_nhl_slate([_nhl_game(6)], NOW)
         _assert_rows(rows)
         assert not truncated
         assert rows[0]["url"] == "/nhl/game/6" and rows[0]["signal"] == "none"
@@ -255,18 +256,33 @@ class TestNhlSlate:
 
     @pytest.mark.parametrize("period", ["REG", "OT", "SO"])
     def test_a_final_says_how_it_ended(self, period):
-        rows, _ = trim_nhl_slate([_nhl_game(6, status="final", away_score=3, home_score=2, end_period=period)])
+        rows, _ = trim_nhl_slate([_nhl_game(6, status="final", away_score=3, home_score=2, end_period=period)], NOW)
         assert (rows[0]["away_score"], rows[0]["home_score"], rows[0]["ended_in"]) == (3, 2, period)
 
     def test_a_game_with_no_odds_keeps_its_row(self):
-        rows, _ = trim_nhl_slate([_nhl_game(6, moneyline=None, spread=None, total=None)])
+        rows, _ = trim_nhl_slate([_nhl_game(6, moneyline=None, spread=None, total=None)], NOW)
         assert rows[0]["matchup"] == "PHI @ CHI"
         assert rows[0]["book"] is None and rows[0]["home_win_pct_no_vig"] is None
 
     def test_a_full_night_stays_in_budget(self):
-        rows, truncated = trim_nhl_slate([_nhl_game(n) for n in range(1, MAX_GAMES + 2)])
+        rows, truncated = trim_nhl_slate([_nhl_game(n) for n in range(1, MAX_GAMES + 2)], NOW)
         assert len(rows) == MAX_GAMES and truncated
         _assert_rows(rows)
+
+
+class TestNhlLateScores:
+    BEFORE, AFTER = dt.datetime(2026, 10, 28, 0, 29, tzinfo=dt.UTC), dt.datetime(2026, 10, 28, 0, 30, tzinfo=dt.UTC)
+
+    def test_a_started_game_with_no_score_never_reads_as_scheduled(self):
+        assert trim_nhl_slate([_nhl_game(6)], self.BEFORE)[0][0]["status"] == "scheduled"
+        assert trim_nhl_slate([_nhl_game(6)], self.AFTER)[0][0]["status"] == SCORE_PENDING
+
+    @pytest.mark.parametrize("status", ["completed", "postponed", "canceled"])
+    def test_any_other_status_is_left_alone(self, status):
+        assert trim_nhl_slate([_nhl_game(6, status=status)], self.AFTER)[0][0]["status"] == status
+
+    def test_a_game_with_no_start_time_stays_scheduled(self):
+        assert trim_nhl_slate([_nhl_game(6, start_utc=None)], self.AFTER)[0][0]["status"] == "scheduled"
 
 
 class TestNhlPicks:

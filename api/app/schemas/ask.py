@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints,
 from app.core.ask_cost import MAX_QUERY_CHARS
 from app.core.ask_links import AskSport, BoardSport, PlayerSport
 from app.nba.markets import NbaPropMarket
+from app.nhl.markets import NhlLineOnlyMarket
 
 DESCRIPTION_LIMIT = 1200
 
@@ -65,15 +66,18 @@ class GetTopPropsInput(_ToolInput):
         max_length=40,
         description=(
             "NBA: one of " + ", ".join(m.value for m in NbaPropMarket)
+            + ". NHL: one of " + ", ".join(m.value for m in NhlLineOnlyMarket)
             + ". Tennis: text matched against the pick label, e.g. 'aces' or 'total games'."
         ),
     )
     limit: int = Field(default=5, ge=1, le=10, description="How many rows to return.")
 
     @model_validator(mode="after")
-    def _known_nba_market(self) -> GetTopPropsInput:
+    def _known_market(self) -> GetTopPropsInput:
         if self.sport == "nba" and self.market is not None and self.market not in set(NbaPropMarket):
             raise ValueError(f"unknown nba market {self.market!r}")
+        if self.sport == "nhl" and self.market is not None and self.market not in set(NhlLineOnlyMarket):
+            raise ValueError(f"unknown nhl market {self.market!r}")
         return self
 
 

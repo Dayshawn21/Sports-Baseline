@@ -72,7 +72,7 @@ checkpoint commit is your choice per step. `/complete` makes the final commit.
   missing record copy in production (a note, never a live build), and a search by team
   code, full team name and player; and `ask.preview` output for a real game matches the
   NHL game page.
-- [ ] **4. Picks and players.** Add NHL to `get_top_props`, from
+- [x] **4. Picks and players.** Add NHL to `get_top_props`, from
   `cached_validated_props_json`, and to `get_player`, from `build_player_props`.
   **Done when** tests cover picks present, none, unavailable, a market filter, another
   date and a game that has started since the picks were cached; and `ask.preview` picks

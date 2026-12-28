@@ -23,6 +23,7 @@ from app.core.ask_detail import (
     trim_nfl_game,
     trim_nfl_player,
     trim_nhl_game,
+    trim_nhl_player,
     trim_ranking_record,
     trim_tennis_grading,
     trim_tennis_match,
@@ -30,12 +31,16 @@ from app.core.ask_detail import (
 )
 from app.core.ask_docs import MAX_DISTANCE, docs_result
 from app.core.ask_find import Candidate, match_candidates
-from app.core.ask_links import AskSport, game_path, model_path, player_path, slate_path
+from app.core.ask_links import AskSport, board_path, game_path, model_path, player_path, slate_path
 from app.core.ask_results import (
+    SCORE_PENDING,
+    SCORE_PENDING_NOTE,
     Row,
+    nhl_status,
     trim_nba_gaps,
     trim_nba_slate,
     trim_nfl_slate,
+    trim_nhl_picks,
     trim_nhl_slate,
     trim_tennis_picks,
     trim_tennis_slate,
@@ -59,7 +64,7 @@ from app.schemas.ask import (
     ToolResult,
     tool_definitions,
 )
-from app.schemas.nhl import NhlSlateResponse
+from app.schemas.nhl import NhlSlateResponse, NhlValidatedPropsResponse
 from app.services.ask.embeddings import EmbeddingError, SearchLimitReached
 from app.services.nba import track_record as nba_track_record
 from app.services.nba.game_detail import build_game_detail as build_nba_game
@@ -74,6 +79,8 @@ from app.services.nfl.slate_cache import cached_slate_json
 from app.services.nhl import track_record as nhl_track_record
 from app.services.nhl.game_detail import build_game_detail as build_nhl_game
 from app.services.nhl.line_only_props import build_line_only_props as build_nhl_props
+from app.services.nhl.player_props import build_player_props as build_nhl_player
+from app.services.nhl.prop_board_cache import cached_validated_props_json
 from app.services.nhl.ranking_snapshot import get_ranking_response as get_nhl_ranking
 from app.services.nhl.slate import cached_slate as cached_nhl_slate
 from app.services.tennis import track_record as tennis_track_record
@@ -113,6 +120,10 @@ def _result(
     if truncated and note is None:
         note = "More rows exist than shown; narrow the request (a tour, market or date) to see others."
     return ToolResult(tool=tool, sport=sport, url=url, as_of=ctx.now, note=note, truncated=truncated, data=data)
+
+
+def _notes(*parts: str | None) -> str | None:
+    return " ".join(part for part in parts if part) or None
 
 
 async def _nfl_slate(ctx: ToolContext, week: int | None) -> tuple[int, int, list[dict[str, object]]] | None:
@@ -180,8 +191,9 @@ async def get_slate(inp: GetSlateInput, ctx: ToolContext) -> ToolResult:
         slate = await _nhl_slate(ctx, inp.date)
         if slate is None:
             return _result("get_slate", "nhl", slate_path("nhl", date=inp.date), ctx, [], NHL_SLATE_UNAVAILABLE)
-        rows, truncated = trim_nhl_slate([g.model_dump(mode="json") for g in slate.games])
-        note = _nhl_date_note(slate, inp.date, ctx.eastern_today)
+        rows, truncated = trim_nhl_slate([g.model_dump(mode="json") for g in slate.games], ctx.now)
+        pending = any(row["status"] == SCORE_PENDING for row in rows)
+        note = _notes(_nhl_date_note(slate, inp.date, ctx.eastern_today), SCORE_PENDING_NOTE if pending else None)
         return _result("get_slate", "nhl", slate_path("nhl", date=slate.date), ctx, rows, note, truncated)
     if inp.sport != "tennis":
         assert_never(inp.sport)
@@ -195,6 +207,30 @@ async def get_slate(inp: GetSlateInput, ctx: ToolContext) -> ToolResult:
     return _result("get_slate", "tennis", slate_path("tennis"), ctx, rows, note, truncated)
 
 
+async def _nhl_picks(inp: GetTopPropsInput, ctx: ToolContext) -> ToolResult:
+    """The server's adopted picks on the board's current date; NHL gaps are never ranked."""
+    url, today = board_path("nhl"), ctx.eastern_today
+    body = await cached_validated_props_json(ctx.db, today)
+    if body is None:
+        # The date read may have failed on this session.
+        await ctx.db.rollback()
+        return _result("get_top_props", "nhl", url, ctx, [], "NHL validated picks are unavailable right now.")
+    board = NhlValidatedPropsResponse.model_validate_json(body)
+    if inp.date is not None and inp.date != board.date:
+        note = f"Validated NHL picks are listed for {board.date} only, not {inp.date}."
+        return _result("get_top_props", "nhl", url, ctx, [], note)
+    rows, total = trim_nhl_picks([p.model_dump(mode="json") for p in board.picks], inp.market, inp.limit, ctx.now)
+    if not rows:
+        scope = f"{inp.market} on {board.date}" if inp.market else str(board.date)
+        note = f"No validated NHL picks are open for {scope}. Other NHL lines are reference only, on the NHL props page."
+        return _result("get_top_props", "nhl", url, ctx, [], note)
+    note = _notes(
+        f"No NHL games today ({today}). These picks are for {board.date}." if board.date != today else None,
+        f"{total} validated picks match; showing {len(rows)}, largest margin first." if total > len(rows) else None,
+    )
+    return _result("get_top_props", "nhl", url, ctx, rows, note, total > len(rows))
+
+
 async def get_top_props(inp: GetTopPropsInput, ctx: ToolContext) -> ToolResult:
     if inp.sport == "nba":
         date = inp.date or ctx.eastern_today
@@ -203,6 +239,8 @@ async def get_top_props(inp: GetTopPropsInput, ctx: ToolContext) -> ToolResult:
         rows, truncated = trim_nba_gaps([i.model_dump(mode="json") for i in gaps.items], inp.limit)
         note = None if rows else f"No upcoming NBA modelled lines on {date} (games may have tipped or lines not posted)."
         return _result("get_top_props", "nba", slate_path("nba", date=date), ctx, rows, note, truncated)
+    if inp.sport == "nhl":
+        return await _nhl_picks(inp, ctx)
     if inp.sport != "tennis":
         assert_never(inp.sport)
     picks = await best_picks_for(ctx.db, ctx.registry, inp.date, dt.date.today()) if ctx.registry else None
@@ -248,7 +286,7 @@ async def _nhl_candidates(inp: FindInput, ctx: ToolContext) -> tuple[list[Candid
     slate = await _nhl_slate(ctx, inp.date)
     if slate is None:
         return [], slate_path("nhl", date=inp.date), NHL_SLATE_UNAVAILABLE
-    rows, _ = trim_nhl_slate([g.model_dump(mode="json") for g in slate.games])
+    rows, _ = trim_nhl_slate([g.model_dump(mode="json") for g in slate.games], ctx.now)
     candidates = _team_and_game_candidates("nhl", rows)
     for game in slate.games:
         candidates += [
@@ -329,7 +367,7 @@ async def find(inp: FindInput, ctx: ToolContext) -> ToolResult:
             note += " NHL players are listed only when they have a prop line that day."
     elif len(rows) > 1:
         note = "Several matches; pick the one the user means, or ask them."
-    return _result("find", inp.sport, url, ctx, rows, " ".join(n for n in (about, note) if n) or None)
+    return _result("find", inp.sport, url, ctx, rows, _notes(about, note))
 
 
 def _not_found(tool: str, sport: str, what: str, ctx: ToolContext) -> ToolResult:
@@ -351,9 +389,10 @@ async def _nhl_game(inp: GetGameDetailInput, ctx: ToolContext, url: str) -> Tool
     if detail is None:
         return _not_found("get_game_detail", "nhl", "game", ctx)
     data, note = trim_nhl_game(
-        detail.model_dump(mode="json"), props.model_dump(mode="json") if props else None, inp.player_id
+        detail.model_dump(mode="json"), props.model_dump(mode="json") if props else None, inp.player_id, ctx.now
     )
-    return _result("get_game_detail", "nhl", url, ctx, data, note)
+    pending = nhl_status(detail.model_dump(), ctx.now) == SCORE_PENDING
+    return _result("get_game_detail", "nhl", url, ctx, data, _notes(note, SCORE_PENDING_NOTE if pending else None))
 
 
 async def get_game_detail(inp: GetGameDetailInput, ctx: ToolContext) -> ToolResult:
@@ -392,6 +431,24 @@ async def get_game_detail(inp: GetGameDetailInput, ctx: ToolContext) -> ToolResu
     return _result("get_game_detail", "tennis", url, ctx, trim_tennis_match(_plain(match)))
 
 
+async def _nhl_player(inp: GetPlayerInput, ctx: ToolContext, url: str) -> ToolResult:
+    today = ctx.eastern_today
+    try:
+        detail = await build_nhl_player(ctx.db, inp.player_id, None, today, as_of=ctx.now)
+    except HTTPException:
+        await ctx.db.rollback()
+        return _result("get_player", "nhl", url, ctx, None, "NHL player lines are unavailable right now.")
+    if detail is None:
+        return _not_found("get_player", "nhl", "player", ctx)
+    if not detail.markets:
+        about = f"{detail.name} has no NHL prop lines on {detail.date}."
+    else:
+        about = f"These lines are for {detail.date}, not today ({today})." if detail.date != today else None
+    pending = detail.game is not None and nhl_status(detail.game.model_dump(), ctx.now) == SCORE_PENDING
+    data = trim_nhl_player(detail.model_dump(mode="json"), ctx.now)
+    return _result("get_player", "nhl", url, ctx, data, _notes(about, SCORE_PENDING_NOTE if pending else None))
+
+
 async def get_player(inp: GetPlayerInput, ctx: ToolContext) -> ToolResult:
     url = player_path(inp.sport, inp.player_id)
     if inp.sport == "nfl":
@@ -401,6 +458,8 @@ async def get_player(inp: GetPlayerInput, ctx: ToolContext) -> ToolResult:
         games = await _nfl_week_games(ctx, detail.season, detail.week)
         this_week = [line for game in games for line in nfl_lines(game) if line["player_id"] == inp.player_id]
         return _result("get_player", "nfl", url, ctx, trim_nfl_player(detail.model_dump(mode="json"), this_week))
+    if inp.sport == "nhl":
+        return await _nhl_player(inp, ctx, url)
     if inp.sport != "tennis":
         assert_never(inp.sport)
     today = dt.date.today()

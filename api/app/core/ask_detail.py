@@ -7,13 +7,24 @@ are unranked (20g2), and only the slate digest may sort a gap.
 """
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Mapping, Sequence
 from typing import Literal
 
 from pydantic import JsonValue
 
 from app.core.ask_links import game_path, model_path, player_path
-from app.core.ask_results import MAX_PROPS, Row, Source, ct_label, nhl_game_row, nhl_pick_fields, signal_for, win_pcts_no_vig
+from app.core.ask_results import (
+    MAX_PROPS,
+    Row,
+    Source,
+    ct_label,
+    nhl_game_row,
+    nhl_pick_fields,
+    nhl_status,
+    signal_for,
+    win_pcts_no_vig,
+)
 
 MAX_GAME_PROPS = 20
 MAX_INJURIES = 12
@@ -434,10 +445,12 @@ def _nhl_game_line(line: Source, projections: Mapping[tuple[object, object], Sou
     }
 
 
-def trim_nhl_game(detail: Source, props: Source | None, player_id: int | None) -> tuple[JsonValue, str | None]:
+def trim_nhl_game(
+    detail: Source, props: Source | None, player_id: int | None, now: dt.datetime
+) -> tuple[JsonValue, str | None]:
     """From NhlGameDetailResponse and NhlLineOnlyPropsResponse, dumped with field names.
     A line is a pick only when the response's `adopted_picks` names it."""
-    game, context = nhl_game_row(detail), _map(detail.get("context"))
+    game, context = nhl_game_row(detail, now), _map(detail.get("context"))
     url = str(game["url"])
     source = _map(props)
     projections = {(p["player_id"], p["market"]): p for p in _list(source.get("projections"))}
@@ -484,7 +497,7 @@ def _nhl_rungs(lines: Sequence[Source]) -> list[JsonValue]:
     return [_nhl_rung(lines[n]) for n in sorted(by_need[:MAX_RUNGS])]
 
 
-def trim_nhl_player(detail: Source) -> JsonValue:
+def trim_nhl_player(detail: Source, now: dt.datetime) -> JsonValue:
     """From NhlPlayerPropsResponse, dumped with field names."""
     player_id = int(str(detail["player_id"]))
     game, report = _map(detail.get("game")), _map(detail.get("injury"))
@@ -493,7 +506,7 @@ def trim_nhl_player(detail: Source) -> JsonValue:
         "player": {
             "player_id": player_id, "name": detail.get("name"), "position": detail.get("position"),
             "team": detail.get("team"), "opponent": detail.get("opponent"), "date": detail.get("date"),
-            "game_id": game.get("game_id"), "start": ct_label(game.get("start_utc")), "game_status": game.get("status"),
+            "game_id": game.get("game_id"), "start": ct_label(game.get("start_utc")), "game_status": nhl_status(game, now),
             "injury_status": injury.get("status"), "injury_detail": _short(injury.get("detail")),
             "injury_report_freshness": report.get("freshness"),
             "url": player_path("nhl", player_id), "signal": "none",

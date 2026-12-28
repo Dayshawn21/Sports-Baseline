@@ -9,11 +9,8 @@ import datetime as dt
 from typing import Literal
 
 AskSport = Literal["nba", "nfl", "nhl", "tennis"]
-PlayerSport = Literal["nfl", "tennis"]
-BoardSport = Literal["nba", "tennis"]
-
-# Apart from the two lists above until get_player and get_top_props have an NHL branch (77).
-_Nhl = Literal["nhl"]
+PlayerSport = Literal["nfl", "nhl", "tennis"]
+BoardSport = Literal["nba", "nhl", "tennis"]
 
 _SLATE: dict[AskSport, str] = {"nba": "/nba", "nfl": "/nfl", "nhl": "/nhl", "tennis": "/tennis"}
 
@@ -40,7 +37,7 @@ def game_path(sport: AskSport, game_id: int) -> str:
     return f"/{sport}/game/{game_id}"
 
 
-def player_path(sport: PlayerSport | _Nhl, player_id: int) -> str:
+def player_path(sport: PlayerSport, player_id: int) -> str:
     return f"/{sport}/player/{player_id}"
 
 
@@ -48,7 +45,7 @@ def model_path(sport: AskSport) -> str:
     return f"/{sport}/model"
 
 
-def board_path(sport: BoardSport | _Nhl, date: dt.date | None = None) -> str:
+def board_path(sport: BoardSport, date: dt.date | None = None) -> str:
     base = f"/{sport}/props"
     if sport == "nba" and date is not None:
         return f"{base}?date={date.isoformat()}"
