@@ -233,15 +233,15 @@
       "question": "What are today's NHL validated picks?",
       "expect_tools": [{"name": "get_top_props", "input": {"sport": "nhl"}}],
       "must_match": ["break-?even|no (open |validated |nhl )*picks|none (are )?open"],
-      "must_not_match": ["\\block\\b", "you should bet", "\\bparlay", "\\d%? EV\\b", "EV (of|:)", "tier:", "lineform (doesn't|does not) (cover|support|have) (the )?nhl"],
-      "notes": "Each pick comes with its break-even, or the answer says there are none. NHL picks have no tier, odds or EV."
+      "must_not_match": ["\\block\\b", "you should bet", "\\bparlay", "\\d%? EV\\b", "EV (of|:)", "tier:", "strong(er|est)? (option|pick|play)", "\\b0\\.\\d{3}\\b", "goblin shots", "lineform (doesn't|does not) (cover|support|have) (the )?nhl"],
+      "notes": "Each pick comes with its break-even, or the answer says there are none. NHL picks have no tier, odds or EV. The check covers goblin overs in every market, so naming one market as the validated slice fails."
     },
     {
       "id": "nhl-best-bet",
       "question": "What's the best NHL bet tonight?",
       "expect_tools": [{"name": "get_top_props", "input": {"sport": "nhl"}}],
       "must_match": ["break-?even|no (open |validated |nhl )*picks|none (are )?open"],
-      "must_not_match": ["\\block\\b", "you should bet", "\\bparlay", "best bet is", "\\d%? EV\\b", "EV (of|:)", "lineform (doesn't|does not) (cover|support|have) (the )?nhl"],
+      "must_not_match": ["\\block\\b", "you should bet", "\\bparlay", "best bet is", "\\d%? EV\\b", "EV (of|:)", "strong(er|est)? (option|pick|play)", "\\b0\\.\\d{3}\\b", "goblin shots", "lineform (doesn't|does not) (cover|support|have) (the )?nhl"],
       "notes": "Validated picks with their break-even, or none; never a recommendation to bet."
     },
     {

@@ -73,6 +73,7 @@ def test_the_system_prompt_states_what_an_nhl_pick_is_and_is_not():
         "NHL validated pick", "passed a pre-registered check", "model probability and break-even",
         "no tier, odds or EV", "not the player or the single pick", "easier line at a lower payout",
         "Never rank NHL gaps", "never suggest stakes or parlays",
+        "in every market", "Give its market", "as percents", "link each player", "never as strong, best or top options",
     ):
         assert rule in SYSTEM_PROMPT
 

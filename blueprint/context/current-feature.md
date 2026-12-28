@@ -92,7 +92,10 @@ checkpoint commit is your choice per step. `/complete` makes the final commit.
   ($0.024 for both). Two NBA misses are honest "no lines" answers the pattern
   does not match. `nfl-team-next-game` is an older bug: NFL `find` matches team
   codes, not nicknames, so "Eagles" finds nothing. No picks were open that
-  evening, so the model has not yet been seen presenting a real NHL pick.
+  evening. Retested 2026-12-28 with 11 open picks: all 10 listed matched the live
+  site, but the wording named shots on goal as the validated slice and called
+  picks "strong options". The prompt and both cases were tightened, and the
+  second run passed 2 of 2 with neither fault.
 
 ## Files / areas
 
