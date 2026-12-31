@@ -42,8 +42,11 @@ def _is_over(player: int, opponent: int) -> bool:
     return high == 7 or (high == 6 and low <= 4)
 
 
-def _final_scores(player_hold: float, opponent_hold: float, player_serves_first: bool) -> dict[tuple[int, int], float]:
-    tiebreak_win = player_hold / (player_hold + opponent_hold)
+def _final_scores(
+    player_hold: float, opponent_hold: float, player_serves_first: bool, tiebreak_win: float | None = None,
+) -> dict[tuple[int, int], float]:
+    if tiebreak_win is None:
+        tiebreak_win = player_hold / (player_hold + opponent_hold)
     live = {(0, 0): 1.0}
     final: dict[tuple[int, int], float] = {}
     while live:

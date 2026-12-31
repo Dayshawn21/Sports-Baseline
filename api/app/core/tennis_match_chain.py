@@ -1,7 +1,7 @@
 """Exact whole-match distribution from two hold probabilities (48c).
 
-Extends the first-set chain across sets. Each set uses the same scoring (a
-single tiebreak game at 6-6), the first server of the match is averaged, and
+Extends the first-set chain across sets. Each set uses the same scoring (one
+tiebreak at 6-6, won at the chosen `TiebreakRule`'s chance), the first server of the match is averaged, and
 each later set's first server follows from the previous set's game count: the
 player who served the set's first game serves the next set's first game only
 when the set had an even number of games.
@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from numpy.polynomial.hermite_e import hermegauss
 
 from app.core.tennis_first_set import _HOLD_MAX, _HOLD_MIN, _final_scores
+from app.core.tennis_tiebreak import TiebreakRule, is_exact, serve_point_prob, tiebreak_win_prob
 
 # (sets won by A, sets won by B, A serves the set's first game, games so far)
 _State = tuple[int, int, bool, int]
@@ -50,12 +51,16 @@ class MatchDistribution:
         return dict(sorted(counts.items()))
 
 
-def _set_outcomes(hold_a: float, hold_b: float) -> dict[bool, dict[tuple[int, int], float]]:
-    return {a_first: _final_scores(hold_a, hold_b, a_first) for a_first in (True, False)}
+def _set_outcomes(
+    hold_a: float, hold_b: float, tiebreak: TiebreakRule,
+) -> dict[bool, dict[tuple[int, int], float]]:
+    win = tiebreak_win_prob(serve_point_prob(hold_a), serve_point_prob(hold_b)) if is_exact(tiebreak) else None
+    return {a_first: _final_scores(hold_a, hold_b, a_first, win) for a_first in (True, False)}
 
 
 def mixed_match_distribution(
     hold_a: float, hold_b: float, best_of: int = 3, effect_sd: float = 0.0,
+    tiebreak: TiebreakRule = "hold-ratio",
 ) -> MatchDistribution:
     """The chain averaged over a match-level shift in the hold gap.
 
@@ -64,12 +69,12 @@ def mixed_match_distribution(
     likely to win the next (48c step 2). A fixed Gauss-Hermite rule keeps it exact.
     """
     if effect_sd <= 0.0:
-        return match_distribution(hold_a, hold_b, best_of)
+        return match_distribution(hold_a, hold_b, best_of, tiebreak)
     set_scores: dict[tuple[int, int], float] = {}
     total_games: dict[int, float] = {}
     for node, weight in _GAUSS_HERMITE:
         half = effect_sd * node / 2.0
-        part = match_distribution(hold_a + half, hold_b - half, best_of)
+        part = match_distribution(hold_a + half, hold_b - half, best_of, tiebreak)
         for score, p in part.set_scores.items():
             set_scores[score] = set_scores.get(score, 0.0) + weight * p
         for games, p in part.total_games.items():
@@ -77,12 +82,14 @@ def mixed_match_distribution(
     return MatchDistribution(dict(sorted(set_scores.items())), dict(sorted(total_games.items())))
 
 
-def match_distribution(hold_a: float, hold_b: float, best_of: int = 3) -> MatchDistribution:
+def match_distribution(
+    hold_a: float, hold_b: float, best_of: int = 3, tiebreak: TiebreakRule = "hold-ratio",
+) -> MatchDistribution:
     """Exact set score and total-games pmf for a best-of-`best_of` match."""
     hold_a = min(_HOLD_MAX, max(_HOLD_MIN, hold_a))
     hold_b = min(_HOLD_MAX, max(_HOLD_MIN, hold_b))
     sets_to_win = best_of // 2 + 1
-    outcomes = _set_outcomes(hold_a, hold_b)
+    outcomes = _set_outcomes(hold_a, hold_b, tiebreak)
 
     live: dict[_State, float] = {(0, 0, True, 0): 0.5, (0, 0, False, 0): 0.5}
     set_scores: dict[tuple[int, int], float] = {}
@@ -166,11 +173,11 @@ def _solve_increasing(
 
 
 def _holds_at_level(
-    level: float, win_prob: float, best_of: int, effect_sd: float,
+    level: float, win_prob: float, best_of: int, effect_sd: float, tiebreak: TiebreakRule,
 ) -> tuple[float, float, bool]:
     reach = min(level - _SOLVER_HOLD_MIN, _SOLVER_HOLD_MAX - level)
     gap, clamped = _solve_increasing(
-        lambda d: mixed_match_distribution(level + d, level - d, best_of, effect_sd).win_prob,
+        lambda d: mixed_match_distribution(level + d, level - d, best_of, effect_sd, tiebreak).win_prob,
         win_prob, -reach, reach,
     )
     return level + gap, level - gap, clamped
@@ -183,6 +190,7 @@ def solve_holds(
     p_over: float = 0.5,
     stats_level: float | None = None,
     effect_sd: float = SET_EFFECT_SD,
+    tiebreak: TiebreakRule = "hold-ratio",
 ) -> HoldSolution:
     """The two holds whose chain gives A's `win_prob` and, with a book total,
     the line's push-excluded over price.
@@ -195,16 +203,19 @@ def solve_holds(
         if stats_level is None:
             raise ValueError("solve_holds needs a total line or a stats level")
         level = min(_SOLVER_LEVEL_MAX, max(_SOLVER_LEVEL_MIN, stats_level))
-        hold_a, hold_b, clamped = _holds_at_level(level, win_prob, best_of, effect_sd)
-        return HoldSolution(hold_a, hold_b, clamped, mixed_match_distribution(hold_a, hold_b, best_of, effect_sd))
+        hold_a, hold_b, clamped = _holds_at_level(level, win_prob, best_of, effect_sd, tiebreak)
+        return HoldSolution(
+            hold_a, hold_b, clamped, mixed_match_distribution(hold_a, hold_b, best_of, effect_sd, tiebreak),
+        )
 
     def over_at(level: float) -> float:
-        hold_a, hold_b, _ = _holds_at_level(level, win_prob, best_of, effect_sd)
-        return p_over_line(mixed_match_distribution(hold_a, hold_b, best_of, effect_sd).total_games, total_line)
+        hold_a, hold_b, _ = _holds_at_level(level, win_prob, best_of, effect_sd, tiebreak)
+        dist = mixed_match_distribution(hold_a, hold_b, best_of, effect_sd, tiebreak)
+        return p_over_line(dist.total_games, total_line)
 
     level, level_clamped = _solve_increasing(over_at, p_over, _SOLVER_LEVEL_MIN, _SOLVER_LEVEL_MAX)
-    hold_a, hold_b, gap_clamped = _holds_at_level(level, win_prob, best_of, effect_sd)
+    hold_a, hold_b, gap_clamped = _holds_at_level(level, win_prob, best_of, effect_sd, tiebreak)
     return HoldSolution(
         hold_a, hold_b, level_clamped or gap_clamped,
-        mixed_match_distribution(hold_a, hold_b, best_of, effect_sd),
+        mixed_match_distribution(hold_a, hold_b, best_of, effect_sd, tiebreak),
     )

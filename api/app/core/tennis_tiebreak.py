@@ -8,9 +8,13 @@ Pure: no DB, no I/O.
 from __future__ import annotations
 
 from math import comb
-from typing import NamedTuple
+from typing import Literal, NamedTuple, get_args
 
 from app.core.prop_projection import markov_hold
+
+# `hold-ratio` is the original shortcut, hold_a / (hold_a + hold_b) with no
+# points played. props-v4 was stored under it, so it stays the default.
+TiebreakRule = Literal["hold-ratio", "exact"]
 
 _SPW_SEARCH_STEPS = 60
 # Pairs of points kept after 6-6. Two 0.99 holds bring a pair back to level
@@ -26,6 +30,12 @@ class TiebreakOutcome(NamedTuple):
     a_lost: int
     b_won: int
     b_lost: int
+
+
+def is_exact(rule: TiebreakRule) -> bool:
+    if rule not in get_args(TiebreakRule):
+        raise ValueError(f"unknown tiebreak rule: {rule}")
+    return rule == "exact"
 
 
 def serve_point_prob(hold: float) -> float:

@@ -14,7 +14,7 @@ import numpy as np
 
 from app.core.tennis_first_set import _HOLD_MAX, _HOLD_MIN
 from app.core.tennis_match_chain import _GAUSS_HERMITE, SET_EFFECT_SD
-from app.core.tennis_tiebreak import serve_point_prob
+from app.core.tennis_tiebreak import TiebreakRule, is_exact, serve_point_prob, tiebreak_table
 
 # (held, serve points won, serve points lost)
 GameOutcome = tuple[bool, int, int]
@@ -90,6 +90,26 @@ class ServerTables:
 
 
 @dataclass(frozen=True)
+class TiebreakRows:
+    """Every way a tiebreak can end for one first server, ready to sample."""
+
+    a_wins: np.ndarray
+    won: np.ndarray
+    """(player, row) points won on the player's own serve."""
+    lost: np.ndarray
+    cumulative: np.ndarray
+    """(node, row) running total of each row's probability."""
+
+
+@dataclass(frozen=True)
+class Tiebreaks:
+    a_win_chance: np.ndarray
+    """A's chance at each node under `hold-ratio`; unused when `rows` is set."""
+    rows: dict[bool, TiebreakRows] | None
+    """Keyed by whether A serves first; None under `hold-ratio`, which plays no points."""
+
+
+@dataclass(frozen=True)
 class MatchDraws:
     """Per-draw results. Player arrays have shape (2, draws): row 0 is A, row 1 is B."""
 
@@ -123,6 +143,24 @@ def _server_tables(holds: list[float]) -> ServerTables:
         lost=np.array([row[2] for row in rows]),
         cumulative=np.array([np.cumsum([table[row] for row in rows]) for table in tables]),
     )
+
+
+def _tiebreak_rows(tables: tuple[ServerTables, ServerTables], a_first: bool) -> TiebreakRows:
+    by_node = [tiebreak_table(spw_a, spw_b, a_first) for spw_a, spw_b in zip(tables[0].spw, tables[1].spw)]
+    rows = list(by_node[0])
+    return TiebreakRows(
+        a_wins=np.array([row.a_wins for row in rows]),
+        won=np.array([[row.a_won for row in rows], [row.b_won for row in rows]]),
+        lost=np.array([[row.a_lost for row in rows], [row.b_lost for row in rows]]),
+        cumulative=np.array([np.cumsum([table[row] for row in rows]) for table in by_node]),
+    )
+
+
+def _tiebreaks(
+    holds_a: list[float], holds_b: list[float], tables: tuple[ServerTables, ServerTables], rule: TiebreakRule,
+) -> Tiebreaks:
+    rows = {a_first: _tiebreak_rows(tables, a_first) for a_first in (True, False)} if is_exact(rule) else None
+    return Tiebreaks(np.array(holds_a) / (np.array(holds_a) + np.array(holds_b)), rows)
 
 
 def _carry_over_holds(hold_a: float, hold_b: float, effect_sd: float) -> tuple[list[float], list[float], np.ndarray]:
@@ -167,9 +205,29 @@ def _play_service_games(
     tally.breaks[1 - server, draws[~held]] += 1
 
 
+def _play_tiebreaks(
+    draws: np.ndarray, a_serves: np.ndarray, tiebreaks: Tiebreaks, nodes: np.ndarray,
+    set_games: np.ndarray, tally: _Tally, rng: np.random.Generator,
+) -> None:
+    rolls = rng.random(draws.size)
+    if tiebreaks.rows is None:
+        a_takes = rolls < tiebreaks.a_win_chance[nodes[draws]]
+    else:
+        a_takes = np.zeros(draws.size, dtype=bool)
+        for a_first, rows in tiebreaks.rows.items():
+            for node, cumulative in enumerate(rows.cumulative):
+                picked = np.flatnonzero((a_serves[draws] == a_first) & (nodes[draws] == node))
+                ends = np.minimum(np.searchsorted(cumulative, rolls[picked]), cumulative.size - 1)
+                a_takes[picked] = rows.a_wins[ends]
+                tally.points_won[:, draws[picked]] += rows.won[:, ends]
+                tally.points_lost[:, draws[picked]] += rows.lost[:, ends]
+    set_games[np.where(a_takes, 0, 1), draws] += 1
+    tally.tie_breaks[draws] += 1
+
+
 def _play_set(
     live: np.ndarray, a_serves: np.ndarray, tables: tuple[ServerTables, ServerTables],
-    tiebreak_win: np.ndarray, nodes: np.ndarray, tally: _Tally, rng: np.random.Generator,
+    tiebreaks: Tiebreaks, nodes: np.ndarray, tally: _Tally, rng: np.random.Generator,
 ) -> np.ndarray:
     """Play one set for the `live` draws; returns the set's games, shape (2, draws)."""
     set_games = np.zeros_like(tally.games)
@@ -179,10 +237,7 @@ def _play_set(
         regular = playing & ~at_tiebreak
         _play_service_games(regular & a_serves, 0, tables[0], nodes, set_games, tally, rng)
         _play_service_games(regular & ~a_serves, 1, tables[1], nodes, set_games, tally, rng)
-        tiebreak_draws = np.flatnonzero(at_tiebreak)
-        a_takes = rng.random(tiebreak_draws.size) < tiebreak_win[nodes[tiebreak_draws]]
-        set_games[np.where(a_takes, 0, 1), tiebreak_draws] += 1
-        tally.tie_breaks[tiebreak_draws] += 1
+        _play_tiebreaks(np.flatnonzero(at_tiebreak), a_serves, tiebreaks, nodes, set_games, tally, rng)
         # A tiebreak counts as a game, so serve keeps alternating into the next set.
         a_serves[playing] = ~a_serves[playing]
         high, low = set_games.max(axis=0), set_games.min(axis=0)
@@ -203,16 +258,18 @@ def simulate_match(
     effect_sd: float = SET_EFFECT_SD,
     ace_shape: float | None = None,
     df_shape: float | None = None,
+    tiebreak: TiebreakRule = "hold-ratio",
 ) -> MatchDraws:
     """Seeded game-by-game draws of one match from the two solved holds.
 
     Rates are per serve point. `ace_shape` and `df_shape` are step 4's gamma
     shapes for a per-draw rate multiplier (mean 1); None leaves the rate fixed.
+    Under the `exact` tiebreak rule its serve points count toward both.
     """
     rng = np.random.default_rng(seed)
     holds_a, holds_b, weights = _carry_over_holds(hold_a, hold_b, effect_sd)
     tables = (_server_tables(holds_a), _server_tables(holds_b))
-    tiebreak_win = np.array(holds_a) / (np.array(holds_a) + np.array(holds_b))
+    tiebreaks = _tiebreaks(holds_a, holds_b, tables, tiebreak)
     nodes = rng.choice(len(weights), size=draws, p=weights / weights.sum())
     tally = _Tally(*(np.zeros((2, draws), dtype=np.int64) for _ in range(4)), np.zeros(draws, dtype=np.int64))
     sets_won = np.zeros((2, draws), dtype=np.int64)
@@ -220,7 +277,7 @@ def simulate_match(
     a_serves = rng.random(draws) < 0.5
     live = np.ones(draws, dtype=bool)
     for set_number in range(best_of):
-        set_games = _play_set(live, a_serves, tables, tiebreak_win, nodes, tally, rng)
+        set_games = _play_set(live, a_serves, tables, tiebreaks, nodes, tally, rng)
         tally.games += set_games
         if set_number == 0:
             first_set = set_games

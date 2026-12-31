@@ -1,7 +1,7 @@
 # Fix: Tennis sim tiebreaks
 
 **Type:** Fix
-**Status:** in progress (step 1 built, awaiting review)
+**Status:** in progress (step 2 built, awaiting review)
 **Branch:** fix/tennis-sim-tiebreaks
 
 Step 2 of the combined tennis plan (2026-12-31). It corrects tiebreaks in the
@@ -69,7 +69,7 @@ stored match data does not say which format applies.
   win probability, a 7-0 finish with 3 and 4 serve points, play past 6-6, and
   agreement with a point-by-point count.
 
-- [ ] **2. Use it in the chain and the simulation.** Pass the rule through
+- [x] **2. Use it in the chain and the simulation.** Pass the rule through
   `match_distribution`, `mixed_match_distribution`, `solve_holds` and
   `simulate_match`. Before editing, freeze `props-v3` first-set and `props-v4`
   simulation outputs at fixed inputs and seeds as regression tests.
@@ -173,3 +173,27 @@ per snapshot run. Stopping v4 would be simpler but ends its sample.
   Two 0.99 holds return to level 72.6% of the time after 6-6, so 45 pairs are
   kept. A win probability takes about 45 microseconds and a full table 2.5 ms.
   Nothing uses the new rule yet.
+- **Step 2 (2026-12-31):** `tiebreak="exact"` is available in the chain, the
+  solver and the simulation; nothing passes it yet. The frozen v3 and v4 values,
+  recorded before the edit, are unchanged.
+  - **Solver limits are common.** On a grid of made-up prices (even over price,
+    not real matches), many solves stop at the 0.55 or 0.95 average-hold limit
+    under both rules. The exact rule makes best-of-5 worse: a 0.55 or 0.65
+    favorite with a 39.5 or 41.5 line solved under the shortcut and now stops
+    at 0.95.
+  - **The solver's rising-total assumption fails under `exact`.** With the win
+    chance fixed, the over price can fall as the hold level rises: by up to
+    0.025 for a 0.68 favorite in best-of-5, and 0.020 at 23.5 in best-of-3. The
+    shortcut drops by at most 0.003. The solver can then stop at a limit when an
+    answer exists inside the range. It still reports `clamped`, so no solve is
+    silently wrong. The solver is unchanged here.
+  - **Likely reason:** at high holds the exact tiebreak favors the stronger
+    server, and the set effect, fitted under the shortcut, adds to that, so
+    matches end in fewer sets. Without the set effect the one case checked
+    (0.68, best-of-5, 38.5) rises throughout.
+  - **For steps 3 and 4:** report the clamped share under each rule, split by
+    format. `props-v5` should not start until this is settled.
+  - **Time.** Solve plus simulation took 1.12 to 1.39 times the old time on six
+    prices, for example 430 to 498 ms at 0.68 and 22.5. A solve that stops early
+    at a limit is quicker, so the fixed 0.1 s for tiebreak tables weighs more:
+    one took 278 ms against 130 ms (2.14 times).
