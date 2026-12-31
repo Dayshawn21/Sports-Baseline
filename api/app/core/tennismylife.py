@@ -109,13 +109,17 @@ def _parse_side(row: Mapping[str, str | None], tour: str, winner: bool) -> TmlBo
     )
 
 
+def require_columns(columns: Iterable[str]) -> None:
+    missing = _REQUIRED_COLUMNS.difference(columns)
+    if missing:
+        raise ValueError(f"Missing TennisMyLife columns: {', '.join(sorted(missing))}")
+
+
 def parse_rows(rows: Iterable[Mapping[str, str | None]], tour: str) -> list[TmlBoxScore]:
     """Keep each side with stats; malformed columns or identity fields raise ValueError."""
     stats: list[TmlBoxScore] = []
     for row in rows:
-        missing = _REQUIRED_COLUMNS.difference(row)
-        if missing:
-            raise ValueError(f"Missing TennisMyLife columns: {', '.join(sorted(missing))}")
+        require_columns(row)
         if (row["score"] or "").strip().upper() in {"W/O", "WO", "WALKOVER"}:
             continue
         for winner in (True, False):
