@@ -123,3 +123,8 @@ def parse_rows(rows: Iterable[Mapping[str, str | None]], tour: str) -> list[TmlB
             if stat is not None:
                 stats.append(stat)
     return stats
+
+
+def may_be_unpublished(path: str, today: date) -> bool:
+    """TennisMyLife adds a year's files after its first events; past January a gap is a real fault."""
+    return today.month == 1 and path.rsplit("/", 1)[-1].startswith(str(today.year))
