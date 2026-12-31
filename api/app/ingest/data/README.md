@@ -5,8 +5,8 @@ They normalize provider identities before deduplication, replay and local
 mapping. They never modify `players`, `player_aliases`, `player_elo` or any
 match link.
 
-**Status:** all 60 aliases and 9 local overrides are verified and applied by
-the ingest. On 2026-10-20 the owner delegated the remaining seven decisions
+**Status:** every tracked row is verified and applied by the ingest (67 aliases,
+13 local overrides and 17 row corrections on 2026-12-30). On 2026-10-20 the owner delegated the remaining seven decisions
 ("Do what you think is best"). The six local overrides follow the established
 rule; Ilagan now has independent official result corroboration (below).
 This review does not approve a database write.
@@ -18,6 +18,12 @@ This review does not approve a database write.
   its own canonical key. Canonical keys never cross ATP/WTA.
 - `tennis_elo_local_overrides.csv` pins a canonical provider identity to one
   local `players.id` when its provider names resolve to several local rows.
+- `tennis_elo_row_corrections.csv` fixes one player's ID on one match, keyed by
+  `(namespace, event_id, round, player_name, wrong_provider_id)`. Use it when the
+  provider files a match under another real player's ID: an alias would move that
+  player's whole history. It applies before aliases, and stops applying when the
+  provider's ID or name for that row changes. A registry change like any other,
+  it cannot be amended after activation.
 - `tennis_elo_identity_amendments.csv` holds verified rows appended after
   activation, under a pinned identity contract only (see "Identity
   amendments" below). It is empty while the active experiment pins no
@@ -136,7 +142,7 @@ local rows keep their data and simply receive no candidate snapshot.
 ## Changing this registry
 
 Before activation, any edit invalidates an uncommitted reviewed manifest. After
-activation, the two base CSVs never change while the experiment runs.
+activation, the three base CSVs never change while the experiment runs.
 
 - **No contract pinned** (v3): any registry change needs a new normalization
   version and a separate experiment review, closing the running experiment.
@@ -169,7 +175,7 @@ skips. Never update this file automatically to match a changed runtime.
 | `tennis-elo-source-v2` | `tennis-elo-identities-v2` | Closed 2026-11-06, stopped with no verdict and no rows. Activated 2026-10-29T20:00:36Z, but its `identity_sha256` was hashed from a Windows CRLF checkout of the registry, so the Linux runner never matched it and every scheduled freeze from 2026-10-30 stopped on the pin guard. No v2 freeze cycle or comparison was ever stored. |
 | `tennis-elo-source-v3` | `tennis-elo-identities-v3` | Closed 2026-11-29, stopped with no verdict. Pinned 2026-11-06 after the Rajeshwaran Revathi alias (`WTA 266722 -> 266652`), activated 2026-11-06T19:56:33Z. From 2026-11-21 TennisMyLife renumbered Lisa Zaar and Nauhany Vitoria Leme Da Silva on their BJK Cup play-off rows, so every candidate refresh blocked. Its rows stay stored unchanged and are never pooled with v4 or scored. |
 | `tennis-elo-source-v4` | `tennis-elo-identities-v4` | Pinned 2026-11-29 with the two aliases (`WTA 323018 -> 221369`, `WTA 267382 -> 266644`) in the base and `identity_contract` `tennis-elo-identity-contract-v1`. Coefficient, gate and incumbent pins are unchanged from v3; the rule adds only the `identity` entry. Activated 2026-12-02T04:19:55Z (owner-approved); first eligible UTC day 2026-12-03. Closed by v5, stopped with no verdict: Challenger-labelled men could not get a rating, so its Challenger coverage (34 of 75) could not realistically reach 90%. Its rows stay stored unchanged and are never pooled with v5 or scored. |
-| `tennis-elo-source-v5` | `tennis-elo-identities-v5` | Pinned 2026-12-26 with the wider local tour labels and three overrides (`ATP T0BW -> 108300`, `B0GI -> 465`, `B0V0 -> 64337`). Contract, coefficient and gate pins are unchanged from v4; the rule changes only the experiment name. Re-pinned before activation, with no rows stored, to the logistic model 76a serves (ATP and WTA `ensemble-v3+logit-v1`). Inactive until a reviewed activation, which needs migration `0062` and 76a live first. |
+| `tennis-elo-source-v5` | `tennis-elo-identities-v5` | Pinned 2026-12-26 with the wider local tour labels and three overrides (`ATP T0BW -> 108300`, `B0GI -> 465`, `B0V0 -> 64337`). Contract, coefficient and gate pins are unchanged from v4; the rule changes only the experiment name. Re-pinned before activation, with no rows stored, to the logistic model 76a serves (ATP and WTA `ensemble-v3+logit-v1`). Re-pinned again on 2026-12-30, still inactive with no rows, for the 17 row corrections and the Tobon alias (`ATP T133 -> T0I3`) that TennisMyLife's 2026-12-28 to 12-30 rewrite made necessary; evidence in `docs/tennis-wrong-ids-review.md`. Inactive until a reviewed activation, which needs migration `0062` and 76a live first. |
 
 v5 pins the identity contract, so a later verified alias or override goes into
 `tennis_elo_identity_amendments.csv` with a future `effective_from` and accrual
@@ -211,7 +217,7 @@ fails on a CRLF working copy. Re-check out the registry CSVs before deriving
 pins on a checkout that predates that rule.
 
 The workflow cache keys hash `core/tennis_elo.py`, `ingest/tennis_elo.py` and
-the three registry CSVs. A push that changes any of them between the 11:00 UTC
+the four registry CSVs. A push that changes any of them between the 11:00 UTC
 refresh and the 13:30 UTC freeze makes that day's freeze miss the cache, so
 push outside that window.
 
