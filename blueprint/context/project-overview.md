@@ -49,8 +49,9 @@ admin surface.
   projection snapshots.
 - [x] 40 - WTA 125 blend group: tested, kept pooled Challenger coefficients.
 - [ ] 41 - TennisMyLife data: 41a box scores and 41b in-house ELO shadow shipped;
-  **41c serve in-house ELO** waits on 41b's forward verdict. The daily
-  candidate-ELO job has failed on GitHub since 2026-11-22.
+  **41c serve in-house ELO** was replaced by two pre-registered checks: ATP and
+  WTA serve our own ELO, and men's Challenger the 41b ratings
+  (`docs/tennis-own-elo-plan.md`, `docs/challenger-elo-plan.md`).
 - [x] 48 - tennis prop rebuild: `props-v3` bias fixes, Pinnacle total-games source,
   tiers retired, `props-v4` match-simulation shadow, forward check (48e, 3 SE
   gate) and adoption store (48g). 48d2/48d3 parked (no sportsbook player props).
@@ -146,8 +147,8 @@ or did not play, never zero.
 - **`match_odds`** - `match_id`, `book`, `market` (`moneyline` | `total_games` |
   `set1_winner`), `p1_odds`/`p2_odds` (American), `line`, `fetched_at` (staleness).
 - **`player_elo`** - `player_id` + `as_of_date` unique; `elo`, `elo_hard`,
-  `elo_clay`, `elo_grass`, `source`. Shadow ELO lives in `tennis_elo_snapshots`
-  and `tennis_elo_comparisons` (41b), never here.
+  `elo_clay`, `elo_grass`, `source`. TennisMyLife ratings live in `tennis_elo_snapshots`
+  (served for men's Challenger) and `tennis_elo_comparisons` (41b), never here.
 - **`player_rolling_stats`** - `player_id` + `stat_period` + `surface` unique
   `NULLS NOT DISTINCT`; serve, return, hold/break, opponent-allowed rates.
 - **`player_match_stats`** - box scores; unique (`player_id`, `source`,

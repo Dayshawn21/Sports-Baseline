@@ -132,6 +132,8 @@ class GradedPrediction:
     ensemble_prob: Optional[float]
     market_book: Optional[str]
     closing_market_prob: Optional[float]
+    served_market_prob: Optional[float]
+    """What the forecast itself read; None when it had no price, even if `market_prob` finds one."""
 
 
 def _devig(p1_odds: Optional[int], p2_odds: Optional[int]) -> Optional[float]:
@@ -155,6 +157,7 @@ def build_graded_prediction(row: dict) -> GradedPrediction:
         ensemble_prob=row["ensemble_prob"],
         market_book=row["market_book"],
         closing_market_prob=_devig(row["close_p1_odds"], row["close_p2_odds"]),
+        served_market_prob=row["served_market_prob"],
     )
 
 
@@ -170,7 +173,7 @@ async def get_graded_predictions(db: AsyncSession) -> list[GradedPrediction]:
     taken from predictions.p1_market_prob: that stored value came from whichever
     book won an arbitrary same-run tie, and a closing price from another book
     would then record a book switch as a market move. Both prices here come from
-    one book.
+    one book. The stored value says only whether the forecast had a price.
     """
     rows = await db.execute(
         text("""
@@ -179,11 +182,12 @@ async def get_graded_predictions(db: AsyncSession) -> list[GradedPrediction]:
                 (m.winner_id = m.p1_id) AS p1_won,
                 p.generated_at, p.model_version,
                 p.p1_elo_prob AS elo_prob, p.p1_ml_prob AS ml_prob, p.p1_ensemble_prob AS ensemble_prob,
+                p.p1_market_prob AS served_market_prob,
                 op.book AS market_book, op.p1_odds AS open_p1_odds, op.p2_odds AS open_p2_odds,
                 cl.p1_odds AS close_p1_odds, cl.p2_odds AS close_p2_odds
             FROM matches m
             JOIN LATERAL (
-                SELECT generated_at, model_version, p1_elo_prob, p1_ml_prob, p1_ensemble_prob
+                SELECT generated_at, model_version, p1_elo_prob, p1_ml_prob, p1_ensemble_prob, p1_market_prob
                 FROM predictions
                 WHERE match_id = m.id AND generated_at < m.start_utc
                 ORDER BY generated_at DESC, id DESC

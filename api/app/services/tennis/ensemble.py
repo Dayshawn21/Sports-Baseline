@@ -10,10 +10,13 @@ from typing import Optional
 from app.core.tennis_market_blend import market_anchored_prob
 from app.core.tennis_market_blend_fit import FIT_COEFFICIENTS
 
-# v3 serves the 26d market-anchored blend; regenerating its coefficients is a new version.
-ENSEMBLE_VERSION = "ensemble-v3"
-# The same blend reading our computed ELO. Challenger stays on v3 and TennisAbstract's.
+# Each version is the 26d market-anchored blend on one ELO source, so results never pool
+# across sources. Regenerating its coefficients is a new version too.
 OWN_ELO_VERSION = "ensemble-v4"
+# Men's Challenger on TennisMyLife ratings.
+CHALLENGER_ELO_VERSION = "ensemble-v5"
+# Challenger without them: the market alone, or TennisAbstract's list until it is too old.
+CHALLENGER_FALLBACK_VERSION = "ensemble-v6"
 OWN_ELO_TOURS = frozenset({"ATP", "WTA"})
 # Stored Challenger rows carry this name and a running check pins it, so it stays.
 NO_MODEL_VERSION = "lgbm-none"
@@ -61,14 +64,11 @@ def uses_own_elo(tour: str | None) -> bool:
     return (tour or "").upper() in OWN_ELO_TOURS
 
 
-def served_version(tour: str | None, ml_version: str | None) -> str:
+def served_version(ensemble_version: str | None, ml_version: str | None) -> str:
     """The `model_version` a prediction is stored under."""
-    version = OWN_ELO_VERSION if uses_own_elo(tour) else ENSEMBLE_VERSION
-    return f"{version}+{ml_version or NO_MODEL_VERSION}"
-
-
-def version_used_own_elo(model_version: str | None) -> bool:
-    return (model_version or "").startswith(f"{OWN_ELO_VERSION}+")
+    if ensemble_version is None:
+        raise ValueError("A prediction needs its ensemble version to be stored")
+    return f"{ensemble_version}+{ml_version or NO_MODEL_VERSION}"
 
 
 def elo_is_unreliable(

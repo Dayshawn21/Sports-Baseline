@@ -6,8 +6,9 @@ start date, coverage, affected counts, days and whether the floors are met.
 sample on the first whole UTC day reaching both floors and prints the verdict once.
 The rule and gate live in app/core/tennis_shrink.py (pre-registered in `5d99a7f0`);
 the per-slice pins and the never-resolved drop are amendments A1 and A2 in the spec,
-A3 restarted ATP+WTA alone when the logistic model replaced v6 (76a), and A4
-restarted it again when those tours moved to our computed ELO.
+A3 restarted ATP+WTA alone when the logistic model replaced v6 (76a), A4
+restarted it again when those tours moved to our computed ELO, and A5 restarted
+Challenger when its men's matches moved to TennisMyLife ratings.
 
 Run from api/: python -m app.backtest.tennis_shrink_check [--as-of YYYY-MM-DD] [--score --slice ATP+WTA]
 """
@@ -28,12 +29,14 @@ from app.core.tennis_shrink import (
 )
 from app.repositories.predictions import MatchResult, ShadowCheckRow
 
-PINNED_VERSIONS = {"ATP+WTA": "ensemble-v4+logit-v1", "CHALLENGER": "ensemble-v3+lgbm-none"}
+PINNED_VERSIONS = {"ATP+WTA": "ensemble-v4+logit-v1", "CHALLENGER": "ensemble-v5+lgbm-none"}
+# Challenger matches without a good rating are served beside the pin: never counted, never a change of it (A5).
+BESIDE_VERSIONS = {"ensemble-v6+lgbm-none"}
 NEVER_RESOLVED_DAYS = 14
 EXCLUDED_STATUSES = frozenset({"cancelled", "retired"})
 SHADOW_SUFFIX = f"+{SHRINK_VERSION}"
-# The shadow whose first row starts each slice. Challenger keeps its original start (A3, A4).
-START_SUFFIXES = {"ATP+WTA": PINNED_VERSIONS["ATP+WTA"] + SHADOW_SUFFIX, "CHALLENGER": SHADOW_SUFFIX}
+# The shadow whose first row starts each slice.
+START_SUFFIXES = {name: version + SHADOW_SUFFIX for name, version in PINNED_VERSIONS.items()}
 ENSEMBLE_PREFIX = "ensemble-"
 
 Resolution = Literal["included", "excluded", "unresolved", "never resolved"]
@@ -113,7 +116,8 @@ class SliceState:
 
 
 def _interruption(rows: list[ShadowCheckRow], pinned: str) -> Optional[date]:
-    changed = [start_day(r) for r in rows if r.served_version != pinned and r.served_version.startswith(ENSEMBLE_PREFIX)]
+    changed = [start_day(r) for r in rows if r.served_version != pinned and r.served_version not in BESIDE_VERSIONS
+               and r.served_version.startswith(ENSEMBLE_PREFIX)]
     return min(changed) if changed else None
 
 

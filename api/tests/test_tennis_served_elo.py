@@ -9,7 +9,7 @@ from app.ml.elo_history import EloIndex, expected_score
 from app.repositories.matches import Match
 from app.repositories.players import Player, PlayerElo
 from app.services.tennis import predictor
-from app.services.tennis.ensemble import served_version, uses_own_elo, version_used_own_elo
+from app.services.tennis.ensemble import OWN_ELO_VERSION, uses_own_elo
 from app.services.tennis.served_elo import own_rating, served_ratings
 
 DAY = date(2027, 1, 4)
@@ -39,19 +39,9 @@ def _predict(match, results=RESULTS):
     return batch.build(_Registry(), match)
 
 
-@pytest.mark.parametrize("tour, ml, version, own", [
-    ("ATP", "logit-v1", "ensemble-v4+logit-v1", True),
-    ("wta", "logit-v1", "ensemble-v4+logit-v1", True),
-    ("CHALLENGER", None, "ensemble-v3+lgbm-none", False),
-])
-def test_only_atp_and_wta_move_to_our_elo_and_a_new_version(tour, ml, version, own):
-    assert served_version(tour, ml) == version
-    assert uses_own_elo(tour) is version_used_own_elo(version) is own
-
-
-@pytest.mark.parametrize("version", ["ensemble-v3+logit-v1", "ensemble-v1", "ensemble-v40+x", "", None])
-def test_older_stored_predictions_are_not_credited_with_our_elo(version):
-    assert not version_used_own_elo(version)
+@pytest.mark.parametrize("tour, own", [("ATP", True), ("wta", True), ("CHALLENGER", False), (None, False)])
+def test_only_atp_and_wta_use_our_elo(tour, own):
+    assert uses_own_elo(tour) is own
 
 
 @pytest.mark.parametrize("tour", ["ATP", "WTA"])
@@ -61,15 +51,11 @@ def test_atp_and_wta_forecasts_use_only_our_rating(tour):
     assert ours > 0.5 > expected_score(1600, 2000)
 
 
-def test_challenger_forecasts_are_unchanged():
-    assert _predict(_match("CHALLENGER")).p1_elo_prob == pytest.approx(expected_score(1600, 2000))
-    assert served_ratings(_match("CHALLENGER"), INDEX, LISTED) is LISTED
-
-
 def test_a_listed_rating_never_fills_in_for_a_missing_one_of_ours():
     output = _predict(_match(p2=3))
     assert output.p1_elo_prob is None and "p2_elo_missing" in output.quality_flags
-    assert set(served_ratings(_match(p2=3), INDEX, {**LISTED, 3: LISTED[2]})) == {1}
+    served = served_ratings(_match(p2=3), INDEX, {**LISTED, 3: LISTED[2]}, {}, ("ATP", "ATP"), priced=False)
+    assert set(served.ratings) == {1} and served.version == output.ensemble_version == OWN_ELO_VERSION
 
 
 def test_same_day_results_do_not_move_the_rating():

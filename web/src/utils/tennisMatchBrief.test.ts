@@ -110,6 +110,11 @@ describe('tennisMatchBrief forecast', () => {
   it('credits Lineform for the ratings when the forecast used ours', () => {
     const own = { ...research, eloSource: 'Lineform; computed from match results' }
     expect(tennisMatchBrief(detail({ research: own })).sources).toEqual(['Lineform model', 'Lineform ELO', 'TennisAbstract stats'])
+    const challenger = { ...research, eloSource: 'TennisMyLife; computed daily from match results' }
+    expect(tennisMatchBrief(detail({ research: challenger })).sources).toEqual(
+      ['Lineform model', 'ELO from TennisMyLife results', 'TennisAbstract stats'])
+    const unrated = { ...research, eloSource: 'None; no current rating for both players' }
+    expect(tennisMatchBrief(detail({ research: unrated })).sources).toEqual(['Lineform model', 'TennisAbstract stats'])
   })
 
   it('lists books as books with match odds, not as the source of the forecast', () => {

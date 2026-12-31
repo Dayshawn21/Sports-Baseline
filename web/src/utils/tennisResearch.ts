@@ -26,15 +26,46 @@ export function researchDate(value: string | null | undefined): string {
   return new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date)
 }
 
-/** Lineform rates ATP and WTA from match results; Challenger still uses TennisAbstract's list. */
-export function usesLineformElo(eloSource: string | null | undefined): boolean {
-  return eloSource?.startsWith('Lineform') ?? false
+interface EloSourceText {
+  prefix: string
+  note: string
+  sources: string[]
+}
+
+const ELO_SOURCES: EloSourceText[] = [
+  {
+    prefix: 'Lineform',
+    note: "Lineform ELO, dated by each player's last rated match. TennisAbstract statistics.",
+    sources: ['Lineform ELO', 'TennisAbstract stats'],
+  },
+  {
+    prefix: 'TennisMyLife',
+    note: 'ELO computed daily by Lineform from TennisMyLife results. TennisAbstract statistics.',
+    sources: ['ELO from TennisMyLife results', 'TennisAbstract stats'],
+  },
+  {
+    prefix: 'None',
+    note: 'No current ELO rating for both players. TennisAbstract statistics.',
+    sources: ['TennisAbstract stats'],
+  },
+]
+
+const LISTED_ELO: EloSourceText = {
+  prefix: 'TennisAbstract',
+  note: 'TennisAbstract ratings and statistics. Rating dates describe the ratings.',
+  sources: ['TennisAbstract ratings and stats'],
+}
+
+function eloSourceText(eloSource: string | null | undefined): EloSourceText {
+  return ELO_SOURCES.find(source => eloSource?.startsWith(source.prefix)) ?? LISTED_ELO
+}
+
+export function ratingsSources(eloSource: string | null | undefined): string[] {
+  return eloSourceText(eloSource).sources
 }
 
 export function ratingsNote(eloSource: string | null | undefined): string {
-  return usesLineformElo(eloSource)
-    ? "Lineform ELO, dated by each player's last rated match. TennisAbstract statistics."
-    : 'TennisAbstract ratings and statistics. Rating dates describe the ratings.'
+  return eloSourceText(eloSource).note
 }
 
 export function researchTimestamp(value: string | null | undefined): string {

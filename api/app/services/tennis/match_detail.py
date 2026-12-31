@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,15 +13,20 @@ from app.ml.registry import ModelRegistry
 from app.repositories import matches as match_repo
 from app.repositories import players as player_repo
 from app.repositories import predictions as prediction_repo
+from app.repositories import tennis_elo as tennis_elo_repo
 from app.repositories.matches import Match, MatchMeeting, MatchMeta, OddsHistoryRow
 from app.repositories.players import PlayerElo, PlayerProfile
 from app.repositories.predictions import StoredPrediction
 from app.services.tennis import predictor
 from app.services.tennis.best_picks import MONEYLINE_PICKS_ENABLED, BestPick, generate_ml_pick
 from app.services.tennis.predictor import PredictionOutput
-from app.services.tennis.ensemble import served_version, uses_own_elo, version_used_own_elo
+from app.services.tennis.ensemble import (
+    CHALLENGER_ELO_VERSION, CHALLENGER_FALLBACK_VERSION, OWN_ELO_VERSION, served_version, uses_own_elo,
+)
 from app.services.tennis.match_research import MatchResearch, build_match_research
-from app.services.tennis.served_elo import LISTED_ELO_SOURCE, OWN_ELO_SOURCE, own_ratings
+from app.services.tennis.served_elo import (
+    CHALLENGER_ELO_SOURCE, LISTED_ELO_SOURCE, NO_ELO_SOURCE, OWN_ELO_SOURCE, own_ratings, snapshot_rating,
+)
 
 LIVE_STATUSES = frozenset({"scheduled", "live"})
 
@@ -134,12 +139,19 @@ def _player(
 
 
 async def _shown_ratings(
-    db: AsyncSession, match: Match, stored: Optional[StoredPrediction],
+    db: AsyncSession, match: Match, version: Optional[str], elo_prob: Optional[float], on: date,
+    made_at: Optional[datetime] = None,
 ) -> tuple[Mapping[int, PlayerElo], str]:
     """The ratings behind the forecast on the page, so its ELO row and ratings agree."""
-    if version_used_own_elo(stored.model_version) if stored else uses_own_elo(match.tour):
+    ensemble = version.split("+")[0] if version else OWN_ELO_VERSION if uses_own_elo(match.tour) else None
+    if ensemble == OWN_ELO_VERSION:
         _, index = await predictor.history_indexes(db)
         return own_ratings(match, index), OWN_ELO_SOURCE
+    if ensemble == CHALLENGER_ELO_VERSION:
+        found = await tennis_elo_repo.get_latest_snapshots(db, [match.p1_id, match.p2_id], on, computed_by=made_at)
+        return {pid: snapshot_rating(s) for pid, s in found.items()}, CHALLENGER_ELO_SOURCE
+    if ensemble == CHALLENGER_FALLBACK_VERSION and elo_prob is None:
+        return {}, NO_ELO_SOURCE
     return await player_repo.get_latest_elo_batch(db, [match.p1_id, match.p2_id]), LISTED_ELO_SOURCE
 
 
@@ -160,7 +172,19 @@ async def build_match_detail(
     if match.status not in LIVE_STATUSES and match.start_utc is not None:
         # A finished match is never re-predicted: today's inputs include its result.
         stored = await prediction_repo.get_prestart_prediction(db, match.id, match.start_utc)
-    elos, elo_source = await _shown_ratings(db, match, stored)
+    live: Optional[PredictionOutput] = None
+    ref_date = prediction_ref_date(match.match_date, today)
+    if match.status in LIVE_STATUSES:
+        predicted = await predictor.predict_matches(db, registry, [match], ref_date)
+        live = predicted[0] if predicted else None
+    if stored is not None:
+        shown = await _shown_ratings(
+            db, match, stored.model_version, stored.p1_elo_prob, stored.generated_at.astimezone(timezone.utc).date(),
+            stored.generated_at)
+    else:
+        shown = await _shown_ratings(
+            db, match, live.ensemble_version if live else None, live.p1_elo_prob if live else None, ref_date)
+    elos, elo_source = shown
     research = await build_match_research(db, match, elos, elo_source)
     h2h = await match_repo.get_h2h(db, match.p1_id, match.p2_id, None)
     h2h_surface = (
@@ -182,13 +206,9 @@ async def build_match_detail(
     prediction: Optional[PredictionOutput] = None
     source: Optional[str] = None
     model_version: Optional[str] = None
-    if match.status in LIVE_STATUSES:
-        predicted = await predictor.predict_matches(
-            db, registry, [match], prediction_ref_date(match.match_date, today)
-        )
-        if predicted:
-            prediction, source = predicted[0], "live"
-            model_version = served_version(match.tour, registry.get_ml_version(match.tour))
+    if live is not None:
+        prediction, source = live, "live"
+        model_version = served_version(live.ensemble_version, registry.get_ml_version(match.tour))
     elif stored is not None:
         prediction = stored_prediction_output(stored, match, p1.name, p2.name, tour_label, best_of, h2h)
         source, model_version = "stored", stored.model_version

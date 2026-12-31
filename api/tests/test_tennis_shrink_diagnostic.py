@@ -20,6 +20,7 @@ def _row(match_id: int, tour: str = "WTA", market: float = 0.60, elo: float = 0.
         match_id=match_id, tour=tour, start_utc=start, generated_at=start - timedelta(hours=5),
         model_version=version, p1_won=won, completed_score=True, elo_prob=elo, ml_prob=None,
         market_prob=market, ensemble_prob=0.6, market_book="draftkings", closing_market_prob=close,
+        served_market_prob=market,
     )
 
 

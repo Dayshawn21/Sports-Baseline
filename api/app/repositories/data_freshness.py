@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.data_freshness import FeedObservation, preseason_key
+from app.repositories.tennis_elo import SOURCE
 
 
 def _team(table: str, column: str, sport: str) -> str:
@@ -17,25 +18,18 @@ def _report(prefix: str) -> str:
     return f"SELECT max(computed_at) FROM report_snapshots WHERE starts_with(report, '{prefix}')"
 
 
-def _elo(tour: str) -> str:
-    # An admin refresh of one player also writes a new date, which would hide a stale list.
-    return f"""
-        SELECT max(e.as_of_date)::timestamp AT TIME ZONE 'UTC' FROM player_elo e
-        JOIN players p ON p.id = e.player_id
-        WHERE e.source = 'tennisabstract' AND p.tour = '{tour}'
-    """
-
-
 # Each column moves on every successful run of its writer (an upsert setting now(),
 # or a fresh snapshot row), so a quiet day with no changed rows still reads as fresh.
-# ELO is the exception: it reads the list's own date, so rewriting an old list cannot look fresh.
+# ELO is the exception: it reads the ratings' own date.
 FEED_QUERIES: dict[str, str] = {
     "tennis matches": "SELECT max(updated_at) FROM matches",
     "tennis odds": "SELECT max(fetched_at) FROM match_odds",
     "tennis prop lines": "SELECT max(fetched_at) FROM props",
     "tennis predictions": "SELECT max(generated_at) FROM predictions",
-    "tennis atp elo": _elo("ATP"),
-    "tennis wta elo": _elo("WTA"),
+    "tennis challenger elo": f"""
+        SELECT max(as_of_date)::timestamp AT TIME ZONE 'UTC' FROM tennis_elo_snapshots
+        WHERE source = '{SOURCE}' AND provider_namespace = 'ATP'
+    """,
     "nba games": _team("sport_games", "updated_at", "nba"),
     "nba odds": _team("sport_game_odds", "fetched_at", "nba"),
     "nba prop lines": _team("sport_prop_lines", "fetched_at", "nba"),

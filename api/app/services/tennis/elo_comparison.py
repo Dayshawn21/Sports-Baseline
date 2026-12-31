@@ -25,7 +25,7 @@ from app.repositories.tennis_elo_comparison import (
     FrozenIncumbentRating, FrozenMarket,
 )
 from app.services.tennis.ensemble import (
-    ELO_MAX_MARKET_GAP, ELO_MIN_PRIOR_MATCHES, EnsembleInput, blend, elo_is_unreliable, served_version,
+    CHALLENGER_ELO_VERSION, ELO_MAX_MARKET_GAP, ELO_MIN_PRIOR_MATCHES, OWN_ELO_VERSION, EnsembleInput, blend, elo_is_unreliable, served_version,
 )
 from app.services.tennis.feature_builder import SURFACE_MAP
 from app.services.tennis.predictor import PredictionBatch, PredictionOutput, _elo_probability
@@ -51,8 +51,8 @@ def runtime_pins(
         "gate_sha256": _digest({"max_market_gap": ELO_MAX_MARKET_GAP,
                                 "min_prior_matches": ELO_MIN_PRIOR_MATCHES,
                                 "stale_odds_hours": STALE_ODDS_HOURS, "high_overround": 0.08}),
-        "model_versions": {tour: served_version(tour, registry.get_ml_version(tour))
-                           for tour in ("ATP", "WTA", "CHALLENGER")},
+        "model_versions": {tour: served_version(version, registry.get_ml_version(tour)) for tour, version in (
+            ("ATP", OWN_ELO_VERSION), ("WTA", OWN_ELO_VERSION), ("CHALLENGER", CHALLENGER_ELO_VERSION))},
     }
 
 

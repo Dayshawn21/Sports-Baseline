@@ -243,6 +243,22 @@ async def test_grading_takes_the_close_from_the_same_book_across_its_rename(db: 
     assert graded.closing_market_prob == pytest.approx(0.25)
 
 
+async def test_grading_keeps_the_market_input_apart_from_the_reread_price(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    blind = await add_match(db, "k1", ana, bea, status="completed", winner=ana, score="6-4 6-4")
+    await add_odds(db, blind, "DraftKings", 100, -100, before_start(hours=5))
+    await add_odds(db, blind, "DraftKings", None, 120, before_start(hours=4))
+    await add_prediction(db, blind, 0.60, before_start(hours=3))
+    served = await add_match(db, "k2", ana, bea, status="completed", winner=ana, score="6-4 6-4",
+                             start=START + timedelta(hours=1))
+    await add_prediction(db, served, 0.60, before_start(hours=3), market=0.55)
+
+    first, second = await predictions.get_graded_predictions(db)
+
+    assert (first.served_market_prob, first.market_prob) == (None, pytest.approx(0.5))
+    assert (second.served_market_prob, second.market_prob) == (0.55, None)
+
+
 async def test_a_version_prefix_matches_its_underscore_literally(db: AsyncSession) -> None:
     ana, bea = await _pair(db)
     wanted = await add_match(db, "k1", ana, bea)

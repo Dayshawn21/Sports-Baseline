@@ -7,8 +7,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
-from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import NamedTuple, Optional
 
@@ -21,12 +20,14 @@ from app.ml.elo_history import EloIndex
 from app.ml.registry import ModelRegistry
 from app.repositories import matches as match_repo
 from app.repositories import players as player_repo
+from app.repositories import tennis_elo as tennis_elo_repo
 from app.repositories.matches import Match
 from app.repositories.players import Player, PlayerElo, PlayerRollingStats
-from app.services.tennis.ensemble import EnsembleInput, EnsembleResult, blend, elo_is_unreliable
+from app.repositories.tennis_elo import TennisEloSnapshot
+from app.services.tennis.ensemble import EnsembleInput, EnsembleResult, blend, elo_is_unreliable, uses_own_elo
 from app.services.tennis.feature_builder import build_features
 from app.services.tennis.history_cache import HistoryCache, asof_features, min_prior_matches
-from app.services.tennis.served_elo import served_ratings
+from app.services.tennis.served_elo import ServedElo, served_ratings
 
 
 @dataclass
@@ -64,6 +65,8 @@ class PredictionOutput:
     # Lets the slate link each name to the player page (32c).
     p1_id: Optional[int] = None
     p2_id: Optional[int] = None
+    # Names the ELO source this forecast used; stored rows are graded by it.
+    ensemble_version: Optional[str] = None
 
 
 logger = logging.getLogger(__name__)
@@ -170,12 +173,6 @@ async def predict_match(
     p1 = await player_repo.get_player_by_id(db, match.p1_id)
     p2 = await player_repo.get_player_by_id(db, match.p2_id)
 
-    # ── ELO ───────────────────────────────────────────────────────────────────
-    history_index, elo_index = await _history_cache.get(db)
-    found = [await player_repo.get_latest_elo(db, pid) for pid in (match.p1_id, match.p2_id)]
-    elo = served_ratings(match, elo_index, {e.player_id: e for e in found if e is not None})
-    p1_elo, p2_elo = elo.get(match.p1_id), elo.get(match.p2_id)
-
     # ── Rolling stats ─────────────────────────────────────────────────────────
     surf = match.surface
     p1_stats = await player_repo.get_rolling_stats(db, match.p1_id, None, "last_52w")
@@ -198,6 +195,16 @@ async def predict_match(
     p1_odds = odds["p1_odds"] if odds else None
     p2_odds = odds["p2_odds"] if odds else None
     odds_stale = odds_are_stale(odds.get("fetched_at") if odds else None)
+
+    # ── ELO ───────────────────────────────────────────────────────────────────
+    history_index, elo_index = await _history_cache.get(db)
+    found = [await player_repo.get_latest_elo(db, pid) for pid in (match.p1_id, match.p2_id)]
+    elo = served_ratings(
+        match, elo_index, {e.player_id: e for e in found if e is not None},
+        await _challenger_ratings(db, [match], match.match_date or date.today()),
+        (p1.tour if p1 else None, p2.tour if p2 else None), priced=bool(p1_odds and p2_odds),
+    )
+    p1_elo, p2_elo = elo.ratings.get(match.p1_id), elo.ratings.get(match.p2_id)
 
     # ── Match history (rest days, experience, streak, recent activity) ──────
     ref_date = match.match_date or date.today()
@@ -223,7 +230,7 @@ async def predict_match(
 
     elo_prob, ml_prob, market_prob, result, quality_flags = _score(
         registry, match, feat, feat_flags, p1_elo, p2_elo, p1_odds, p2_odds,
-        min_prior_matches(history_index, match),
+        elo.min_matches if elo.min_matches is not None else min_prior_matches(history_index, match),
     )
 
     return PredictionOutput(
@@ -251,6 +258,7 @@ async def predict_match(
         feature_snapshot=_snapshot(feat),
         p1_id=match.p1_id,
         p2_id=match.p2_id,
+        ensemble_version=elo.version,
     )
 
 
@@ -258,7 +266,7 @@ def _build_prediction(
     registry: ModelRegistry,
     match: Match,
     players: dict[int, Player],
-    elo: Mapping[int, PlayerElo],
+    elo: ServedElo,
     stats: dict[tuple, PlayerRollingStats],
     ctx_last90: dict[tuple, PlayerRollingStats],
     ctx_top20: dict[tuple, PlayerRollingStats],
@@ -273,8 +281,8 @@ def _build_prediction(
     """Build a PredictionOutput from pre-fetched cache dicts (no DB calls)."""
     p1 = players.get(match.p1_id)
     p2 = players.get(match.p2_id)
-    p1_elo = elo.get(match.p1_id)
-    p2_elo = elo.get(match.p2_id)
+    p1_elo = elo.ratings.get(match.p1_id)
+    p2_elo = elo.ratings.get(match.p2_id)
 
     surf = match.surface
     p1_stats = stats.get((match.p1_id, None))
@@ -346,6 +354,7 @@ def _build_prediction(
         feature_snapshot=_snapshot(feat),
         p1_id=match.p1_id,
         p2_id=match.p2_id,
+        ensemble_version=elo.version,
     )
 
 
@@ -366,7 +375,7 @@ async def predict_today(
 class PredictionBatch:
     players: dict[int, Player]
     elo: dict[int, PlayerElo]
-    """TennisAbstract's; `build` swaps in ours for the tours that use it."""
+    """TennisAbstract's; `build` picks the source each match is served."""
     stats: dict[tuple[int, str | None], PlayerRollingStats]
     ctx_last90: dict[tuple[int, str | None, str], PlayerRollingStats]
     ctx_top20: dict[tuple[int, str | None, str], PlayerRollingStats]
@@ -376,18 +385,33 @@ class PredictionBatch:
     history: dict[int, dict[str, float | str | None]]
     history_index: HistoryIndex
     elo_index: EloIndex
+    rated: dict[int, TennisEloSnapshot] = field(default_factory=dict)
+    """TennisMyLife's, loaded only for Challenger matches."""
+
+    def _served_elo(self, match: Match) -> ServedElo:
+        tours = tuple(p.tour if (p := self.players.get(pid)) else None for pid in (match.p1_id, match.p2_id))
+        odds = self.odds.get(match.id)
+        return served_ratings(match, self.elo_index, self.elo, self.rated, tours,
+                              priced=bool(odds and odds["p1_odds"] and odds["p2_odds"]))
 
     def prior_counts(self, match: Match) -> tuple[int, int]:
         on = match.match_date or date.today()
         return tuple(int(self.history_index.form(pid, on)["experience"]) for pid in (match.p1_id, match.p2_id))
 
     def build(self, registry: ModelRegistry, match: Match, *, now: datetime | None = None) -> PredictionOutput:
+        elo = self._served_elo(match)
         return _build_prediction(
-            registry, match, self.players, served_ratings(match, self.elo_index, self.elo), self.stats,
+            registry, match, self.players, elo, self.stats,
             self.ctx_last90, self.ctx_top20, self.ctx_top50, self.odds, self.h2h, self.history,
             asof=asof_features(self.history_index, self.elo_index, match),
-            prior_matches=min_prior_matches(self.history_index, match), now=now,
+            prior_matches=elo.min_matches if elo.min_matches is not None else min_prior_matches(self.history_index, match),
+            now=now,
         )
+
+
+async def _challenger_ratings(db: AsyncSession, matches: list[Match], on: date) -> dict[int, TennisEloSnapshot]:
+    ids = {pid for m in matches if not uses_own_elo(m.tour) for pid in (m.p1_id, m.p2_id)}
+    return await tennis_elo_repo.get_latest_snapshots(db, sorted(ids), on)
 
 
 async def load_prediction_batch(
@@ -423,6 +447,7 @@ async def load_prediction_batch(
     return PredictionBatch(
         players_cache, elo_cache, stats_cache, ctx_last90_cache, ctx_top20_cache, ctx_top50_cache,
         odds_cache, h2h_cache, history_cache, history_index, elo_index,
+        await _challenger_ratings(db, today_matches, ref_date),
     )
 
 

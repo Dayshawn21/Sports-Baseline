@@ -18,7 +18,7 @@ def _row(i: int, tour: str = "ATP", *, p1_won: bool = True, market: float | None
         match_id=i, tour=tour, start_utc=start, generated_at=start - timedelta(hours=2),
         model_version=version, p1_won=p1_won, completed_score=completed,
         elo_prob=elo, ml_prob=ml, market_prob=market, ensemble_prob=ensemble,
-        market_book="draftkings", closing_market_prob=close,
+        market_book="draftkings", closing_market_prob=close, served_market_prob=market,
     )
 
 

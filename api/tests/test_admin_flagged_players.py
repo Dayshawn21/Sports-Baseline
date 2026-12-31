@@ -24,8 +24,8 @@ def _match(match_id: int, p1: int, p2: int, surface: str | None, tour: str = "CH
     return SimpleNamespace(id=match_id, p1_id=p1, p2_id=p2, surface=surface, tour=tour)
 
 
-def _pred(match_id: int, *flags: str) -> SimpleNamespace:
-    return SimpleNamespace(match_id=match_id, quality_flags=list(flags))
+def _pred(match_id: int, *flags: str, market: float | None = None) -> SimpleNamespace:
+    return SimpleNamespace(match_id=match_id, quality_flags=list(flags), p1_market_prob=market)
 
 
 def _player(name: str, tour: str = "ATP", ta_slug: str | None = None) -> SimpleNamespace:
@@ -129,6 +129,12 @@ def test_an_elo_we_compute_is_not_queued_for_a_tennisabstract_fetch(tour: str) -
     predictions = [_pred(1, "elo_missing"), _pred(2, "p1_elo_missing", "ml_features_partial")]
     matches = {1: _match(1, 10, 11, "Hard", tour), 2: _match(2, 20, 21, "Clay", tour)}
     assert collect_flags(predictions, matches).flags == {20: {"ml_features_partial"}, 21: {"ml_features_partial"}}
+
+
+def test_a_priced_challenger_match_is_not_queued_for_an_elo_it_would_not_use() -> None:
+    matches = {1: _match(1, 10, 11, "Hard"), 2: _match(2, 20, 21, "Clay")}
+    predictions = [_pred(1, "elo_missing", market=0.6), _pred(2, "elo_missing")]
+    assert collect_flags(predictions, matches).flags == {20: {"elo_missing"}, 21: {"elo_missing"}}
 
 
 def test_no_flags_skips_the_player_reads(monkeypatch: pytest.MonkeyPatch) -> None:

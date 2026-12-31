@@ -12,7 +12,7 @@ from app.repositories.predictions import MatchResult, ShadowCheckRow
 
 START = date(2026, 12, 1)
 WTA = "ensemble-v4+logit-v1"
-CHAL = "ensemble-v3+lgbm-none"
+CHAL = "ensemble-v5+lgbm-none"
 _ids = iter(range(1, 100_000))
 
 
@@ -117,9 +117,17 @@ def test_challenger_uses_its_own_pin_and_is_never_pooled(small_floors):
     assert len(_state(rows).included) == 1
 
 
-def test_only_atp_wta_waits_for_the_new_model_to_start():
-    # A3: Challenger keeps the start it had, whichever tour stored the first shadow.
-    assert check.START_SUFFIXES == {"ATP+WTA": f"{WTA}+shrink-v1", "CHALLENGER": "+shrink-v1"}
+def test_each_slice_waits_for_its_pinned_version_to_start():
+    assert check.START_SUFFIXES == {"ATP+WTA": f"{WTA}+shrink-v1", "CHALLENGER": f"{CHAL}+shrink-v1"}
+
+
+def test_challenger_matches_without_a_good_rating_neither_count_nor_interrupt(small_floors):
+    # A5: they are served beside the pinned version, as the market price or on the old list.
+    beside = [_row(d, tour="CHALLENGER", version="ensemble-v6+lgbm-none") for d in range(3)]
+    state = _state([_row(0, tour="CHALLENGER", version=CHAL), *beside], name="CHALLENGER")
+    assert (state.interrupted_on, state.eligible, len(state.included)) == (None, 1, 1)
+    replaced = _state([_row(1, tour="CHALLENGER", version="ensemble-v7+lgbm-none")], name="CHALLENGER")
+    assert replaced.interrupted_on == START + timedelta(days=1)
 
 
 def test_the_replaced_model_neither_counts_nor_interrupts_before_the_restart(small_floors):
@@ -237,16 +245,16 @@ RESTART = datetime(2026, 12, 9, 14, tzinfo=timezone.utc)
 
 
 def test_count_mode_never_loads_results(stored):
-    stored.firsts, stored.rows = {"+shrink-v1": FIRST, f"{WTA}+shrink-v1": FIRST}, [_row(1)]
+    stored.firsts, stored.rows = {f"{CHAL}+shrink-v1": FIRST, f"{WTA}+shrink-v1": FIRST}, [_row(1)]
     assert "COUNTS ONLY" in asyncio.run(check._load(None, LATE))
     assert "Refused" in asyncio.run(check._load("ATP+WTA", LATE))
     assert stored.calls == []
 
 
-def test_the_restart_leaves_the_challenger_start_and_count_alone(stored):
+def test_one_slice_restarting_leaves_the_other_alone(stored):
     challenger = [_row(day, tour="CHALLENGER", version=CHAL) for day in range(4)]
     old = [_row(day, version="ensemble-v3+lgbm-v6") for day in range(4)]
-    stored.firsts, stored.rows = {"+shrink-v1": FIRST}, challenger + old
+    stored.firsts, stored.rows = {f"{CHAL}+shrink-v1": FIRST}, challenger + old
     before = asyncio.run(check._load(None, LATE)).splitlines()
     stored.firsts = {**stored.firsts, f"{WTA}+shrink-v1": RESTART}
     stored.rows = [*stored.rows, _row(9), _row(10)]
@@ -263,7 +271,7 @@ def test_the_restart_leaves_the_challenger_start_and_count_alone(stored):
 
 
 def test_a_slice_that_has_not_started_cannot_be_scored(stored):
-    stored.firsts, stored.rows = {"+shrink-v1": FIRST}, [_row(1)]
+    stored.firsts, stored.rows = {f"{CHAL}+shrink-v1": FIRST}, [_row(1)]
     assert "Refused" in asyncio.run(check._load("ATP+WTA", LATE))
     assert stored.calls == []
 

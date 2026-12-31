@@ -29,6 +29,7 @@ def _prediction() -> PredictionOutput:
         h2h_p1_wins=2,
         h2h_p2_wins=1,
         feature_snapshot={"d_elo": 42.5, "d_rank_log": -0.3},
+        ensemble_version="ensemble-v4",
     )
 
 
@@ -49,9 +50,9 @@ def test_prediction_insert_args_records_the_loaded_model_version() -> None:
 
 
 def test_prediction_insert_args_records_no_model() -> None:
-    args = prediction_insert_args(replace(_prediction(), tour="CHALLENGER"), None)
+    args = prediction_insert_args(replace(_prediction(), tour="CHALLENGER", ensemble_version="ensemble-v5"), None)
 
-    assert args["model_version"] == "ensemble-v3+lgbm-none"
+    assert args["model_version"] == "ensemble-v5+lgbm-none"
 
 
 def test_prediction_insert_args_forwards_the_feature_snapshot() -> None:

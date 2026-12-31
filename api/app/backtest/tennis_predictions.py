@@ -17,9 +17,9 @@ from app.core.tennis_grading import calibration_bins, clv_summary, paired_loss_d
 from app.core.tennis_logit import LOGIT_VERSION
 from app.core.track_record import loss_signal
 from app.repositories.predictions import GradedPrediction
-from app.services.tennis.ensemble import served_version
+from app.services.tennis.ensemble import OWN_ELO_VERSION, served_version
 
-DEFAULT_MODEL_VERSION = served_version("ATP", LOGIT_VERSION)
+DEFAULT_MODEL_VERSION = served_version(OWN_ELO_VERSION, LOGIT_VERSION)
 CLV_MIN_GAP = 0.03
 
 Component = tuple[str, Callable[[GradedPrediction], Optional[float]]]
@@ -96,7 +96,8 @@ def _calibration_section(rows: list[GradedPrediction]) -> list[str]:
     return lines
 
 
-def _ensemble_market_section(rows: list[GradedPrediction]) -> list[str]:
+def _ensemble_market_section(graded: list[GradedPrediction]) -> list[str]:
+    rows = [r for r in graded if r.served_market_prob is not None]
     lines = _score_table(
         "Ensemble versus market (requires only ensemble and market; log loss, Brier)",
         rows, ENSEMBLE_MARKET_COMPONENTS,
@@ -117,6 +118,18 @@ def _ensemble_market_section(rows: list[GradedPrediction]) -> list[str]:
         se = f"{diff.standard_error:.4f}" if diff.standard_error is not None else "n/a"
         signal = loss_signal(diff.mean, diff.standard_error)
         lines.append(f"  {group:<11}n={len(subset):<5} ensemble {diff.mean:+.4f} +/- {se}  signal={signal}")
+    return lines
+
+
+def _unpriced_section(rows: list[GradedPrediction]) -> list[str]:
+    lines = ["Without a market price (ensemble log loss; a coin flip scores 0.6931)"]
+    for group, tours in GROUPS:
+        subset = [r for r in rows if r.tour in tours and r.served_market_prob is None and r.ensemble_prob is not None]
+        if not subset:
+            lines.append(f"  {group:<11}n=0")
+            continue
+        score = score_component([r.ensemble_prob for r in subset], [r.p1_won for r in subset])
+        lines.append(f"  {group:<11}n={len(subset):<5} log loss {score.log_loss:.4f}  brier {score.brier:.4f}")
     return lines
 
 
@@ -157,6 +170,7 @@ def report(rows: list[GradedPrediction], model_version: str = DEFAULT_MODEL_VERS
         _paired_section(graded),
         _calibration_section(graded),
         _ensemble_market_section(graded),
+        _unpriced_section(graded),
         _clv_section(graded),
     ]
     return "\n\n".join("\n".join(section) for section in sections)

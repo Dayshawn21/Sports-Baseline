@@ -92,29 +92,25 @@ def test_stopped_tennis_feed_still_alerts_in_a_challenger_only_week(name):
     assert _tennis(name, NOW - timedelta(days=2), starts, NOW) == "stale"
 
 
-# TennisAbstract dates its list on Mondays; 2026-11-30 was the last one before it began refusing downloads.
-@pytest.mark.parametrize("name", ["tennis atp elo", "tennis wta elo"])
 @pytest.mark.parametrize(("check", "status"), [
-    (datetime(2026, 12, 10, 0, tzinfo=timezone.utc), "fresh"),
-    (datetime(2026, 12, 10, 14, tzinfo=timezone.utc), "stale"),
-], ids=["next-list-three-days-late", "past-ten-days"])
-def test_weekly_elo_alerts_once_the_next_list_is_over_three_days_late(name, check, status):
-    assert _tennis(name, datetime(2026, 11, 30, tzinfo=timezone.utc), [check], check) == status
+    (datetime(2027, 1, 7, 0, tzinfo=timezone.utc), "fresh"),
+    (datetime(2027, 1, 7, 14, tzinfo=timezone.utc), "stale"),
+], ids=["two-runs-missed", "past-three-days"])
+def test_challenger_elo_alerts_when_the_daily_ratings_stop(check, status):
+    assert _tennis("tennis challenger elo", datetime(2027, 1, 4, tzinfo=timezone.utc), [check], check) == status
 
 
-@pytest.mark.parametrize("name", ["tennis atp elo", "tennis wta elo"])
-def test_old_elo_stays_quiet_until_matches_are_near(name):
-    listed = datetime(2026, 11, 30, tzinfo=timezone.utc)
-    assert _tennis(name, listed, [], datetime(2026, 12, 31, 14, tzinfo=timezone.utc)) == "inactive"
+def test_challenger_elo_stays_quiet_until_matches_are_near():
+    rated = datetime(2026, 12, 28, tzinfo=timezone.utc)
+    assert _tennis("tennis challenger elo", rated, [], datetime(2027, 1, 4, 14, tzinfo=timezone.utc)) == "inactive"
 
 
-@pytest.mark.parametrize("tour", ["ATP", "WTA"])
-def test_elo_queries_read_one_tour_and_ignore_single_player_refreshes(tour):
+def test_the_challenger_elo_query_reads_the_served_mens_ratings():
     from app.repositories.data_freshness import FEED_QUERIES
+    from app.repositories.tennis_elo import SOURCE
 
-    query = FEED_QUERIES[f"tennis {tour.lower()} elo"]
-    assert f"p.tour = '{tour}'" in query
-    assert "e.source = 'tennisabstract'" in query
+    query = FEED_QUERIES["tennis challenger elo"]
+    assert f"source = '{SOURCE}'" in query and "provider_namespace = 'ATP'" in query
 
 
 @pytest.mark.parametrize("first_check_hours", range(24))

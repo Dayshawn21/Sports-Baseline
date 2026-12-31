@@ -67,7 +67,8 @@ def test_candidate_gap_gate_is_retained_in_sample_as_market_only_forecast():
 
 def test_incumbent_gap_gate_does_not_remove_otherwise_eligible_match():
     inputs = batch()
-    inputs.elo[1] = replace(inputs.elo[1], elo_hard=2500.)
+    served = candidates()
+    inputs.rated = {**served, 1: replace(served[1], rating=replace(served[1].rating, hard=2500.))}
     value = plan(m=replace(match(), tour="CHALLENGER"), b=inputs).pairs[0]
     assert value.incumbent.elo_unreliable and value.incumbent.win_probability == .5
     assert not value.candidate.elo_unreliable
@@ -146,6 +147,7 @@ def test_groups_use_existing_fit_and_keep_provider_namespaces(tour, group, names
         player.tour = namespace
     for pid in source:
         source[pid] = replace(source[pid], provider_namespace=namespace)
+    inputs.rated = source
     value = plan(m=replace(match(), tour=tour), b=inputs, c=source).pairs[0]
     assert value.group == group and value.candidate_ratings[0].provider_namespace == namespace
 

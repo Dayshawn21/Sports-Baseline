@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
+from app.core.tennis_elo import TennisEloRating
 from app.ml.elo_history import EloIndex
 from app.repositories.matches import Match, MatchMeeting, MatchMeta
 from app.repositories.players import PlayerElo, PlayerProfile
@@ -43,7 +44,7 @@ def _prediction() -> PredictionOutput:
         p1_win_prob=0.524, p2_win_prob=0.476, p1_elo_prob=0.463, p1_ml_prob=0.618,
         p1_market_prob=0.456, ensemble_weights={"elo": 0.3, "ml": 0.4, "market": 0.3},
         quality_flags=["h2h_small_sample"], p1_odds_american=122, p2_odds_american=-148,
-        h2h_p1_wins=1, h2h_p2_wins=2, tour_label="ATP",
+        h2h_p1_wins=1, h2h_p2_wins=2, tour_label="ATP", ensemble_version="ensemble-v4",
     )
 
 
@@ -57,7 +58,7 @@ def _pick() -> BestPick:
 
 def _stored(**overrides) -> StoredPrediction:
     base = dict(
-        generated_at=GENERATED, model_version="ensemble-v6", p1_elo_prob=0.46,
+        generated_at=GENERATED, model_version="ensemble-v3+lgbm-v6", p1_elo_prob=0.46,
         p1_ml_prob=0.62, p1_market_prob=0.45, p1_ensemble_prob=0.52,
         ensemble_weights={"elo": 0.3, "ml": 0.4, "market": 0.3},
         quality_flags=["h2h_small_sample"], p1_odds=120, p2_odds=-150,
@@ -74,7 +75,7 @@ def _elo(**overrides) -> PlayerElo:
 
 @pytest.fixture
 def repos(monkeypatch):
-    calls = {"predict": [], "stored": [], "research": []}
+    calls = {"predict": [], "stored": [], "research": [], "snapshots": []}
     state = {"match": _match(), "predicted": [_prediction()], "stored": None}
 
     async def get_match(_db, match_id):
@@ -107,6 +108,11 @@ def repos(monkeypatch):
         calls["research"].append((elos, elo_source))
         return None
 
+    async def get_latest_snapshots(_db, _ids, on, computed_by=None):
+        calls["snapshots"].append((on, computed_by))
+        return {pid: SimpleNamespace(player_id=pid, as_of_date=on, rating=TennisEloRating(
+            overall, surface, None, None, 30, 30, 0, 0)) for pid, overall, surface in ((1, 1711., 1700.), (2, 1650., 1640.))}
+
     async def history_indexes(_db):
         return None, EloIndex([(date(2026, 9, 20), 1, 2, 1, "Hard")])
 
@@ -117,6 +123,7 @@ def repos(monkeypatch):
     monkeypatch.setattr(match_detail.player_repo, "get_player_profiles", get_player_profiles)
     monkeypatch.setattr(match_detail.player_repo, "get_latest_elo_batch", get_latest_elo_batch)
     monkeypatch.setattr(match_detail.match_repo, "get_h2h", get_h2h)
+    monkeypatch.setattr(match_detail.tennis_elo_repo, "get_latest_snapshots", get_latest_snapshots)
     monkeypatch.setattr(match_detail.predictor, "predict_matches", predict_matches)
     monkeypatch.setattr(match_detail.predictor, "history_indexes", history_indexes)
     monkeypatch.setattr(match_detail, "generate_ml_pick", lambda _pred: _pick())
@@ -138,12 +145,17 @@ def test_atp_shows_the_rating_the_forecast_used(repos):
     assert elos[1].as_of_date == date(2026, 9, 20) and source.startswith("Lineform")
 
 
-@pytest.mark.parametrize("match, stored", [
-    (_match(tour="CHALLENGER"), None),
-    (_match(status="completed", winner_id=1), _stored(model_version="ensemble-v3+logit-v1")),
+def _live(version, elo_prob=0.463):
+    return [replace(_prediction(), ensemble_version=version, p1_elo_prob=elo_prob)]
+
+
+@pytest.mark.parametrize("match, stored, predicted", [
+    (_match(tour="CHALLENGER"), None, _live("ensemble-v6")),
+    (_match(status="completed", winner_id=1), _stored(model_version="ensemble-v3+logit-v1"), []),
+    (_match(tour="CHALLENGER", status="completed", winner_id=1), _stored(model_version="ensemble-v6+lgbm-none"), []),
 ])
-def test_forecasts_made_on_tennisabstract_keep_showing_it(repos, match, stored):
-    repos.state.update(match=match, stored=stored)
+def test_forecasts_made_on_tennisabstract_keep_showing_it(repos, match, stored, predicted):
+    repos.state.update(match=match, stored=stored, predicted=predicted)
     detail = _build()
     assert (detail.p1.elo, detail.p2.elo, detail.p2.elo_surface) == (1942.0, 1980.0, 1994.0)
     assert repos.calls["research"][0][1].startswith("TennisAbstract")
@@ -152,6 +164,33 @@ def test_forecasts_made_on_tennisabstract_keep_showing_it(repos, match, stored):
 def test_a_finished_match_forecast_on_our_elo_shows_our_rating(repos):
     repos.state.update(match=_match(status="completed", winner_id=1), stored=_stored(model_version="ensemble-v4+logit-v1"))
     assert _build().p1.elo > 1500 and _build().p1.elo != 1942.0
+
+
+MORNING = datetime(2026, 9, 27, 8, tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize("match, stored, predicted, read", [
+    (_match(tour="CHALLENGER"), None, _live("ensemble-v5"), (TODAY, None)),
+    (_match(tour="CHALLENGER", status="completed", winner_id=1),
+     _stored(model_version="ensemble-v5+lgbm-none", generated_at=MORNING), [], (date(2026, 9, 27), MORNING)),
+])
+def test_a_challenger_forecast_shows_the_tennismylife_ratings_it_read(repos, match, stored, predicted, read):
+    repos.state.update(match=match, stored=stored, predicted=predicted)
+    detail = _build()
+    assert (detail.p1.elo, detail.p1.elo_surface, detail.p2.elo) == (1711.0, 1700.0, 1650.0)
+    assert repos.calls["research"][0][1].startswith("TennisMyLife") and repos.calls["snapshots"] == [read]
+
+
+@pytest.mark.parametrize("match, stored, predicted", [
+    (_match(tour="CHALLENGER"), None, _live("ensemble-v6", None)),
+    (_match(tour="CHALLENGER", status="completed", winner_id=1),
+     _stored(model_version="ensemble-v6+lgbm-none", p1_elo_prob=None), []),
+])
+def test_a_forecast_made_without_ratings_shows_none(repos, match, stored, predicted):
+    repos.state.update(match=match, stored=stored, predicted=predicted)
+    detail = _build()
+    assert detail.p1.elo is None and detail.p2.elo is None
+    assert repos.calls["research"] == [({}, "None; no current rating for both players")]
 
 
 def test_surface_elo_reads_the_match_surface():
@@ -233,8 +272,8 @@ def test_a_completed_match_is_never_predicted_live(repos):
 
 def test_a_live_prediction_names_the_model_serving_now(repos):
     assert (_build().prediction_source, _build().model_version) == ("live", "ensemble-v4+logit-v1")
-    repos.state["match"] = _match(tour="CHALLENGER")
-    assert _build().model_version == "ensemble-v3+lgbm-none"
+    repos.state.update(match=_match(tour="CHALLENGER"), predicted=_live("ensemble-v5"))
+    assert _build().model_version == "ensemble-v5+lgbm-none"
 
 
 def test_a_completed_match_shows_its_stored_pre_match_prediction(repos):
@@ -247,7 +286,7 @@ def test_a_completed_match_shows_its_stored_pre_match_prediction(repos):
     assert repos.calls["stored"] == [(5, repos.state["match"].start_utc)]
     assert detail.prediction_source == "stored"
     assert detail.prediction_generated_at == GENERATED
-    assert detail.model_version == "ensemble-v6"
+    assert detail.model_version == "ensemble-v3+lgbm-v6"
     assert detail.prediction.p1_win_prob == 0.52
     assert detail.prediction.p1_odds_american == 120
     assert detail.ml_pick is not None
@@ -341,7 +380,7 @@ def test_route_returns_404_for_an_unknown_match(repos):
 
 
 def test_route_maps_the_detail_to_camel_case(repos):
-    repos.state["match"] = _match(tour="CHALLENGER")
+    repos.state.update(match=_match(tour="CHALLENGER"), predicted=_live("ensemble-v6"))
     body = asyncio.run(tennis_router.get_match_detail(5, _request(), None)).model_dump(by_alias=True)
 
     assert body["matchId"] == 5

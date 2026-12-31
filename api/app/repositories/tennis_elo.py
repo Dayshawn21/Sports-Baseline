@@ -102,6 +102,26 @@ async def get_daily_snapshots(
     return [_from_row(row) for row in rows]
 
 
+async def get_latest_snapshots(
+    db: AsyncSession, player_ids: Sequence[int], on: date, *, computed_by: datetime | None = None,
+) -> dict[int, TennisEloSnapshot]:
+    """The newest daily run on or before a day, for these players only.
+
+    A player missing from that run gets no rating, never one from an older run.
+    `computed_by` leaves out runs computed later, such as after a stored forecast that day.
+    """
+    if not player_ids:
+        return {}
+    rows = (await db.execute(text(f"""
+        SELECT {', '.join(_COLUMNS)} FROM tennis_elo_snapshots
+        WHERE source = :source AND player_id = ANY(:ids) AND as_of_date = (
+            SELECT max(as_of_date) FROM tennis_elo_snapshots
+            WHERE source = :source AND as_of_date <= :on
+              AND (CAST(:computed_by AS timestamptz) IS NULL OR computed_at <= :computed_by))
+    """), {"source": SOURCE, "ids": list(player_ids), "on": on, "computed_by": computed_by})).mappings().all()
+    return {row["player_id"]: _from_row(row) for row in rows}
+
+
 def _validate_batch(snapshots: Sequence[TennisEloSnapshot]) -> None:
     provenance = {
         (s.source, s.as_of_date, s.computed_at, s.source_downloaded_at,
