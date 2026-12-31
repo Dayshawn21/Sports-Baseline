@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from app.core.tennis_first_set import _HOLD_MAX, _HOLD_MIN
-from app.core.tennis_match_chain import _GAUSS_HERMITE, SET_EFFECT_SD
+from app.core.tennis_match_chain import _GAUSS_HERMITE, EffectScale, set_effect_sd, shifted_holds
 from app.core.tennis_tiebreak import TiebreakRule, is_exact, serve_point_prob, tiebreak_table
 
 # (held, serve points won, serve points lost)
@@ -163,16 +163,17 @@ def _tiebreaks(
     return Tiebreaks(np.array(holds_a) / (np.array(holds_a) + np.array(holds_b)), rows)
 
 
-def _carry_over_holds(hold_a: float, hold_b: float, effect_sd: float) -> tuple[list[float], list[float], np.ndarray]:
+def _carry_over_holds(
+    hold_a: float, hold_b: float, effect_sd: float, scale: EffectScale,
+) -> tuple[list[float], list[float], np.ndarray]:
     """Each node's two holds and its weight, the same mixture `mixed_match_distribution` averages."""
     def clamp(hold: float) -> float:
         return min(_HOLD_MAX, max(_HOLD_MIN, hold))
 
     if effect_sd <= 0.0:
         return [clamp(hold_a)], [clamp(hold_b)], np.array([1.0])
-    holds_a = [clamp(hold_a + effect_sd * node / 2.0) for node, _ in _GAUSS_HERMITE]
-    holds_b = [clamp(hold_b - effect_sd * node / 2.0) for node, _ in _GAUSS_HERMITE]
-    return holds_a, holds_b, np.array([weight for _, weight in _GAUSS_HERMITE])
+    shifted = [shifted_holds(hold_a, hold_b, effect_sd * node / 2.0, scale) for node, _ in _GAUSS_HERMITE]
+    return [clamp(a) for a, _ in shifted], [clamp(b) for _, b in shifted], np.array([weight for _, weight in _GAUSS_HERMITE])
 
 
 def _sample_rows(tables: ServerTables, nodes: np.ndarray, rng: np.random.Generator) -> np.ndarray:
@@ -255,19 +256,22 @@ def simulate_match(
     df_rate_b: float,
     draws: int = DEFAULT_DRAWS,
     seed: int = 0,
-    effect_sd: float = SET_EFFECT_SD,
+    effect_sd: float | None = None,
     ace_shape: float | None = None,
     df_shape: float | None = None,
     tiebreak: TiebreakRule = "hold-ratio",
+    effect_scale: EffectScale = "probability",
 ) -> MatchDraws:
     """Seeded game-by-game draws of one match from the two solved holds.
 
     Rates are per serve point. `ace_shape` and `df_shape` are step 4's gamma
     shapes for a per-draw rate multiplier (mean 1); None leaves the rate fixed.
     Under the `exact` tiebreak rule its serve points count toward both.
+    `effect_sd` defaults to `SET_EFFECT_SD`.
     """
+    sd = set_effect_sd(effect_sd, effect_scale)
     rng = np.random.default_rng(seed)
-    holds_a, holds_b, weights = _carry_over_holds(hold_a, hold_b, effect_sd)
+    holds_a, holds_b, weights = _carry_over_holds(hold_a, hold_b, sd, effect_scale)
     tables = (_server_tables(holds_a), _server_tables(holds_b))
     tiebreaks = _tiebreaks(holds_a, holds_b, tables, tiebreak)
     nodes = rng.choice(len(weights), size=draws, p=weights / weights.sum())

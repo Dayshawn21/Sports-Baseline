@@ -1,7 +1,7 @@
 # Match length in the tennis simulation: correction plan
 
-**Status:** D1 to D4 accepted 2026-12-31. No code is written, nothing is fitted, and nothing served
-changes.
+**Status:** D1 to D4 accepted 2026-12-31. Step 1 is built: the log-odds set effect exists, off by
+default. Nothing is fitted, and nothing served changes.
 
 ## The problem
 
@@ -90,7 +90,7 @@ also ends the test.
 
 Each ends with its own review.
 
-1. **Make the scale an option, tests first.** Add the log-odds shift to the chain, solver and simulation,
+1. **Done 2026-12-31. Make the scale an option, tests first.** Add the log-odds shift to the chain, solver and simulation,
    off by default. *Done when* the frozen `props-v3` and `props-v4` tests are unchanged, a log-odds shift
    mirrors for swapped players, and simulation and chain agree within 4 Monte Carlo standard errors at
    holds from 0.60 to 0.86.
