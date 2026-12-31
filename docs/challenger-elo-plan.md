@@ -1,7 +1,8 @@
 # Plan: replace the November 30 ratings for men's Challenger
 
 Status: approved 2026-12-30 with D1 to D3 as recommended. The check is built
-(`tennis-challenger-elo-check-v1`). Nothing is scored and nothing is live.
+(`tennis-challenger-elo-check-v1`) and was scored once on 2026-12-30: **adopt TennisMyLife for
+men's Challenger.** Nothing is live.
 
 ## Recommendation
 
@@ -85,6 +86,29 @@ larger. Sizes are the count run of 2026-12-30, before retirements are dropped.
 **Context only, never decisive:** women's 125, each month, calibration, and matches only
 TennisMyLife can rate.
 
+## Result (2026-12-30, scored once from commit `6d779cc0`)
+
+Verdict: **adopt**. The full report is `api/data/tennis-challenger-elo/score.txt`; its presence
+refuses a second run.
+
+| Gate | Matches | Difference (mean +/- SE) | Mean + 2 SE | Limit | Result |
+|---|---|---|---|---|---|
+| C1 | 836 | -0.0002 +/- 0.0008 | 0.0014 | 0.005 | pass |
+| C2 | 1,215 | +0.0002 +/- 0.0018 | 0.0038 | 0.005 | pass |
+| C3 | 1,144 | +0.0095 +/- 0.0046 | 0.0187 | 0.02 | pass, narrowly |
+| C4 | 996 | -0.0095 +/- 0.0075 | 0.0055 | 0 | fail (not needed for adopt) |
+
+- **With odds** the two sources are equally good, and neither beats the market price.
+- **Without odds** TennisMyLife is probably a little worse than a fresh TennisAbstract list, by
+  about two standard errors, but inside the limit. No fresh list is available any more.
+- Against a list 31 to 62 days old, TennisMyLife scored better, but not by enough to call it proven.
+- Both sources are overconfident without odds: players given 80 to 90% won about 75%.
+- Women's 125 (context only) was clearly worse without odds, +0.0900 +/- 0.0338 on 90 matches,
+  which supports leaving those events out.
+
+Because C3 passed narrowly on matches that earlier checks had also used, the watch on the first
+100 new matches (D1) is part of the switch, not optional.
+
 ## Limits
 
 - **The matches are not fresh.** TennisAbstract's and our own results on many of them were
@@ -118,9 +142,9 @@ It is a separate small change and can ship first.
 
 ## Steps, each needing a yes
 
-1. Build the rule and the scorer, tests first (built). Counts only.
-2. Land the rule's commit on `master` by fast-forward, never squashed. Repeat the count.
-3. Score once.
+1. Build the rule and the scorer, tests first (done). Counts only.
+2. Land the rule's commit on `master` by fast-forward, never squashed. Repeat the count (done, PR 116).
+3. Score once (done 2026-12-30: adopt).
 4. Build the switch for the verdict, and D3 if it has not shipped.
 5. Go live.
 

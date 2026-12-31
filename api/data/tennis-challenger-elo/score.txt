@@ -1,0 +1,27 @@
+Challenger ELO check (tennis-challenger-elo-check-v1) - SCORED ONCE
+  1814 finished matches; 98 dropped as retired or unresolved
+Paired log loss, TennisMyLife minus the other; a gate passes when mean + 2 SE <= its limit
+  MEN C1 vs fresh TennisAbstract, with odds        -0.0002 +/- 0.0008 (n=836)      limit 0.005 -> pass
+  MEN C2 vs the market, with odds                  +0.0002 +/- 0.0018 (n=1215)     limit 0.005 -> pass
+  MEN C3 vs fresh TennisAbstract, odds ignored     +0.0095 +/- 0.0046 (n=1144)     limit 0.02 -> pass
+  MEN C4 vs a 31 to 62 day old list, odds ignored  -0.0095 +/- 0.0075 (n=996)      limit 0.0 -> fail
+  MEN VERDICT: adopt
+Context (never changes the verdict)
+  WOMEN    C1 +0.0062 +/- 0.0043 (n=66)   C2 +0.0008 +/- 0.0043 (n=88)   C3 +0.0900 +/- 0.0338 (n=90)   C4 +0.0284 +/- 0.0304 (n=79)
+  2026-08  C1 +0.0042 +/- 0.0019 (n=13)   C2 -0.0095 +/- 0.0067 (n=17)   C3 +0.0236 +/- 0.0242 (n=18)   C4 no matches
+  2026-09  C1 +0.0064 +/- 0.0029 (n=127)   C2 -0.0007 +/- 0.0033 (n=318)   C3 +0.0035 +/- 0.0135 (n=158)   C4 -0.0250 +/- 0.0295 (n=88)
+  2026-10  C1 -0.0003 +/- 0.0011 (n=267)   C2 +0.0014 +/- 0.0038 (n=315)   C3 +0.0076 +/- 0.0067 (n=434)   C4 -0.0012 +/- 0.0125 (n=359)
+  2026-11  C1 -0.0023 +/- 0.0012 (n=372)   C2 +0.0009 +/- 0.0029 (n=443)   C3 +0.0137 +/- 0.0078 (n=455)   C4 -0.0059 +/- 0.0108 (n=449)
+  2026-12  C1 -0.0019 +/- 0.0022 (n=57)   C2 -0.0014 +/- 0.0049 (n=122)   C3 +0.0039 +/- 0.0194 (n=79)   C4 -0.0422 +/- 0.0220 (n=100)
+  Men with no usable TennisAbstract list, against the market: +0.0002 +/- 0.0036 (n=324)
+  Men, calibration without odds (bin: mean predicted / actual p1 win rate)
+    TennisMyLife   0.0-0.1: 0.08/0.23 (n=13)  0.1-0.2: 0.15/0.32 (n=53)  0.2-0.3: 0.25/0.29 (n=136)  0.3-0.4: 0.35/0.40 (n=174)  0.4-0.5: 0.45/0.39 (n=185)  0.5-0.6: 0.55/0.49 (n=178)  0.6-0.7: 0.65/0.57 (n=194)  0.7-0.8: 0.74/0.67 (n=122)  0.8-0.9: 0.84/0.75 (n=79)  0.9-1.0: 0.92/0.70 (n=10)
+    TennisAbstract 0.0-0.1: 0.08/0.27 (n=15)  0.1-0.2: 0.16/0.28 (n=54)  0.2-0.3: 0.25/0.28 (n=128)  0.3-0.4: 0.35/0.38 (n=180)  0.4-0.5: 0.45/0.38 (n=175)  0.5-0.6: 0.55/0.49 (n=192)  0.6-0.7: 0.65/0.58 (n=186)  0.7-0.8: 0.75/0.73 (n=130)  0.8-0.9: 0.85/0.74 (n=72)  0.9-1.0: 0.93/0.67 (n=12)
+
+Challenger ELO check (tennis-challenger-elo-check-v1) - COUNTS ONLY; no forecast is compared with a result
+  Matches 2026-01-01 to 2026-12-31; retirements are known only in score mode.
+  Source files ee3e0cbae37ba403980c92f0156cb94e34d1644d62c1adfe285e603637ff28d7
+  group    rated     C1     C2     C3     C4
+  MEN       1791    886   1285   1210   1054
+  WOMEN      121     70     93     95     85
+  left out, both groups: under 10 TennisMyLife matches 773, no TennisMyLife rating 462
