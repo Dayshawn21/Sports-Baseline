@@ -39,6 +39,7 @@ CACHE_DIR = Path(__file__).resolve().parents[2] / "data" / "tennismylife-elo"
 REGISTRY_DIR = Path(__file__).resolve().parent / "data"
 EXPERIMENT_PATH = REGISTRY_DIR / "tennis_elo_experiment.json"
 AMENDMENTS_FILE = "tennis_elo_identity_amendments.csv"
+REGISTRY_FILES = ("tennis_elo_identities.csv", "tennis_elo_local_overrides.csv", "tennis_elo_row_corrections.csv")
 START = date(2021, 1, 1)
 
 
@@ -165,10 +166,8 @@ def _file_records(files: list[DownloadedFile]) -> list[dict[str, str]]:
 
 
 def load_identity_registry(directory: Path = REGISTRY_DIR) -> LoadedRegistry:
-    contents = [(directory / name).read_bytes()
-                for name in ("tennis_elo_identities.csv", "tennis_elo_local_overrides.csv")]
-    identities, overrides = (csv.DictReader(StringIO(c.decode("utf-8-sig"))) for c in contents)
-    registry = parse_identity_registry(identities, overrides)
+    contents = [(directory / name).read_bytes() for name in REGISTRY_FILES]
+    registry = parse_identity_registry(*(csv.DictReader(StringIO(c.decode("utf-8-sig"))) for c in contents))
     digest = _sha(_canonical_json({"version": registry.version, "files": [_sha(c) for c in contents]}))
     amendments_path = directory / AMENDMENTS_FILE
     amendments = parse_amendments(csv.DictReader(StringIO(amendments_path.read_bytes().decode("utf-8-sig")))
@@ -376,7 +375,8 @@ def _print_report(
     print(replay.audit_summary())
     registry = identities.registry
     print(f"Identity registry {registry.version} {identities.sha256}: {len(registry.canonical)} aliases, "
-          f"{len(registry.local_overrides)} local overrides, {registry.proposed} proposed (not applied)")
+          f"{len(registry.local_overrides)} local overrides, {len(registry.row_corrections)} row corrections, "
+          f"{registry.proposed} proposed (not applied)")
     if effective.amendment_count is not None:
         print(f"Identity amendments in effect: {effective.amendment_count} of {len(identities.amendments)}; "
               f"digest {effective.amendments_sha256}")

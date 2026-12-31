@@ -172,7 +172,10 @@ def parse_row(row: Mapping[str, str | None], family: Family) -> TennisEloMatch |
 IDENTITY_VERSION = "tennis-elo-identities-v5"
 IDENTITY_COLUMNS = ("namespace", "raw_provider_id", "canonical_provider_id", "status", "evidence")
 OVERRIDE_COLUMNS = ("namespace", "canonical_provider_id", "local_player_id", "status", "evidence")
+CORRECTION_COLUMNS = ("namespace", "event_id", "round", "player_name", "wrong_provider_id",
+                      "canonical_provider_id", "status", "evidence")
 _PROVIDER_ID = re.compile(r"[A-Za-z0-9]+")
+CorrectionKey = tuple[Namespace, str, str, str, str]
 
 
 @dataclass(frozen=True)
@@ -182,6 +185,7 @@ class IdentityRegistry:
     local_overrides: Mapping[PlayerKey, int] = field(default_factory=dict)
     proposed: int = 0
     version: str = IDENTITY_VERSION
+    row_corrections: Mapping[CorrectionKey, str] = field(default_factory=dict)
 
 
 def _registry_row(row: Mapping[str, str | None], columns: tuple[str, ...]) -> dict[str, str]:
@@ -195,8 +199,27 @@ def _registry_row(row: Mapping[str, str | None], columns: tuple[str, ...]) -> di
     return values
 
 
+def _parse_corrections(rows: Iterable[Mapping[str, str | None]]) -> tuple[dict[CorrectionKey, str], int]:
+    """An ID the provider put on the wrong player's row cannot be aliased: its owner still uses it."""
+    corrections: dict[CorrectionKey, str] = {}
+    seen: set[CorrectionKey] = set()
+    for row in rows:
+        values = _registry_row(row, CORRECTION_COLUMNS)
+        wrong, right = values["wrong_provider_id"], values["canonical_provider_id"]
+        key: CorrectionKey = ("ATP" if values["namespace"] == "ATP" else "WTA", values["event_id"],
+                              values["round"], values["player_name"], wrong)
+        if (not values["event_id"] or not values["player_name"] or values["round"] not in _ROUNDS
+                or not _PROVIDER_ID.fullmatch(wrong) or wrong == right or key in seen):
+            raise TennisEloContractError(f"Invalid or duplicate ELO row correction: {key}")
+        seen.add(key)
+        if values["status"] == "verified":
+            corrections[key] = right
+    return corrections, len(seen) - len(corrections)
+
+
 def parse_identity_registry(
     identities: Iterable[Mapping[str, str | None]], overrides: Iterable[Mapping[str, str | None]],
+    corrections: Iterable[Mapping[str, str | None]] = (),
 ) -> IdentityRegistry:
     """Reject chains, duplicates and cross-namespace keys rather than guess a resolution."""
     canonical: dict[PlayerKey, str] = {}
@@ -227,7 +250,8 @@ def parse_identity_registry(
         local[key] = int(values["local_player_id"])
     if len(set(local.values())) != len(local):
         raise TennisEloContractError("Two ELO local overrides target one local player")
-    return IdentityRegistry(canonical, local, proposed)
+    row_corrections, proposed_corrections = _parse_corrections(corrections)
+    return IdentityRegistry(canonical, local, proposed + proposed_corrections, row_corrections=row_corrections)
 
 
 IDENTITY_CONTRACT = "tennis-elo-identity-contract-v1"
@@ -345,8 +369,13 @@ def resolve_identity(
 
 
 def normalize_identities(match: TennisEloMatch, registry: IdentityRegistry) -> TennisEloMatch:
-    winner = registry.canonical.get(match.winner_key, match.winner_id)
-    loser = registry.canonical.get(match.loser_key, match.loser_id)
+    def resolve(name: str, provider_id: str) -> str:
+        row = (match.namespace, match.event_id, match.round, name, provider_id)
+        corrected = registry.row_corrections.get(row, provider_id)
+        return registry.canonical.get((match.namespace, corrected), corrected)
+
+    winner = resolve(match.winner_name, match.winner_id)
+    loser = resolve(match.loser_name, match.loser_id)
     if winner == loser:
         raise TennisEloContractError(f"Identity normalization made a self-match: {match.source_key}")
     if (winner, loser) == (match.winner_id, match.loser_id):

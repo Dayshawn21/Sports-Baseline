@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from app.core.tennis_elo import (
-    AMENDMENT_COLUMNS, IDENTITY_COLUMNS, OVERRIDE_COLUMNS, IdentityRegistry, TennisEloContractError,
+    AMENDMENT_COLUMNS, CORRECTION_COLUMNS, IDENTITY_COLUMNS, OVERRIDE_COLUMNS, IdentityRegistry, TennisEloContractError,
     TennisEloMatch, TennisEloReplay, amendments_sha256, check_amendments, deduplicate, effective_registry,
     IDENTITY_CONTRACT, extends_prefix, normalize_identities, parse_amendments, parse_identity_registry,
     resolve_identity,
@@ -138,10 +138,11 @@ def test_collect_matches_normalizes_before_deduplicating_annual_and_ongoing_copi
     assert len(results) == 1 and results[0].winner_id == "A001" and counts["ATP"].duplicates == 1
 
 
-def write_registry(directory, identities, overrides):
+def write_registry(directory, identities, overrides, corrections=()):
     directory.mkdir(parents=True, exist_ok=True)
     for name, columns, data in (("tennis_elo_identities.csv", IDENTITY_COLUMNS, identities),
-                                ("tennis_elo_local_overrides.csv", OVERRIDE_COLUMNS, overrides)):
+                                ("tennis_elo_local_overrides.csv", OVERRIDE_COLUMNS, overrides),
+                                ("tennis_elo_row_corrections.csv", CORRECTION_COLUMNS, corrections)):
         with (directory / name).open("w", newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(handle, fieldnames=columns, lineterminator="\n")
             writer.writeheader()
@@ -165,12 +166,13 @@ def test_tracked_registry_parses_and_only_verified_rows_apply(tmp_path):
     source = Path(ingest.REGISTRY_DIR)
     loaded = ingest.load_identity_registry(source)
     tracked = {}
-    for name in ("tennis_elo_identities.csv", "tennis_elo_local_overrides.csv"):
+    for name in ingest.REGISTRY_FILES:
         with (source / name).open(encoding="utf-8") as handle:
             tracked[name] = list(csv.DictReader(handle))
     verified = {name: [r for r in rows if r["status"] == "verified"] for name, rows in tracked.items()}
     assert len(loaded.registry.canonical) == len(verified["tennis_elo_identities.csv"])
     assert len(loaded.registry.local_overrides) == len(verified["tennis_elo_local_overrides.csv"])
+    assert len(loaded.registry.row_corrections) == len(verified["tennis_elo_row_corrections.csv"])
     assert loaded.registry.proposed == sum(len(tracked[n]) - len(verified[n]) for n in tracked)
     shutil.copytree(source, tmp_path / "copy")
     assert ingest.load_identity_registry(tmp_path / "copy").sha256 == loaded.sha256
@@ -188,8 +190,7 @@ def test_tracked_registry_folds_the_renumbered_2026_bjk_cup_ids_onto_their_older
     assert canonical[("WTA", "267382")] == "266644"
 
 
-@pytest.mark.parametrize("name", ["tennis_elo_identities.csv", "tennis_elo_local_overrides.csv",
-                                  "tennis_elo_identity_amendments.csv"])
+@pytest.mark.parametrize("name", [*ingest.REGISTRY_FILES, ingest.AMENDMENTS_FILE])
 def test_registry_files_are_checked_out_with_lf_so_every_platform_hashes_the_same_bytes(name):
     assert b"\r" not in (ingest.REGISTRY_DIR / name).read_bytes()
 
