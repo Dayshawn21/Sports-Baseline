@@ -65,7 +65,8 @@ market alone.
 | Left out, and counted | Retirements, walkovers, repeats of a stored match, and matches unresolved after 14 days |
 | Sample | Whole UTC days in order, through the first day that reaches **1,200** matches and **30** days, after a 3-day settlement lag |
 | Gate | **Adopt** if `d + 2*SE <= 0.005`. Otherwise **keep served** |
-| Reads | Counts at any time. Results once, after the sample is full, with a separate yes |
+| Reads | Counts at any time, including whether a match was played to the end, never who won. Winners once, for the locked matches only, after the sample is full, with a separate yes |
+| Failed run | The run is reserved before any winner is read. If it then fails, it is spent: the check ends with no verdict unless you approve and record a rerun |
 | Version change | If any WTA match, priced or not, is served another ensemble version first, the check stops with no verdict. A new one needs a new name |
 | Deadline | If the sample is not full by 2027-12-31, the check ends with no verdict and the served blend stays |
 

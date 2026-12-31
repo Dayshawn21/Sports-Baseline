@@ -1,8 +1,10 @@
 """Forward check `wta-market-only-check-v1`: WTA on the market price alone.
 
-Count mode (the default) reads no winner, score or loss. `--score` runs once, ever, after the
-sample is full, and saves its report before printing it. The rule is in
-app/core/tennis_wta_market_check.py and the plan in docs/tennis-wta-market-only-plan.md.
+Count mode (the default) learns whether a match was played out, never who won. `--score` runs
+once, ever: it locks the full sample, reserves the report file, then reads winners for the
+locked matches alone. A run that dies after reserving is spent, so its file must not be
+deleted to try again. The rule is in app/core/tennis_wta_market_check.py and the plan in
+docs/tennis-wta-market-only-plan.md.
 
 Run from api/: python -m app.backtest.tennis_wta_market_check [--as-of YYYY-MM-DD] [--score]
 """
@@ -10,14 +12,16 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
+from typing import TextIO
 
 from app.backtest.tennis_shrink_check import (
-    ENSEMBLE_PREFIX, Resolver, count_resolver, is_mature, score_resolver, start_day,
+    ENSEMBLE_PREFIX, EXCLUDED_STATUSES, NEVER_RESOLVED_DAYS, Resolution, is_mature, start_day,
 )
 from app.core.tennis_grading import PairedDifference, calibration_bins, paired_loss_difference, score_component
 from app.core.tennis_shrink import is_affected
@@ -69,7 +73,15 @@ def eligible_rows(rows: Sequence[ServedCheckRow], start: date) -> list[ServedChe
             and r.served_version == PINNED_VERSION and r.ensemble_prob is not None and r.market_prob is not None]
 
 
-def build_sample(rows: Sequence[ServedCheckRow], start: date, as_of: date, resolve: Resolver) -> Sample:
+def _resolve(row: ServedCheckRow, as_of: date, finished: Mapping[int, bool]) -> Resolution:
+    if row.status in EXCLUDED_STATUSES:
+        return "excluded"
+    if row.status == "completed" and row.match_id in finished:
+        return "included" if finished[row.match_id] else "excluded"
+    return "never resolved" if as_of >= start_day(row) + timedelta(days=NEVER_RESOLVED_DAYS) else "unresolved"
+
+
+def build_sample(rows: Sequence[ServedCheckRow], start: date, as_of: date, finished: Mapping[int, bool]) -> Sample:
     """Walk whole UTC days in order until the floors are met or a day cannot be closed yet."""
     sample = Sample(start, interrupted_on=_version_changed_on(rows, start), past_deadline=is_mature(DEADLINE, as_of))
     by_day: dict[date, list[ServedCheckRow]] = {}
@@ -79,7 +91,7 @@ def build_sample(rows: Sequence[ServedCheckRow], start: date, as_of: date, resol
         if not is_mature(day, as_of):
             sample.stopped_on, sample.stop_reason = day, "not yet mature"
             break
-        resolved = [(r, resolve(r)) for r in by_day[day] if not r.repeat]
+        resolved = [(r, _resolve(r, as_of, finished)) for r in by_day[day] if not r.repeat]
         if any(state == "unresolved" for _, state in resolved):
             sample.stopped_on, sample.stop_reason = day, "unresolved match"
             break
@@ -105,8 +117,7 @@ def _sample_line(sample: Sample) -> str:
 
 def count_lines(sample: Sample, as_of: date) -> list[str]:
     return [f"WTA market-only check ({CHECK_VERSION}) - COUNTS ONLY, as of {as_of}",
-            f"  pin {PINNED_VERSION}; deadline {DEADLINE}. No outcome or loss is read here; completed matches",
-            "  count provisionally, because most retirements are known only in score mode.",
+            f"  pin {PINNED_VERSION}; deadline {DEADLINE}. No winner or loss is read here.",
             _sample_line(sample)]
 
 
@@ -154,14 +165,34 @@ def score_lines(sample: Sample, results: Mapping[int, MatchResult], closing: Map
             *_context_lines(rows, results, closing)]
 
 
+def _already_run(path: Path) -> SystemExit:
+    return SystemExit(f"{CHECK_VERSION} was already scored or reserved; see {path}")
+
+
+def _reserve(path: Path, match_ids: Sequence[int]) -> TextIO:
+    """Claim the only run. Creating the file fails if another run got there first."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        handle = path.open("x", encoding="utf-8", newline="\n")
+    except FileExistsError:
+        raise _already_run(path) from None
+    digest = hashlib.sha256(",".join(map(str, match_ids)).encode()).hexdigest()
+    handle.write(f"RESERVED {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC before any winner was read: "
+                 f"{len(match_ids)} locked matches, ids SHA-256 {digest}\n")
+    handle.flush()
+    return handle
+
+
 async def run(score: bool, as_of: date, path: Path = REPORT_PATH) -> str:
     from sqlalchemy import text
 
     from app.db.pool import SessionLocal
-    from app.repositories.predictions import get_graded_predictions, get_match_results, get_served_check_rows
+    from app.repositories.predictions import (
+        get_closing_market_probs, get_finished_flags, get_match_results, get_served_check_rows,
+    )
 
     if score and path.exists():
-        raise SystemExit(f"{CHECK_VERSION} was already scored; the only report is {path}")
+        raise _already_run(path)
     if START_DAY is None:
         message = f"{CHECK_VERSION}: not started; the start day is recorded when the rule lands on master."
         if score:
@@ -170,22 +201,17 @@ async def run(score: bool, as_of: date, path: Path = REPORT_PATH) -> str:
     async with SessionLocal() as db:
         await db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
         rows = await get_served_check_rows(db, TOUR, datetime.combine(START_DAY, time.min, tzinfo=timezone.utc))
-        counted = build_sample(rows, START_DAY, as_of, count_resolver(as_of))
+        mature = [r.match_id for r in eligible_rows(rows, START_DAY) if not r.repeat and is_mature(start_day(r), as_of)]
+        sample = build_sample(rows, START_DAY, as_of, await get_finished_flags(db, mature))
         if not score:
-            return "\n".join(count_lines(counted, as_of)) + "\n"
-        if counted.locked_on is None:
-            raise SystemExit("\n".join([*count_lines(counted, as_of), f"Refused to score: {counted.status}"]))
-        candidates = [r.match_id for r in eligible_rows(rows, START_DAY) if not r.repeat and is_mature(start_day(r), as_of)]
-        results = await get_match_results(db, candidates)
-        sample = build_sample(rows, START_DAY, as_of, score_resolver(as_of, results))
+            return "\n".join(count_lines(sample, as_of)) + "\n"
         if sample.locked_on is None:
-            raise SystemExit("Refused to score: retirements took the sample below its floors.")
-        closing = {g.match_id: g.closing_market_prob for g in await get_graded_predictions(db)
-                   if g.closing_market_prob is not None}
-    report = "\n".join(score_lines(sample, results, closing)) + "\n"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("x", encoding="utf-8", newline="\n") as handle:
-        handle.write(report)
+            raise SystemExit("\n".join([*count_lines(sample, as_of), f"Refused to score: {sample.status}"]))
+        locked = [r.match_id for r in sample.included]
+        closing = await get_closing_market_probs(db, locked)
+        with _reserve(path, locked) as handle:
+            report = "\n".join(score_lines(sample, await get_match_results(db, locked), closing)) + "\n"
+            handle.write(report)
     return report
 
 

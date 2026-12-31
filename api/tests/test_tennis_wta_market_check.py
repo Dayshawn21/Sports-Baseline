@@ -30,8 +30,9 @@ def small_floors(monkeypatch):
     monkeypatch.setattr(command, "MIN_DAYS", 2)
 
 
-def _sample(rows, as_of=LATE):
-    return command.build_sample(rows, START, as_of, command.count_resolver(as_of))
+def _sample(rows, as_of=LATE, finished=None):
+    played = {r.match_id: True for r in rows if r.status == "completed"}
+    return command.build_sample(rows, START, as_of, {**played, **(finished or {})})
 
 
 def test_the_registered_constants():
@@ -74,6 +75,19 @@ def test_rows_before_the_start_are_ignored(small_floors):
 def test_repeats_and_retirements_are_left_out_and_counted(small_floors):
     sample = _sample([_row(0), _row(0, repeat=True), _row(0, status="retired"), _row(0, status="cancelled")])
     assert (len(sample.included), sample.repeats, sample.excluded) == (1, 1, 2)
+
+
+def test_a_completed_match_with_an_unfinished_score_is_left_out(small_floors):
+    rows = [_row(0), _row(0)]
+    sample = _sample(rows, finished={rows[0].match_id: False})
+    assert (sample.included, sample.excluded) == ([rows[1]], 1)
+
+
+def test_a_completed_match_with_no_winner_holds_its_day_then_drops(small_floors):
+    row = _row(0)
+    held = command.build_sample([row], START, START + timedelta(days=13), {})
+    released = command.build_sample([row], START, START + timedelta(days=14), {})
+    assert (held.stop_reason, released.never_resolved) == ("unresolved match", 1)
 
 
 def test_an_unresolved_match_holds_every_later_day_for_fourteen_days(small_floors):
@@ -142,7 +156,8 @@ def test_the_count_query_returns_no_result():
 
 @pytest.fixture
 def stored(monkeypatch, small_floors):
-    state = SimpleNamespace(rows=[], results={}, reads=[])
+    """A fake database. `log` records each read after the forecasts, in order."""
+    state = SimpleNamespace(rows=[], unfinished=set(), log=[], fail_on_results=False)
 
     class _Db:
         async def __aenter__(self):
@@ -158,16 +173,27 @@ def stored(monkeypatch, small_floors):
         assert (tour, since) == ("WTA", datetime(2027, 1, 4, tzinfo=timezone.utc))
         return state.rows
 
+    async def finished(db, ids):
+        return {i: i not in state.unfinished for i in ids}
+
+    async def closing(db, ids):
+        state.log.append(("closing", sorted(ids)))
+        return {}
+
     async def results(db, ids):
-        state.reads.append(sorted(ids))
-        return {i: state.results.get(i, MatchResult(True, True)) for i in ids}
+        state.log.append(("results", sorted(ids)))
+        if state.fail_on_results:
+            raise ConnectionError("lost the database")
+        return {i: MatchResult(True, True) for i in ids}
 
     async def graded(db):
-        return []
+        raise AssertionError("loads every tour's winners")
 
     import app.db.pool as pool
     monkeypatch.setattr(pool, "SessionLocal", lambda: _Db())
     monkeypatch.setattr(repo, "get_served_check_rows", rows)
+    monkeypatch.setattr(repo, "get_finished_flags", finished, raising=False)
+    monkeypatch.setattr(repo, "get_closing_market_probs", closing, raising=False)
     monkeypatch.setattr(repo, "get_match_results", results)
     monkeypatch.setattr(repo, "get_graded_predictions", graded)
     monkeypatch.setattr(command, "START_DAY", START)
@@ -184,39 +210,69 @@ def test_nothing_runs_until_the_start_day_is_recorded(stored, monkeypatch, tmp_p
     assert "not started" in _run(False, path)
     with pytest.raises(SystemExit, match="not started"):
         _run(True, path)
-    assert stored.reads == []
+    assert stored.log == []
 
 
-def test_counting_reads_no_result(stored, tmp_path):
+def test_counting_reads_no_outcome(stored, tmp_path):
     stored.rows = [_row(0), _row(1), _row(2)]
     path = tmp_path / "score.txt"
     assert "COUNTS ONLY" in _run(False, path)
-    assert stored.reads == [] and not path.exists()
+    assert stored.log == [] and not path.exists()
 
 
-def test_an_early_score_is_refused_before_any_result_is_read(stored, tmp_path):
+def test_an_early_score_reads_no_outcome_and_reserves_nothing(stored, tmp_path):
     stored.rows = [_row(0), _row(1)]
+    path = tmp_path / "score.txt"
     with pytest.raises(SystemExit, match="accruing"):
-        _run(True, tmp_path / "score.txt")
-    assert stored.reads == []
+        _run(True, path)
+    assert stored.log == [] and not path.exists()
 
 
-def test_a_second_score_is_refused_before_any_result_is_read(stored, tmp_path):
+def test_retirements_are_settled_before_any_outcome_is_read(stored, tmp_path):
+    # F-109: three matches look complete, but one was a retirement.
+    stored.rows = [_row(0), _row(1), _row(2)]
+    stored.unfinished = {stored.rows[1].match_id}
+    path = tmp_path / "score.txt"
+    assert "counted 2/3" in _run(False, path)
+    with pytest.raises(SystemExit, match="accruing"):
+        _run(True, path)
+    assert stored.log == [] and not path.exists()
+
+
+def test_a_second_score_is_refused_before_any_outcome_is_read(stored, tmp_path):
     stored.rows = [_row(0), _row(1), _row(2)]
     path = tmp_path / "score.txt"
     path.write_text("first")
-    with pytest.raises(SystemExit, match="already scored"):
+    with pytest.raises(SystemExit, match="already"):
         _run(True, path)
-    assert stored.reads == [] and path.read_text() == "first"
+    assert stored.log == [] and path.read_text() == "first"
 
 
-def test_retirements_can_take_a_full_sample_back_below_its_floor(stored, tmp_path):
+def test_the_run_is_reserved_before_outcomes_and_a_crash_cannot_be_retried(stored, tmp_path):
     stored.rows = [_row(0), _row(1), _row(2)]
-    stored.results = {stored.rows[1].match_id: MatchResult(True, False)}
+    stored.fail_on_results = True
     path = tmp_path / "score.txt"
-    with pytest.raises(SystemExit, match="retirements"):
+    with pytest.raises(ConnectionError):
         _run(True, path)
-    assert not path.exists()
+    assert "RESERVED" in path.read_text(encoding="utf-8")
+    stored.log.clear()
+    with pytest.raises(SystemExit, match="already"):
+        _run(True, path)
+    assert stored.log == []
+
+
+def test_a_run_that_loses_the_reservation_reads_no_outcome(stored, monkeypatch, tmp_path):
+    stored.rows = [_row(0), _row(1), _row(2)]
+    path = tmp_path / "score.txt"
+
+    async def closing(db, ids):
+        path.write_text("another run")
+        return {}
+
+    monkeypatch.setattr(repo, "get_closing_market_probs", closing)
+    with pytest.raises(SystemExit, match="already"):
+        _run(True, path)
+    assert stored.log == [] and path.read_text() == "another run"
 
 
 def test_the_score_is_market_minus_served_and_is_saved(stored, tmp_path):
@@ -226,11 +282,21 @@ def test_the_score_is_market_minus_served_and_is_saved(stored, tmp_path):
     report = _run(True, path)
     assert "VERDICT: keep served" in report
     assert "market minus served  +0.06" in report
-    assert path.read_text(encoding="utf-8") == report
+    assert path.read_text(encoding="utf-8").endswith(report)
 
 
-def test_scoring_reads_only_priced_pinned_unrepeated_matches_up_to_mature_days(stored, tmp_path):
-    counted = [_row(0), _row(1), _row(1)]
-    stored.rows = [*counted, _row(1, repeat=True), _row(1, market=None), _row(59)]
+def test_scoring_reads_only_the_locked_matches(stored, tmp_path):
+    # F-110: day 2 is settled and eligible, but the sample locked on day 1.
+    locked = [_row(0), _row(1), _row(1)]
+    stored.rows = [*locked, _row(1, repeat=True), _row(1, market=None), _row(2), _row(59)]
     _run(True, tmp_path / "score.txt")
-    assert stored.reads == [sorted(r.match_id for r in counted)]
+    ids = sorted(r.match_id for r in locked)
+    assert stored.log == [("closing", ids), ("results", ids)]
+
+
+def test_neither_support_query_returns_an_outcome():
+    for load in (repo.get_finished_flags, repo.get_closing_market_probs):
+        session = _Session()
+        assert asyncio.run(load(cast(AsyncSession, session), [1])) == {}
+        assert "= ANY(:ids)" in session.statement
+        assert "winner_id =" not in session.statement and "p1_id" not in session.statement

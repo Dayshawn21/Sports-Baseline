@@ -312,6 +312,58 @@ async def get_served_check_rows(db: AsyncSession, tour: str, since: datetime) ->
     return [ServedCheckRow(*r) for r in rows.fetchall()]
 
 
+async def get_finished_flags(db: AsyncSession, match_ids: list[int]) -> dict[int, bool]:
+    """Whether each match with a winner was played to the end. The score and winner stay here."""
+    rows = await db.execute(
+        text("SELECT id, score, best_of FROM matches WHERE id = ANY(:ids) AND winner_id IS NOT NULL"),
+        {"ids": match_ids},
+    )
+    return {r[0]: is_completed_score(r[1], r[2] or 3) for r in rows.fetchall()}
+
+
+async def get_closing_market_probs(db: AsyncSession, match_ids: list[int]) -> dict[int, float]:
+    """The last pre-start price, from the book quoted at the last forecast, as grading pairs them.
+
+    Reads only the given matches and no result.
+    """
+    rows = await db.execute(
+        text("""
+            SELECT m.id, cl.p1_odds, cl.p2_odds
+            FROM matches m
+            JOIN LATERAL (
+                SELECT generated_at
+                FROM predictions
+                WHERE match_id = m.id AND generated_at < m.start_utc
+                ORDER BY generated_at DESC, id DESC
+                LIMIT 1
+            ) p ON true
+            JOIN LATERAL (
+                SELECT book
+                FROM match_odds
+                WHERE match_id = m.id AND market = 'moneyline'
+                  AND p1_odds IS NOT NULL AND p2_odds IS NOT NULL
+                  AND fetched_at <= p.generated_at
+                ORDER BY fetched_at DESC, """ + _BOOK_PRIORITY_SQL + """
+                LIMIT 1
+            ) op ON true
+            JOIN LATERAL (
+                SELECT p1_odds, p2_odds
+                FROM match_odds
+                WHERE match_id = m.id AND market = 'moneyline'
+                  AND p1_odds IS NOT NULL AND p2_odds IS NOT NULL
+                  AND fetched_at <= m.start_utc
+                  AND """ + _SAME_BOOK_KEY.format(col="book") + " = " + _SAME_BOOK_KEY.format(col="op.book") + """
+                ORDER BY fetched_at DESC
+                LIMIT 1
+            ) cl ON true
+            WHERE m.id = ANY(:ids)
+        """),
+        {"ids": match_ids},
+    )
+    probs = {r[0]: _devig(r[1], r[2]) for r in rows.fetchall()}
+    return {match_id: p for match_id, p in probs.items() if p is not None}
+
+
 @dataclass(frozen=True)
 class OwnEloCheckRow:
     """A finished match and its last pre-start prediction, with no result field."""

@@ -568,3 +568,29 @@ async def test_the_served_check_flags_a_repeat_and_reads_the_last_prestart_forec
     assert (first.match_id, first.ensemble_prob, first.market_prob, first.repeat) == (kept, 0.60, 0.55, False)
     assert (second.match_id, second.repeat) == (repeat, True)
     assert await predictions.get_served_check_rows(db, "OTHER", START) == []
+
+
+async def test_finished_flags_say_whether_a_match_was_played_out_never_who_won(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    played = await add_match(db, "k1", ana, bea, status="completed", winner=ana, score="6-4 6-4")
+    retired = await add_match(db, "k2", ana, bea, status="completed", winner=bea, score="6-4 2-1")
+    no_winner = await add_match(db, "k3", ana, bea, status="completed")
+    other = await add_match(db, "k4", ana, bea, status="completed", winner=ana, score="6-4 6-4")
+
+    flags = await predictions.get_finished_flags(db, [played, retired, no_winner])
+
+    assert flags == {played: True, retired: False} and other not in flags
+
+
+async def test_closing_probs_keep_the_forecasts_book_and_only_the_asked_matches(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    asked = await add_match(db, "k1", ana, bea)
+    other = await add_match(db, "k2", ana, bea)
+    for match_id in (asked, other):
+        await add_odds(db, match_id, "betonline.ag", 100, -100, before_start(hours=5))
+        await add_prediction(db, match_id, 0.60, before_start(hours=3))
+        await add_odds(db, match_id, "Bet365", 300, -300, before_start(hours=1))
+        await add_odds(db, match_id, "DraftKings", -900, 900, before_start(minutes=30))
+        await add_odds(db, match_id, "Bet365", -900, 900, START + timedelta(minutes=1))
+
+    assert await predictions.get_closing_market_probs(db, [asked]) == {asked: pytest.approx(0.25)}
