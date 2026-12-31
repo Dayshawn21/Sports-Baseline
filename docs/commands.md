@@ -190,6 +190,17 @@ per command; read this file before running, scheduling or changing one.
   with our own ELO (A4), and Challenger with its TennisMyLife ratings (A5).
   Each starts the first full UTC day after its pinned version's first shadow. The first `--score` run per slice needs a
   separate yes in chat. Needs migration `0054`.
+- WTA market-only check: `python -m app.backtest.tennis_wta_market_check
+  [--as-of YYYY-MM-DD] [--score]`. Read-only on the database.
+  `wta-market-only-check-v1`, pre-registered in
+  `app/core/tennis_wta_market_check.py` (plan:
+  `docs/tennis-wta-market-only-plan.md`), decides whether WTA matches with odds
+  show the market price alone. The default prints counts only, or `not started`
+  until `START_DAY` is recorded on landing. `--score` refuses until 1,200
+  matches on 30 UTC days have settled, runs **once, ever**, needs a separate yes
+  in chat, and saves `api/data/tennis-wta-market/score.txt`; commit it, because
+  its presence refuses a second run. A new served WTA version ends the check
+  with no verdict.
 - Own ELO check: `python -m app.backtest.tennis_own_elo_check [--score]`.
   Read-only on the database. `tennis-own-elo-check-v1`, pre-registered in
   `app/core/tennis_own_elo_check.py` (plan: `docs/tennis-own-elo-plan.md`),

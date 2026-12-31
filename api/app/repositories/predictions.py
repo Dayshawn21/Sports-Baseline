@@ -283,6 +283,36 @@ async def get_shadow_check_rows(db: AsyncSession, since: datetime, version_suffi
 
 
 @dataclass(frozen=True)
+class ServedCheckRow(ShadowCheckRow):
+    """A match for the WTA market-only check. It needs no shadow: both forecasts are stored."""
+    repeat: bool = False
+    """Another copy of a match already stored, so it must not count twice."""
+
+
+async def get_served_check_rows(db: AsyncSession, tour: str, since: datetime) -> list[ServedCheckRow]:
+    """Counts only: returns no winner, score or closing price."""
+    rows = await db.execute(
+        text(f"""
+            SELECT m.id, m.tour, m.start_utc, m.status,
+                   p.model_version, p.p1_ensemble_prob, p.p1_market_prob, NULL,
+                   NOT ({not_a_repeat("m")})
+            FROM matches m
+            JOIN LATERAL (
+                SELECT model_version, p1_ensemble_prob, p1_market_prob
+                FROM predictions
+                WHERE match_id = m.id AND generated_at < m.start_utc
+                ORDER BY generated_at DESC, id DESC
+                LIMIT 1
+            ) p ON true
+            WHERE m.tour = :tour AND m.start_utc >= :since
+            ORDER BY m.start_utc, m.id
+        """),
+        {"tour": tour, "since": since},
+    )
+    return [ServedCheckRow(*r) for r in rows.fetchall()]
+
+
+@dataclass(frozen=True)
 class OwnEloCheckRow:
     """A finished match and its last pre-start prediction, with no result field."""
     match_id: int

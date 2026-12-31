@@ -551,3 +551,20 @@ async def test_the_ingest_checks_an_alias_as_the_player_it_stands_for(db: AsyncS
     await _ingest(db, _feed_record(50, START, p1_name="Nickname"))
 
     assert await count(db, "matches") == 1
+
+
+async def test_the_served_check_flags_a_repeat_and_reads_the_last_prestart_forecast(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    kept = await add_match(db, "k1", ana, bea, status="completed", winner=ana)
+    repeat = await add_match(db, "k2", ana, bea, status="completed", winner=ana)
+    for match_id in (kept, repeat):
+        await add_prediction(db, match_id, 0.40, before_start(hours=9), market=0.45)
+    await add_prediction(db, kept, 0.60, before_start(hours=3), market=0.55)
+    await add_prediction(db, kept, 0.90, START + timedelta(hours=1), market=0.95)
+    [tour] = (await db.execute(text("SELECT DISTINCT tour FROM matches"))).scalars().all()
+
+    first, second = await predictions.get_served_check_rows(db, tour, START)
+
+    assert (first.match_id, first.ensemble_prob, first.market_prob, first.repeat) == (kept, 0.60, 0.55, False)
+    assert (second.match_id, second.repeat) == (repeat, True)
+    assert await predictions.get_served_check_rows(db, "OTHER", START) == []
