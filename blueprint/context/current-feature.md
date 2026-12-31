@@ -1,7 +1,7 @@
 # Fix: Tennis sim tiebreaks
 
 **Type:** Fix
-**Status:** in progress (step 3 built, awaiting review)
+**Status:** stopped after step 4 for the owner's decision
 **Branch:** fix/tennis-sim-tiebreaks
 
 Step 2 of the combined tennis plan (2026-12-31). It corrects tiebreaks in the
@@ -94,7 +94,7 @@ stored match data does not say which format applies.
   *Done when* both tables are recorded below. If the largest `--sets` gap
   exceeds 48c's accepted 0.025, record it for plan step 4; do not refit.
 
-- [ ] **4. Diagnose the holds, read-only.** Add `--holds` to the same command,
+- [x] **4. Diagnose the holds, read-only.** Add `--holds` to the same command,
   under the rule fixed below.
   *Done when* the table and the finding, including "no single cause", are
   recorded below. **Stop here for the owner's decision.**
@@ -269,3 +269,36 @@ per snapshot run. Stopping v4 would be simpler but ends its sample.
   - **`--sets` under `exact`:** the largest gap is 0.038 (hold level 0.82, win
     chance 0.95), over 48c's accepted 0.025; the shortcut's is 0.023. Recorded
     for plan step 4, not refitted.
+- **Step 4 (2026-12-31): no single cause for either tour; the simulated match
+  structure is where to look.** Two details were settled before the run:
+  `Unclamped` is read against the tour's played rate like every other row, and
+  breaks are per player over matches with both box scores. Biases are model
+  minus actual, all under `exact`:
+
+  | Variant | Tour | n | Solved | Played | Gap | Clamped | Games | Sets | Breaks | Tiebreaks |
+  |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+  | Base | ATP | 300 | 0.876 | 0.836 | +0.040 | 17.7% | -0.13 | -0.10 | -0.47 | +0.18 |
+  | Even price | ATP | 300 | 0.874 | 0.836 | +0.038 | 23.7% | -0.11 | -0.10 | -0.44 | +0.18 |
+  | No set effect | ATP | 300 | 0.581 | 0.836 | -0.256 | 79.3% | -0.76 | +0.05 | +2.94 | -0.24 |
+  | Unclamped | ATP | 247 | 0.876 | 0.836 | +0.039 | 0.0% | -0.20 | -0.09 | -0.53 | +0.14 |
+  | Played level | ATP | 300 | 0.836 | 0.836 | +0.000 | 0.0% | -0.89 | -0.07 | -0.07 | -0.06 |
+  | Base | WTA | 223 | 0.588 | 0.651 | -0.063 | 81.6% | +0.66 | +0.05 | +0.77 | +0.02 |
+  | Even price | WTA | 223 | 0.603 | 0.651 | -0.047 | 78.9% | +0.73 | +0.04 | +0.60 | +0.04 |
+  | No set effect | WTA | 223 | 0.550 | 0.651 | -0.101 | 100.0% | +1.63 | +0.12 | +1.43 | +0.03 |
+  | Unclamped | WTA | 41 | 0.758 | 0.651 | +0.107 | 0.0% | +1.10 | +0.05 | -0.62 | +0.12 |
+  | Played level | WTA | 223 | 0.651 | 0.651 | -0.000 | 0.0% | +0.72 | +0.05 | +0.09 | +0.03 |
+
+  - **What the solver is compensating for.** At played holds, breaks and
+    tiebreaks come out close to right (tiebreaks for ATP are still just past
+    their 0.05 stop). Total games do not: 0.89 too few for ATP and 0.72 too many
+    for WTA. To reach the book total the solver raises ATP holds and lowers WTA
+    holds, which is what spoils breaks and tiebreaks.
+  - **The two tours miss in opposite directions,** so one shared change cannot
+    fix both. Set counts miss the same way (-0.07 and +0.05), which makes the
+    set effect, one value shared by both tours, the first thing to examine. That
+    is a lead, not a finding: set counts in samples this size carry a standard
+    error of about 0.03, so the WTA miss alone is within noise.
+  - **Removing the set effect is not the answer.** Both tours get worse without
+    it.
+  - **Recommendation:** hold step 5 and spec the structure correction first. Fit
+    it on other matches; these 523 have now been read three times.

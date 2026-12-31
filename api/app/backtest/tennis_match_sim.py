@@ -29,6 +29,7 @@ Run from api/: python -m app.backtest.tennis_match_sim --sets [--effect-sd X] [-
                python -m app.backtest.tennis_match_sim --fit-set-effect
                python -m app.backtest.tennis_match_sim --dispersion
                python -m app.backtest.tennis_match_sim --level
+               python -m app.backtest.tennis_match_sim --holds
 """
 from __future__ import annotations
 
@@ -475,7 +476,7 @@ def level_result(item: LevelMatch) -> LevelResult | None:
     return LevelResult(SolveFlags(match.tour, match.best_of or 3, clamped), cases)
 
 
-async def _load_level_matches() -> tuple[list[LevelMatch], int]:
+async def load_level_matches() -> tuple[list[LevelMatch], int]:
     """The finished matches to simulate, and how many were left out as unfinished."""
     from app.db.pool import SessionLocal
     from app.repositories.matches import get_pre_start_market_matches
@@ -523,7 +524,7 @@ def level_report(results: list[LevelResult], unfinished: int, not_simulated: int
 
 
 def run_level() -> str:
-    items, unfinished = asyncio.run(_load_level_matches())
+    items, unfinished = asyncio.run(load_level_matches())
     # Each match is seeded, so the split across processes cannot change a result.
     with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) // 2)) as pool:
         results = list(pool.map(level_result, items, chunksize=8))
@@ -539,11 +540,17 @@ if __name__ == "__main__":
     parser.add_argument("--fit-set-effect", action="store_true", help="fit the shift sd that minimizes the largest gap")
     parser.add_argument("--dispersion", action="store_true", help="fit the ace and DF gamma shapes from 2026 box scores")
     parser.add_argument("--level", action="store_true", help="mean bias of each stat on completed matches")
+    parser.add_argument("--holds", action="store_true", help="compare solved holds with played ones, by variant")
     args = parser.parse_args()
-    if args.level:
+    if args.level or args.holds:
         if sys.platform == "win32":
             asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
-        print(run_level())
+        if args.holds:
+            from app.backtest.tennis_hold_diagnosis import run_holds
+
+            print(run_holds())
+        else:
+            print(run_level())
     elif args.dispersion:
         print(run_dispersion())
     elif args.fit_set_effect:
