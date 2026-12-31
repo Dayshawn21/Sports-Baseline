@@ -13,7 +13,7 @@ from io import StringIO
 import httpx
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
-from app.core.tennismylife import PlayerNameIndex, TmlBoxScore, may_be_unpublished, parse_rows, resolve_name
+from app.core.tennismylife import PlayerNameIndex, TmlBoxScore, may_be_unpublished, parse_rows, require_columns, resolve_name
 from app.db.pool import SessionLocal
 from app.ingest.log_config import configure_ingest_logging
 from app.repositories.player_match_stats import PlayerMatchStat, upsert_player_match_stats
@@ -74,7 +74,8 @@ def _retryable(exc: BaseException) -> bool:
 async def _download(client: httpx.AsyncClient, path: str) -> str:
     response = await client.get(BASE_URL + path)
     response.raise_for_status()
-    return response.text
+    # Some files start with a byte order mark, which would rename the first column.
+    return response.content.decode("utf-8-sig")
 
 
 def _to_stat(box: TmlBoxScore, player_id: int) -> PlayerMatchStat:
@@ -92,7 +93,10 @@ def collect_rows(
     contents: str, source: SourceFile, cutoff: date, index: PlayerNameIndex,
     pending: dict[tuple[int, str], tuple[str, PlayerMatchStat]], counts: Counts,
 ) -> None:
-    for number, row in enumerate(csv.DictReader(StringIO(contents)), start=2):
+    reader = csv.DictReader(StringIO(contents))
+    if reader.fieldnames:
+        require_columns(reader.fieldnames)
+    for number, row in enumerate(reader, start=2):
         counts.rows_read += 1
         try:
             match_date = datetime.strptime(row.get("tourney_date") or "", "%Y%m%d").date()
@@ -138,6 +142,7 @@ async def run(cutoff: date, *, dry_run: bool = False) -> dict[str, Counts]:
     logger.info("Loaded %d canonical names and %d aliases", len(index.canonical), len(index.aliases))
     pending: dict[tuple[int, str], tuple[str, PlayerMatchStat]] = {}
     counts = {family: Counts() for family in FAMILIES}
+    unreadable: list[str] = []
     async with httpx.AsyncClient(follow_redirects=True, timeout=60) as client:
         for source in source_files(cutoff, date.today()):
             try:
@@ -147,7 +152,12 @@ async def run(cutoff: date, *, dry_run: bool = False) -> dict[str, Counts]:
                     raise
                 logger.warning("Skipped %s: not published yet", source.path)
                 continue
-            collect_rows(contents, source, cutoff, index, pending, counts[source.family])
+            try:
+                collect_rows(contents, source, cutoff, index, pending, counts[source.family])
+            except ValueError as exc:
+                unreadable.append(f"{source.path}: {exc}")
+                logger.error("Could not read %s: %s", source.path, exc)
+                continue
             logger.info("Read %s", source.path)
     if not dry_run:
         rows = [stat for _, stat in pending.values()]
@@ -158,6 +168,8 @@ async def run(cutoff: date, *, dry_run: bool = False) -> dict[str, Counts]:
         for family, _ in pending.values():
             counts[family].stored += 1
     _print_counts(counts, cutoff, dry_run)
+    if unreadable:
+        raise RuntimeError("Unreadable TennisMyLife files: " + "; ".join(unreadable))
     return counts
 
 

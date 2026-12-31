@@ -186,3 +186,40 @@ def test_only_an_unpublished_new_year_file_in_january_is_skipped(rows, monkeypat
         with pytest.raises(httpx.HTTPStatusError):
             asyncio.run(tennismylife.run(date(2026, 1, 1)))
         assert writes == []
+
+
+def test_download_drops_a_byte_order_mark():
+    async def fetch() -> str:
+        transport = httpx.MockTransport(lambda _: httpx.Response(200, content=b"\xef\xbb\xbftourney_id,surface\n"))
+        async with httpx.AsyncClient(transport=transport) as client:
+            return await tennismylife._download(client, "2026_wta.csv")
+
+    assert asyncio.run(fetch()) == "tourney_id,surface\n"
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_a_file_missing_a_column_fails_the_run_after_the_readable_files_are_stored(rows, monkeypatch, dry_run):
+    writes, sessions = _patch_run(rows, monkeypatch)
+
+    async def download(_client, path):
+        contents = _csv(rows[:1])
+        return contents.replace("tourney_id", "event_id", 1) if path == "2026_wta.csv" else contents
+
+    monkeypatch.setattr(tennismylife, "_download", download)
+    with pytest.raises(RuntimeError, match=r"2026_wta\.csv.*tourney_id"):
+        asyncio.run(tennismylife.run(date(2026, 1, 1), dry_run=dry_run))
+    assert len(writes) == (0 if dry_run else 2)
+    assert dry_run or sessions[1].commits == 1
+
+
+def test_a_file_missing_a_column_is_reported_even_without_recent_rows(rows):
+    renamed = _csv(rows[:1]).replace("tourney_id", "event_id", 1)
+    with pytest.raises(ValueError, match="tourney_id"):
+        collect_rows(renamed, SOURCE, date(2026, 12, 1), INDEX, {}, Counts())
+
+
+def test_a_file_without_rows_or_header_is_accepted(rows):
+    counts = Counts()
+    for contents in ("", _csv(rows[:1]).splitlines()[0] + "\n"):
+        collect_rows(contents, SOURCE, date(2026, 1, 1), INDEX, {}, counts)
+    assert counts.rows_read == 0
