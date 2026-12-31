@@ -67,6 +67,10 @@ FEEDS: tuple[FeedRule, ...] = (
     FeedRule("tennis odds", "tennis", _hours(24), TENNIS_SLATE_ACTIVITY),
     FeedRule("tennis prop lines", "tennis", _hours(32), TENNIS_PROPS_ACTIVITY),
     FeedRule("tennis predictions", "tennis", _hours(40), TENNIS_SLATE_ACTIVITY),
+    # TennisAbstract dates each list on a Monday, so the age counts from that date, not from our
+    # write: seven days to the next list, plus three for the local daily job to pick it up.
+    FeedRule("tennis atp elo", "tennis", timedelta(days=10)),
+    FeedRule("tennis wta elo", "tennis", timedelta(days=10)),
     FeedRule("nba games", "nba", _hours(36)),
     FeedRule("nba odds", "nba", _hours(40), NBA_ODDS_ACTIVITY, counts_preseason=False),
     FeedRule("nba prop lines", "nba", _hours(36)),

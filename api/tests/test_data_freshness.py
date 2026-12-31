@@ -92,6 +92,31 @@ def test_stopped_tennis_feed_still_alerts_in_a_challenger_only_week(name):
     assert _tennis(name, NOW - timedelta(days=2), starts, NOW) == "stale"
 
 
+# TennisAbstract dates its list on Mondays; 2026-11-30 was the last one before it began refusing downloads.
+@pytest.mark.parametrize("name", ["tennis atp elo", "tennis wta elo"])
+@pytest.mark.parametrize(("check", "status"), [
+    (datetime(2026, 12, 10, 0, tzinfo=timezone.utc), "fresh"),
+    (datetime(2026, 12, 10, 14, tzinfo=timezone.utc), "stale"),
+], ids=["next-list-three-days-late", "past-ten-days"])
+def test_weekly_elo_alerts_once_the_next_list_is_over_three_days_late(name, check, status):
+    assert _tennis(name, datetime(2026, 11, 30, tzinfo=timezone.utc), [check], check) == status
+
+
+@pytest.mark.parametrize("name", ["tennis atp elo", "tennis wta elo"])
+def test_old_elo_stays_quiet_until_matches_are_near(name):
+    listed = datetime(2026, 11, 30, tzinfo=timezone.utc)
+    assert _tennis(name, listed, [], datetime(2026, 12, 31, 14, tzinfo=timezone.utc)) == "inactive"
+
+
+@pytest.mark.parametrize("tour", ["ATP", "WTA"])
+def test_elo_queries_read_one_tour_and_ignore_single_player_refreshes(tour):
+    from app.repositories.data_freshness import FEED_QUERIES
+
+    query = FEED_QUERIES[f"tennis {tour.lower()} elo"]
+    assert f"p.tour = '{tour}'" in query
+    assert "e.source = 'tennisabstract'" in query
+
+
 @pytest.mark.parametrize("first_check_hours", range(24))
 def test_stopped_match_ingest_alerts_on_daily_checks_alone(first_check_hours):
     """Match starts come from this feed, so an outage also ends them. GitHub may skip both backup checks."""

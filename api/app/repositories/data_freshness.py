@@ -17,13 +17,25 @@ def _report(prefix: str) -> str:
     return f"SELECT max(computed_at) FROM report_snapshots WHERE starts_with(report, '{prefix}')"
 
 
+def _elo(tour: str) -> str:
+    # An admin refresh of one player also writes a new date, which would hide a stale list.
+    return f"""
+        SELECT max(e.as_of_date)::timestamp AT TIME ZONE 'UTC' FROM player_elo e
+        JOIN players p ON p.id = e.player_id
+        WHERE e.source = 'tennisabstract' AND p.tour = '{tour}'
+    """
+
+
 # Each column moves on every successful run of its writer (an upsert setting now(),
 # or a fresh snapshot row), so a quiet day with no changed rows still reads as fresh.
+# ELO is the exception: it reads the list's own date, so rewriting an old list cannot look fresh.
 FEED_QUERIES: dict[str, str] = {
     "tennis matches": "SELECT max(updated_at) FROM matches",
     "tennis odds": "SELECT max(fetched_at) FROM match_odds",
     "tennis prop lines": "SELECT max(fetched_at) FROM props",
     "tennis predictions": "SELECT max(generated_at) FROM predictions",
+    "tennis atp elo": _elo("ATP"),
+    "tennis wta elo": _elo("WTA"),
     "nba games": _team("sport_games", "updated_at", "nba"),
     "nba odds": _team("sport_game_odds", "fetched_at", "nba"),
     "nba prop lines": _team("sport_prop_lines", "fetched_at", "nba"),
