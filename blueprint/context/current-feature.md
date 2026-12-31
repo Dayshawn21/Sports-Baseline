@@ -1,7 +1,7 @@
 # Fix: Tennis sim tiebreaks
 
 **Type:** Fix
-**Status:** in progress (step 2 built, awaiting review)
+**Status:** in progress (step 3 built, awaiting review)
 **Branch:** fix/tennis-sim-tiebreaks
 
 Step 2 of the combined tennis plan (2026-12-31). It corrects tiebreaks in the
@@ -85,7 +85,7 @@ stored match data does not say which format applies.
     unless the solve is clamped.
   - Time per match is under twice today's (about 0.8 s best-of-3).
 
-- [ ] **3. Compare both rules on the 523 matches.** Extend
+- [x] **3. Compare both rules on the 523 matches.** Extend
   `python -m app.backtest.tennis_match_sim --level` to run both rules in the
   same run. Rolling stats have moved since October, so 48c's printed numbers are
   not a valid "before". Report bias by stat and tour for each rule, and the
@@ -197,3 +197,75 @@ per snapshot run. Stopping v4 would be simpler but ends its sample.
     prices, for example 430 to 498 ms at 0.68 and 22.5. A solve that stops early
     at a limit is quicker, so the fixed 0.1 s for tiebreak tables weighs more:
     one took 278 ms against 130 ms (2.14 times).
+- **Step 3 (2026-12-31):** both rules on the same 523 matches (300 ATP, 223 WTA,
+  all best-of-3; 23 unfinished left out). Bias is model minus actual:
+
+  | Stat | Tour | Actual | Ratio | Exact | Stop | Exact verdict |
+  |---|---|---:|---:|---:|---:|---|
+  | total_games | ATP | 24.50 | -0.07 | -0.15 | 0.25 | ok |
+  | total_games | WTA | 21.96 | +0.65 | +0.66 | 0.25 | unverified |
+  | total_games_won | ATP | 12.25 | -0.03 | -0.07 | 0.25 | ok |
+  | total_games_won | WTA | 10.98 | +0.32 | +0.33 | 0.25 | unverified |
+  | 1st_set_total_games | ATP | 10.17 | +0.15 | +0.32 | 0.25 | unverified, new |
+  | 1st_set_total_games | WTA | 9.39 | +0.04 | +0.06 | 0.25 | ok |
+  | 1st_set_total_games_won | ATP | 5.08 | +0.07 | +0.16 | 0.25 | ok |
+  | 1st_set_total_games_won | WTA | 4.70 | +0.02 | +0.03 | 0.25 | ok |
+  | aces | ATP | 7.60 | +0.26 | +0.60 | 0.50 | unverified, new |
+  | aces | WTA | 2.63 | +0.80 | +0.86 | 0.50 | unverified |
+  | double_faults | ATP | 1.95 | +0.28 | +0.37 | 0.50 | ok |
+  | double_faults | WTA | 3.52 | +0.19 | +0.26 | 0.50 | ok |
+  | break_points_won | ATP | 1.97 | -0.29 | -0.48 | 0.25 | unverified |
+  | break_points_won | WTA | 3.82 | +0.84 | +0.76 | 0.25 | unverified |
+  | total_sets | ATP | 2.42 | -0.06 | -0.10 | 0.05 | unverified |
+  | total_sets | WTA | 2.34 | +0.05 | +0.05 | 0.05 | flag stays |
+  | total_tie_breaks | ATP | 0.55 | +0.10 | +0.18 | 0.05 | unverified |
+  | total_tie_breaks | WTA | 0.26 | +0.01 | +0.02 | 0.05 | ok |
+  | fantasy_score | ATP | 12.95 | -0.10 | +0.03 | 1.50 | ok |
+  | fantasy_score | WTA | 9.70 | +0.19 | +0.19 | 1.50 | ok |
+
+  - **New flags for v5:** `1st_set_total_games` and `aces`, both ATP. WTA
+    `total_sets` moved just under its stop, but a repeat read clears nothing.
+  - **Clamped solves:**
+
+    | Tour | Matches | Ratio | Exact | Exact only |
+    |---|---:|---:|---:|---:|
+    | ATP | 300 | 26 (8.7%) | 53 (17.7%) | 35 |
+    | WTA | 223 | 181 (81.2%) | 182 (81.6%) | 1 |
+
+    A one-off read of the same prices shows where. Every clamped WTA solve sits
+    at the 0.55 floor: the book expects fewer games than the model can produce
+    there. ATP solves at the 0.95 ceiling rise from 3 to 37. The mean solved
+    level is 0.859 to 0.876 for ATP and 0.582 to 0.588 for WTA.
+  - **Step 2's missed-answer weakness did not show up here.** For every clamped
+    solve, 17 hold levels from 0.55 to 0.95 were tried and none bracketed the
+    book's over price. It is still untested on real best-of-5 prices, because
+    no best-of-5 match is in the sample.
+  - **With and without a tiebreak** (grouping by a result, so no verdict; the
+    model's mean covers both cases, so large opposite gaps are expected):
+
+    | Stat | Tour | With: ratio | With: exact | Without: ratio | Without: exact |
+    |---|---|---:|---:|---:|---:|
+    | total_games | ATP | -3.00 | -3.08 | +2.33 | +2.25 |
+    | total_games | WTA | -5.05 | -5.02 | +2.29 | +2.30 |
+    | total_games_won | ATP | -1.50 | -1.54 | +1.17 | +1.13 |
+    | total_games_won | WTA | -2.52 | -2.51 | +1.15 | +1.15 |
+    | 1st_set_total_games | ATP | -0.79 | -0.59 | +0.92 | +1.07 |
+    | 1st_set_total_games | WTA | -1.62 | -1.59 | +0.52 | +0.54 |
+    | 1st_set_total_games_won | ATP | -0.39 | -0.30 | +0.46 | +0.54 |
+    | 1st_set_total_games_won | WTA | -0.81 | -0.80 | +0.26 | +0.27 |
+    | aces | ATP | -0.96 | -0.58 | +1.25 | +1.56 |
+    | aces | WTA | +0.22 | +0.30 | +0.97 | +1.03 |
+    | double_faults | ATP | +0.08 | +0.17 | +0.45 | +0.54 |
+    | double_faults | WTA | -0.62 | -0.55 | +0.44 | +0.51 |
+    | break_points_won | ATP | -0.09 | -0.29 | -0.44 | -0.63 |
+    | break_points_won | WTA | +0.39 | +0.32 | +0.97 | +0.89 |
+    | total_sets | ATP | -0.13 | -0.18 | +0.00 | -0.04 |
+    | total_sets | WTA | -0.13 | -0.13 | +0.10 | +0.10 |
+    | total_tie_breaks | ATP | -0.54 | -0.45 | +0.62 | +0.69 |
+    | total_tie_breaks | WTA | -0.87 | -0.86 | +0.27 | +0.28 |
+    | fantasy_score | ATP | -0.66 | -0.51 | +0.36 | +0.47 |
+    | fantasy_score | WTA | +0.42 | +0.42 | +0.12 | +0.12 |
+
+  - **`--sets` under `exact`:** the largest gap is 0.038 (hold level 0.82, win
+    chance 0.95), over 48c's accepted 0.025; the shortcut's is 0.023. Recorded
+    for plan step 4, not refitted.

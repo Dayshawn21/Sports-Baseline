@@ -26,6 +26,7 @@ from app.core.prop_projection import (
 from app.core.rolling_stats import pick_stats_for_player
 from app.core.tennis_match_chain import SET_EFFECT_SD, solve_holds
 from app.core.tennis_match_sim import ACE_RATE_SHAPE, DEFAULT_DRAWS, DF_RATE_SHAPE, MatchDraws, simulate_match
+from app.core.tennis_tiebreak import TiebreakRule
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.matches import (
@@ -180,7 +181,7 @@ def _total_anchor(total: MarketTotal | None) -> tuple[float | None, float | None
     return total.line, total.p_over if total.p_over is not None else 0.5
 
 
-def build_match_sim(prop: Prop, inputs: SimInputs) -> MatchSim | None:
+def build_match_sim(prop: Prop, inputs: SimInputs, tiebreak: TiebreakRule = "hold-ratio") -> MatchSim | None:
     """The match's one simulation, or None when it has no win probability or no opponent."""
     if prop.player_id is None or prop.match_id is None:
         return None
@@ -198,6 +199,7 @@ def build_match_sim(prop: Prop, inputs: SimInputs) -> MatchSim | None:
     level = sum(serve_hold(s) if s is not None else _BASELINE_HOLD_PCT for s in stats) / 2.0
     solution = solve_holds(
         win_prob, best_of, total_line=line, p_over=p_over if p_over is not None else 0.5, stats_level=level,
+        tiebreak=tiebreak,
     )
     aces = _player_rates(stats, prop, "aces_per_game", aces=True)
     faults = _player_rates(stats, prop, "df_per_game", aces=False)
@@ -205,7 +207,7 @@ def build_match_sim(prop: Prop, inputs: SimInputs) -> MatchSim | None:
     draws = simulate_match(
         solution.hold_a, solution.hold_b, best_of,
         aces[0] or 0.0, aces[1] or 0.0, faults[0] or 0.0, faults[1] or 0.0, seed=seed,
-        ace_shape=ACE_RATE_SHAPE, df_shape=DF_RATE_SHAPE,
+        ace_shape=ACE_RATE_SHAPE, df_shape=DF_RATE_SHAPE, tiebreak=tiebreak,
     )
     return MatchSim(
         players, draws, (solution.hold_a, solution.hold_b), win_prob, source, line, p_over,

@@ -5,9 +5,9 @@ import numpy as np
 import pytest
 
 from app.backtest.tennis_match_sim import (
-    CountSample, DispersionFit, LevelCase, LevelRow, ServeSide, SetGapRow, dispersion_report, fit_dispersion,
-    holds_for_win_prob, leave_one_out, level_report, level_rows, match_level_cases, played_fantasy_score,
-    serve_sides, set_gap_report, set_gap_rows,
+    CountSample, DispersionFit, LevelCase, LevelRow, ServeSide, SetGapRow, SolveFlags, clamped_table,
+    comparison_table, dispersion_report, fit_dispersion, holds_for_win_prob, leave_one_out, level_rows,
+    match_level_cases, new_level_flags, played_fantasy_score, serve_sides, set_gap_report, set_gap_rows,
 )
 from app.core.box_score_join import BoxScoreCandidate
 from app.core.tennis_match_chain import SET_EFFECT_SD, mixed_match_distribution
@@ -163,12 +163,60 @@ def test_level_rows_flag_a_bias_at_the_threshold():
     assert (sets.stat, sets.unverified) == ("total_sets", False)
 
 
-def test_level_report_lists_the_unverified_constant():
-    rows = [LevelRow("total_games", "ATP", 830, 22.4, 22.1), LevelRow("aces", "WTA", 1_400, 2.9, 3.0)]
+def _case(stat: str, model: float, tiebreak: bool, actual: float = 20.0) -> LevelCase:
+    return LevelCase("ATP", stat, actual, model, tiebreak)
 
-    lines = level_report(rows, 1_600, {"unfinished": 40, "not simulated": 0}).splitlines()
 
-    assert lines[0] == "Level check: 1600 completed matches simulated from pre-start odds (skipped: 40 unfinished)"
-    assert lines[2] == "  total_games               ATP       830    22.40    22.10   -0.30   0.25  unverified"
-    assert lines[3] == "  aces                      WTA     1,400     2.90     3.00   +0.10   0.50  ok"
-    assert lines[-1] == '  SIM_LEVEL_UNVERIFIED = frozenset({("total_games", "ATP")})'
+def test_match_level_cases_mark_whether_a_tiebreak_was_played():
+    assert all(c.tiebreak for c in match_level_cases("WTA", "6-4 7-6", 7, _sim(), {}))
+    assert not any(c.tiebreak for c in match_level_cases("WTA", "6-4 7-5", 7, _sim(), {}))
+
+
+def test_comparison_puts_both_rules_beside_one_actual():
+    cases = {
+        "hold-ratio": [_case("total_games", 20.1, True), _case("total_games", 20.1, False)],
+        "exact": [_case("total_games", 20.4, True), _case("total_games", 20.4, False)],
+    }
+
+    lines = comparison_table("All matches", cases, verdicts=True).splitlines()
+
+    assert lines[0] == "All matches: model minus actual under each tiebreak rule"
+    assert lines[2] == "  total_games               ATP         2    20.00   +0.10   +0.40   0.25  ok -> unverified"
+
+
+def test_comparison_split_leaves_out_verdicts():
+    cases = {"hold-ratio": [_case("aces", 5.0, True, 4.0)], "exact": [_case("aces", 5.2, True, 4.0)]}
+
+    line = comparison_table("With a tiebreak", cases, verdicts=False).splitlines()[2]
+
+    assert line == "  aces                      ATP         1     4.00   +1.00   +1.20"
+
+
+def test_clamped_table_counts_each_rule_and_the_newly_clamped():
+    solves = [
+        SolveFlags("ATP", 5, {"hold-ratio": False, "exact": True}),
+        SolveFlags("ATP", 5, {"hold-ratio": True, "exact": True}),
+        SolveFlags("ATP", 5, {"hold-ratio": True, "exact": False}),
+        SolveFlags("ATP", 5, {"hold-ratio": False, "exact": False}),
+        SolveFlags("WTA", 3, {"hold-ratio": False, "exact": False}),
+    ]
+
+    lines = clamped_table(solves).splitlines()
+
+    assert lines[2] == "  ATP   best of 5      4   2 (50.0%)   2 (50.0%)           1"
+    assert lines[3] == "  WTA   best of 3      1   0 ( 0.0%)   0 ( 0.0%)           0"
+
+
+def test_new_flags_are_added_and_existing_ones_never_cleared():
+    rows = [LevelRow("total_games", "WTA", 200, 22.0, 22.0), LevelRow("aces", "ATP", 300, 6.0, 6.6)]
+
+    assert new_level_flags(rows, frozenset({("total_games", "WTA")})) == [("aces", "ATP")]
+
+
+def test_set_rows_accept_the_exact_rule():
+    shortcut, exact = (set_gap_rows(SET_EFFECT_SD, (0.82,), (0.8,), rule)[0] for rule in ("hold-ratio", "exact"))
+
+    dist = mixed_match_distribution(exact.hold_a, exact.hold_b, 3, SET_EFFECT_SD, "exact")
+    assert dist.win_prob == pytest.approx(0.8, abs=1e-6)
+    assert exact.chain_three_sets == pytest.approx(dist.set_count[3])
+    assert exact.hold_a != pytest.approx(shortcut.hold_a, abs=1e-4)

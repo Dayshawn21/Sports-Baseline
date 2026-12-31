@@ -202,3 +202,18 @@ def test_rows_keep_their_order_when_matches_interleave() -> None:
     assert [row.id for row in rows] == [0, 1, 2]
     assert rows[0].projection_inputs["sim_seed"] == rows[2].projection_inputs["sim_seed"]
     assert rows[1].projection_status != "ok"
+
+
+def test_the_tiebreak_rule_is_opt_in_and_reaches_the_solver_and_draws() -> None:
+    prop, inputs = _prop(), _inputs()
+
+    default, shortcut, exact = (
+        prop_sim.build_match_sim(prop, inputs),
+        prop_sim.build_match_sim(prop, inputs, "hold-ratio"),
+        prop_sim.build_match_sim(prop, inputs, "exact"),
+    )
+
+    assert default.holds == shortcut.holds
+    assert np.array_equal(default.draws.aces, shortcut.draws.aces)
+    assert exact.holds != shortcut.holds
+    assert exact.seed == shortcut.seed
