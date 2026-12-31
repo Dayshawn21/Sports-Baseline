@@ -197,6 +197,15 @@ per command; read this file before running, scheduling or changing one.
   separate yes in chat, and saves its report to
   `api/data/tennis-own-elo/score.txt` before printing it; commit that file,
   because its presence is what refuses a second run.
+- Challenger ELO check: `python -m app.backtest.tennis_challenger_elo_check
+  [--score]`. Read-only on the database; each run downloads the free
+  TennisMyLife files. `tennis-challenger-elo-check-v1`, pre-registered in
+  `app/core/tennis_challenger_elo_check.py` (plan:
+  `docs/challenger-elo-plan.md`), decides whether TennisMyLife ELO replaces
+  TennisAbstract's for men's Challenger. The default prints counts only.
+  `--score` runs **once, ever**, needs a separate yes in chat, and saves
+  `api/data/tennis-challenger-elo/score.txt`; commit it, because its presence
+  refuses a second run.
 - Tennis model comparison (75): `python -m app.backtest.tennis_model_comparison
   [--count | --count-unpriced | --dev-a | --dev-b | --verdict-a | --verdict-b]
   [--data-dir DIR] [--export CSV]`. Offline; it never changes what is served.

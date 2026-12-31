@@ -1,7 +1,7 @@
 # Plan: serve our own computed ELO
 
 **Status:** approved 2026-12-30 with D1 to D3 as recommended. Scored once on
-2026-12-30: **ATP + WTA adopt our ELO; Challenger keeps its current source.** Nothing is live.
+2026-12-30: **ATP + WTA adopt our ELO; Challenger keeps its current source.** ATP + WTA went live the same day (PR 114).
 
 ## Goal
 
@@ -128,10 +128,10 @@ Each step stops for review.
 2. **Commit the rule**, then count (done, `558874c4` fast-forwarded to `master`). *Done when* the rule's commit is on `master` (merged
    fast-forward, never squashed) and the count run matches the table above or any gap is explained.
 3. **Score once** (done, see Result). **Needs your yes.** *Done when* the output and verdict are recorded.
-4. **Serve it** (built, awaiting review) for the groups that passed: predictions, the match page and the missing-ELO
+4. **Serve it** (done, PR 114) for the groups that passed: predictions, the match page and the missing-ELO
    admin queue read one source. *Done when* tests show the forecast uses only the new ratings, a
    failed group is unchanged, and a before-and-after list of real matches is reviewed.
-5. **Go live.** **Needs your yes** to merge, since Render deploys from `master`.
+5. **Go live** (done, PR 114). **Needs your yes** to merge, since Render deploys from `master`.
 6. **Retire TennisAbstract ELO** once every group has moved: drop the `elo` step from
    `ingest_daily.bat`, the two ELO freshness feeds and the admin fetch button. Player pages keep
    the old ratings as dated history until a later feature shows ours.
