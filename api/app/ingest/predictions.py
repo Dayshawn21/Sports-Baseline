@@ -39,7 +39,7 @@ def prediction_insert_args(
 ) -> PredictionInsertArgs:
     return {
         "match_id": prediction.match_id,
-        "model_version": served_version(ml_version),
+        "model_version": served_version(prediction.tour, ml_version),
         "p1_elo_prob": prediction.p1_elo_prob,
         "p1_ml_prob": prediction.p1_ml_prob,
         "p1_market_prob": prediction.p1_market_prob,

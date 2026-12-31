@@ -65,7 +65,8 @@ async def get_predictions(db: AsyncSession, model_version: str) -> ModelPredicti
     """Only the served version is stored; an older one picked on the page is graded live."""
     if model_version == DEFAULT_MODEL_VERSION:
         stored = await _stored(db, PREDICTIONS_REPORT, ModelPredictionsResponse, datetime.now(UTC))
-        if stored is not None:
+        # After a version switch the copy still describes the old one until the daily job runs.
+        if stored is not None and stored.model_version == model_version:
             return stored
     return await build_predictions(db, model_version)
 

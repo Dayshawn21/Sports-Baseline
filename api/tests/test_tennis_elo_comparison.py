@@ -68,7 +68,7 @@ def test_candidate_gap_gate_is_retained_in_sample_as_market_only_forecast():
 def test_incumbent_gap_gate_does_not_remove_otherwise_eligible_match():
     inputs = batch()
     inputs.elo[1] = replace(inputs.elo[1], elo_hard=2500.)
-    value = plan(b=inputs).pairs[0]
+    value = plan(m=replace(match(), tour="CHALLENGER"), b=inputs).pairs[0]
     assert value.incumbent.elo_unreliable and value.incumbent.win_probability == .5
     assert not value.candidate.elo_unreliable
 

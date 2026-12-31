@@ -39,10 +39,11 @@ ELO is a rating system: every player or team has a number, the winner of a
 match takes points from the loser, and an upset moves more points than an
 expected result. The gap between two ratings converts into a win probability.
 
-In tennis, Lineform reads ELO ratings from TennisAbstract, overall and by
-surface (hard, clay, grass), as one input to its blend beside a logistic
-regression and the market. An in-house tennis ELO is stored separately as a shadow model
-and is not served. In the NFL, a team ELO (`nfl-elo-v1`) drives the game-line
+In tennis, ELO ratings, overall and by surface (hard, clay, grass), are one
+input to the blend beside a logistic regression and the market. ATP and WTA
+forecasts use ratings Lineform computes from its own match results. Challenger
+forecasts use TennisAbstract's published ratings. A third ELO, built from
+TennisMyLife results, is stored separately and is not served. In the NFL, a team ELO (`nfl-elo-v1`) drives the game-line
 spread and win probability, which are shown muted as reference.
 
 ## De-vig

@@ -107,6 +107,12 @@ class EloIndex:
         """
         return self._lookup(self._timeline, self._dates, player_id, before)
 
+    def rated_on(self, player_id: int, before: dt.date) -> Optional[dt.date]:
+        """The day of the last match behind `rating`."""
+        dates = self._dates.get(player_id, [])
+        cut = bisect.bisect_left(dates, before)
+        return dates[cut - 1] if cut else None
+
     def surface_rating(self, player_id: int, surface: Optional[str], before: dt.date) -> Optional[float]:
         surf = (surface or "").lower()
         if surf not in _SURFACES:

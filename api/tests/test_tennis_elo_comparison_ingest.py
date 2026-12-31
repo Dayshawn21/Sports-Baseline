@@ -12,7 +12,7 @@ from app.ingest import tennis_elo as ratings
 from app.ingest import tennis_elo_comparison as ingest
 from app.ingest.predictions import MODELS_DIR
 from app.ml.registry import ModelRegistry
-from app.services.tennis.elo_comparison import ExperimentConfig
+from app.services.tennis.elo_comparison import ExperimentConfig, runtime_pins
 from tests.helpers.tennis_elo_comparison import NOW, Registry, candidates, config
 
 
@@ -213,9 +213,18 @@ def test_cache_handoff_rejects_incomplete_or_wrong_day_inputs(tmp_path, monkeypa
     assert state.commits == 0 and state.writes == []
 
 
-def test_committed_experiment_pins_match_the_runtime_the_scheduled_freeze_checks():
+def test_v5_is_closed_because_its_atp_and_wta_incumbent_is_no_longer_served():
     pinned = ExperimentConfig.from_record(json.loads(ingest.EXPERIMENT_PATH.read_text(encoding="utf-8")))
-    pinned.check_runtime(ModelRegistry(MODELS_DIR), ratings.load_identity_registry().sha256)
+    registry, identity = ModelRegistry(MODELS_DIR), ratings.load_identity_registry().sha256
+    with pytest.raises(ValueError, match="changed"):
+        pinned.check_runtime(registry, identity)
+    served = runtime_pins(registry, identity, IDENTITY_CONTRACT)
+    assert {key for key, value in served.items() if value != pinned.pins()[key]} == {"model_versions"}
+
+
+def test_the_scheduled_freeze_still_skips_the_closed_experiment_cleanly():
+    result = asyncio.run(ingest.run(dry_run=False, scheduled=True))
+    assert (result.attempted, result.inserted, result.active) == (0, 0, False)
 
 
 V5_RULE_SHA256 = "e6cb11c18e771f3a1ee4df80c9dbd968deb061efaf4cc4f7f62d02a1d7cb73cd"

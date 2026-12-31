@@ -26,6 +26,17 @@ export function researchDate(value: string | null | undefined): string {
   return new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date)
 }
 
+/** Lineform rates ATP and WTA from match results; Challenger still uses TennisAbstract's list. */
+export function usesLineformElo(eloSource: string | null | undefined): boolean {
+  return eloSource?.startsWith('Lineform') ?? false
+}
+
+export function ratingsNote(eloSource: string | null | undefined): string {
+  return usesLineformElo(eloSource)
+    ? "Lineform ELO, dated by each player's last rated match. TennisAbstract statistics."
+    : 'TennisAbstract ratings and statistics. Rating dates describe the ratings.'
+}
+
 export function researchTimestamp(value: string | null | undefined): string {
   if (!value || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) ||
     !/(?:Z|[+-]\d{2}:\d{2})$/i.test(value) || researchDate(value.slice(0, 10)) === 'Unavailable') return 'Unavailable'

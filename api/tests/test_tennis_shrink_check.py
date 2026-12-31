@@ -11,7 +11,7 @@ from app.repositories import predictions as repo
 from app.repositories.predictions import MatchResult, ShadowCheckRow
 
 START = date(2026, 12, 1)
-WTA = "ensemble-v3+logit-v1"
+WTA = "ensemble-v4+logit-v1"
 CHAL = "ensemble-v3+lgbm-none"
 _ids = iter(range(1, 100_000))
 
@@ -104,7 +104,7 @@ def test_coverage_below_98_percent_blocks_the_slice(small_floors):
 
 
 def test_a_served_version_change_interrupts_the_slice(small_floors):
-    rows = [_row(0), _row(1), _row(2, version="ensemble-v4+logit-v1"), _row(3), _row(4)]
+    rows = [_row(0), _row(1), _row(2, version="ensemble-v5+logit-v1"), _row(3), _row(4)]
     state = _state(rows)
     assert state.interrupted_on == START + timedelta(days=2)
     assert state.locked_on is None and state.status == "accruing (interrupted)"

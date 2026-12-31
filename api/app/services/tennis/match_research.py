@@ -1,6 +1,7 @@
 """Current display snapshots and pre-match workload, separate from prediction inputs."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 
@@ -27,8 +28,8 @@ class PlayerResearch:
 class MatchResearch:
     players: list[PlayerResearch]
     odds: list[BookFreshness]
+    elo_source: str
     odds_cutoff: str = "Before scheduled start when known"
-    elo_source: str = "TennisAbstract; latest available ratings"
 
 
 def research_stats(stats: PlayerRollingStats | None) -> ResearchStats | None:
@@ -46,7 +47,9 @@ def research_stats(stats: PlayerRollingStats | None) -> ResearchStats | None:
     )
 
 
-async def build_match_research(db: AsyncSession, match: Match, elos: dict[int, PlayerElo]) -> MatchResearch:
+async def build_match_research(
+    db: AsyncSession, match: Match, elos: Mapping[int, PlayerElo], elo_source: str,
+) -> MatchResearch:
     ids = [match.p1_id, match.p2_id]
     stats = await player_repo.get_rolling_stats_batch_all_surfaces(db, ids, "last_52w")
     history = await context_repo.get_workload_matches(db, ids, match.match_date)
@@ -58,4 +61,4 @@ async def build_match_research(db: AsyncSession, match: Match, elos: dict[int, P
             overall_stats=research_stats(stats.get((pid, None))),
             workload=workload(history.get(pid, []), match.id, match.match_date),
         ) for pid in ids
-    ], odds)
+    ], odds, elo_source)

@@ -14,6 +14,7 @@ from app.repositories import matches as match_repo
 from app.repositories import players as player_repo
 from app.repositories.matches import Match
 from app.services.tennis import predictor
+from app.services.tennis.ensemble import uses_own_elo
 from app.services.tennis.predictor import PredictionOutput
 
 _TARGET_FLAGS = ELO_FLAGS | {STATS_FLAG}
@@ -49,6 +50,9 @@ def collect_flags(predictions: Iterable[PredictionOutput], match_map: Mapping[in
         if not m:
             continue
         active_flags = set(pred.quality_flags) & _TARGET_FLAGS
+        if uses_own_elo(m.tour):
+            # A TennisAbstract fetch, the queue's only ELO repair, would not change our rating.
+            active_flags -= ELO_FLAGS
         if not active_flags:
             continue
 

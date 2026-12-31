@@ -6,7 +6,8 @@ start date, coverage, affected counts, days and whether the floors are met.
 sample on the first whole UTC day reaching both floors and prints the verdict once.
 The rule and gate live in app/core/tennis_shrink.py (pre-registered in `5d99a7f0`);
 the per-slice pins and the never-resolved drop are amendments A1 and A2 in the spec,
-and A3 restarted ATP+WTA alone when the logistic model replaced v6 (76a).
+A3 restarted ATP+WTA alone when the logistic model replaced v6 (76a), and A4
+restarted it again when those tours moved to our computed ELO.
 
 Run from api/: python -m app.backtest.tennis_shrink_check [--as-of YYYY-MM-DD] [--score --slice ATP+WTA]
 """
@@ -27,11 +28,11 @@ from app.core.tennis_shrink import (
 )
 from app.repositories.predictions import MatchResult, ShadowCheckRow
 
-PINNED_VERSIONS = {"ATP+WTA": "ensemble-v3+logit-v1", "CHALLENGER": "ensemble-v3+lgbm-none"}
+PINNED_VERSIONS = {"ATP+WTA": "ensemble-v4+logit-v1", "CHALLENGER": "ensemble-v3+lgbm-none"}
 NEVER_RESOLVED_DAYS = 14
 EXCLUDED_STATUSES = frozenset({"cancelled", "retired"})
 SHADOW_SUFFIX = f"+{SHRINK_VERSION}"
-# The shadow whose first row starts each slice. Challenger keeps its original start (A3).
+# The shadow whose first row starts each slice. Challenger keeps its original start (A3, A4).
 START_SUFFIXES = {"ATP+WTA": PINNED_VERSIONS["ATP+WTA"] + SHADOW_SUFFIX, "CHALLENGER": SHADOW_SUFFIX}
 ENSEMBLE_PREFIX = "ensemble-"
 

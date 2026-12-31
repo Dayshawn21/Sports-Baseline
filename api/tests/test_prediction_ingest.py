@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime
 
 import pytest
@@ -36,7 +37,7 @@ def test_prediction_insert_args_records_the_loaded_model_version() -> None:
 
     assert args == {
         "match_id": 42,
-        "model_version": "ensemble-v3+logit-v1",
+        "model_version": "ensemble-v4+logit-v1",
         "p1_elo_prob": 0.60,
         "p1_ml_prob": 0.65,
         "p1_market_prob": 0.58,
@@ -48,7 +49,7 @@ def test_prediction_insert_args_records_the_loaded_model_version() -> None:
 
 
 def test_prediction_insert_args_records_no_model() -> None:
-    args = prediction_insert_args(_prediction(), None)
+    args = prediction_insert_args(replace(_prediction(), tour="CHALLENGER"), None)
 
     assert args["model_version"] == "ensemble-v3+lgbm-none"
 

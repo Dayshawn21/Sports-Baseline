@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import NamedTuple, Optional
@@ -25,6 +26,7 @@ from app.repositories.players import Player, PlayerElo, PlayerRollingStats
 from app.services.tennis.ensemble import EnsembleInput, EnsembleResult, blend, elo_is_unreliable
 from app.services.tennis.feature_builder import build_features
 from app.services.tennis.history_cache import HistoryCache, asof_features, min_prior_matches
+from app.services.tennis.served_elo import served_ratings
 
 
 @dataclass
@@ -68,6 +70,10 @@ logger = logging.getLogger(__name__)
 
 # One cache for the process. Rebuilds itself when new results land.
 _history_cache = HistoryCache()
+
+
+async def history_indexes(db: AsyncSession) -> tuple[HistoryIndex, EloIndex]:
+    return await _history_cache.get(db)
 
 
 def _snapshot(feat: dict) -> dict[str, float]:
@@ -165,8 +171,10 @@ async def predict_match(
     p2 = await player_repo.get_player_by_id(db, match.p2_id)
 
     # ── ELO ───────────────────────────────────────────────────────────────────
-    p1_elo = await player_repo.get_latest_elo(db, match.p1_id)
-    p2_elo = await player_repo.get_latest_elo(db, match.p2_id)
+    history_index, elo_index = await _history_cache.get(db)
+    found = [await player_repo.get_latest_elo(db, pid) for pid in (match.p1_id, match.p2_id)]
+    elo = served_ratings(match, elo_index, {e.player_id: e for e in found if e is not None})
+    p1_elo, p2_elo = elo.get(match.p1_id), elo.get(match.p2_id)
 
     # ── Rolling stats ─────────────────────────────────────────────────────────
     surf = match.surface
@@ -195,8 +203,6 @@ async def predict_match(
     ref_date = match.match_date or date.today()
     p1_history = await match_repo.get_player_match_history(db, match.p1_id, ref_date)
     p2_history = await match_repo.get_player_match_history(db, match.p2_id, ref_date)
-
-    history_index, elo_index = await _history_cache.get(db)
 
     # ── Build feature vector ──────────────────────────────────────────────────
     feat, feat_flags = build_features(
@@ -252,7 +258,7 @@ def _build_prediction(
     registry: ModelRegistry,
     match: Match,
     players: dict[int, Player],
-    elo: dict[int, PlayerElo],
+    elo: Mapping[int, PlayerElo],
     stats: dict[tuple, PlayerRollingStats],
     ctx_last90: dict[tuple, PlayerRollingStats],
     ctx_top20: dict[tuple, PlayerRollingStats],
@@ -360,6 +366,7 @@ async def predict_today(
 class PredictionBatch:
     players: dict[int, Player]
     elo: dict[int, PlayerElo]
+    """TennisAbstract's; `build` swaps in ours for the tours that use it."""
     stats: dict[tuple[int, str | None], PlayerRollingStats]
     ctx_last90: dict[tuple[int, str | None, str], PlayerRollingStats]
     ctx_top20: dict[tuple[int, str | None, str], PlayerRollingStats]
@@ -376,7 +383,7 @@ class PredictionBatch:
 
     def build(self, registry: ModelRegistry, match: Match, *, now: datetime | None = None) -> PredictionOutput:
         return _build_prediction(
-            registry, match, self.players, self.elo, self.stats,
+            registry, match, self.players, served_ratings(match, self.elo_index, self.elo), self.stats,
             self.ctx_last90, self.ctx_top20, self.ctx_top50, self.odds, self.h2h, self.history,
             asof=asof_features(self.history_index, self.elo_index, match),
             prior_matches=min_prior_matches(self.history_index, match), now=now,

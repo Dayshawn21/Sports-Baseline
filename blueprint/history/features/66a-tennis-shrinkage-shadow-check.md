@@ -154,6 +154,15 @@ version strings. No outcome, score or loss was read to find them. The rule
   `lgbm-v6` rows no longer count. The Challenger slice keeps its pin, start and
   count. The rule, floors and gate are unchanged.
 
+### Amendment A4 (owner-approved 2026-12-30, with the own-ELO switch)
+
+- **ATP+WTA restarts at `ensemble-v4+logit-v1`.** Those tours moved from
+  TennisAbstract's ELO to ours (`docs/tennis-own-elo-plan.md`). The slice had 1
+  affected match of 400 on 2026-12-26, and no result was read. It starts the first
+  full UTC day after the first `ensemble-v4+logit-v1` shadow row, and older rows no
+  longer count. Challenger keeps its pin, start and count. The rule, floors and
+  gate are unchanged.
+
 ## Build loop
 
 Build one step at a time, never the whole feature at once.

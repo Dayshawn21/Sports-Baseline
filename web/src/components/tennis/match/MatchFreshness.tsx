@@ -1,7 +1,7 @@
 import type { MatchDetail } from '~/types/tennis'
 import { bookLabel } from '~/utils/matchOdds'
 import { TZ_LABEL, fmtSurface } from '~/utils/format'
-import { researchDate, researchPair, researchTimestamp } from '~/utils/tennisResearch'
+import { ratingsNote, researchDate, researchPair, researchTimestamp } from '~/utils/tennisResearch'
 
 export default function MatchFreshness({ detail }: { detail: MatchDetail }) {
   const players = [detail.p1, detail.p2]
@@ -11,7 +11,7 @@ export default function MatchFreshness({ detail }: { detail: MatchDetail }) {
   const odds = detail.research?.odds ?? []
   return <section className="tennis-research" aria-label="Data freshness">
     <h2>Data freshness</h2>
-    <p className="tennis-research-note">TennisAbstract ratings and statistics. Rating dates describe the ratings; refresh times describe when rolling statistics were stored. Statistics cover the last 52 weeks and are current snapshots.</p>
+    <p className="tennis-research-note">{ratingsNote(detail.research?.eloSource)} Refresh times describe when rolling statistics were stored. Statistics cover the last 52 weeks and are current snapshots.</p>
     <div className="tennis-research-table-wrap"><table className="tennis-research-table" aria-label="Player data update dates">
       <thead><tr><th scope="col">Input</th>{players.map(player => <th scope="col" key={player.playerId}>{player.name}</th>)}</tr></thead>
       <tbody>

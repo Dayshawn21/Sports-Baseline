@@ -51,7 +51,7 @@ def runtime_pins(
         "gate_sha256": _digest({"max_market_gap": ELO_MAX_MARKET_GAP,
                                 "min_prior_matches": ELO_MIN_PRIOR_MATCHES,
                                 "stale_odds_hours": STALE_ODDS_HOURS, "high_overround": 0.08}),
-        "model_versions": {tour: served_version(registry.get_ml_version(tour))
+        "model_versions": {tour: served_version(tour, registry.get_ml_version(tour))
                            for tour in ("ATP", "WTA", "CHALLENGER")},
     }
 

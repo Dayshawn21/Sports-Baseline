@@ -70,9 +70,9 @@ def test_the_default_version_is_the_served_one_and_answers_with_nothing_settled(
 
     assert res.status_code == 200
     body = res.json()
-    assert (body["modelVersion"], body["counts"]["graded"]) == ("ensemble-v3+logit-v1", 0)
+    assert (body["modelVersion"], body["counts"]["graded"]) == ("ensemble-v4+logit-v1", 0)
     assert body["versions"] == [
-        {"modelVersion": "ensemble-v3+logit-v1", "settled": 0, "served": True},
+        {"modelVersion": "ensemble-v4+logit-v1", "settled": 0, "served": True},
         {"modelVersion": "ensemble-v3+lgbm-v6", "settled": 1, "served": False},
     ]
 
