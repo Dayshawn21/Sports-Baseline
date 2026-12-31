@@ -12,9 +12,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from app.core.prop_projection import markov_hold
 from app.core.tennis_first_set import _HOLD_MAX, _HOLD_MIN
 from app.core.tennis_match_chain import _GAUSS_HERMITE, SET_EFFECT_SD
+from app.core.tennis_tiebreak import serve_point_prob
 
 # (held, serve points won, serve points lost)
 GameOutcome = tuple[bool, int, int]
@@ -28,27 +28,9 @@ _MAX_SET_GAMES = 13
 # An ace or a double fault is never certain on a single point.
 _POINT_RATE_CAP = 0.95
 
-_SPW_SEARCH_STEPS = 60
 # Deuce cycles kept as separate rows. A cycle returns to deuce with 2pq <= 0.5,
 # so the mass folded onto the last rows is under 0.5 ** 29 (about 2e-9).
 _DEUCE_CYCLES = 30
-
-
-def serve_point_prob(hold: float) -> float:
-    """The serve-point win probability whose game chain holds with `hold`.
-
-    `markov_hold` rises with the serve-point probability on [0, 1], so a
-    bounded bisection is exact enough and cannot loop.
-    """
-    target = min(1.0, max(0.0, float(hold)))
-    low, high = 0.0, 1.0
-    for _ in range(_SPW_SEARCH_STEPS):
-        mid = (low + high) / 2.0
-        if markov_hold(mid) < target:
-            low = mid
-        else:
-            high = mid
-    return (low + high) / 2.0
 
 
 def service_game_table(spw: float) -> dict[GameOutcome, float]:

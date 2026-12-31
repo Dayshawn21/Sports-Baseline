@@ -1,8 +1,175 @@
-# Current Feature
+# Fix: Tennis sim tiebreaks
 
-> **Generated file.** Holds the one feature or fix being built in this checkout. Run
-> `/feature <number-or-name>` to spec a build-plan feature, or `/fix "<bug>"` for
-> an ad-hoc fix. Build one thing at a time in this checkout; `/complete` archives
-> it under `blueprint/history/` and resets this file.
+**Type:** Fix
+**Status:** in progress (step 1 built, awaiting review)
+**Branch:** fix/tennis-sim-tiebreaks
 
-_Nothing in progress. Run `/feature` or `/fix` to start._
+Step 2 of the combined tennis plan (2026-12-31). It corrects tiebreaks in the
+48c match simulation, finds out why its solved hold rates look wrong, and only
+then stores a new shadow version, `props-v5`. Nothing shown to users changes.
+
+## The problem
+
+**Tiebreaks are wrong in two ways.**
+
+- `_play_set` in `api/app/core/tennis_match_sim.py` awards the tiebreak as one
+  game and adds nothing to `points_won` or `points_lost`. Aces and double
+  faults are drawn from those points, so none can land in a tiebreak.
+- The tiebreak winner is drawn with `hold_a / (hold_a + hold_b)`. That is not
+  a tiebreak probability. With holds of 0.88 and 0.74 it gives 54%; playing the
+  points out gives 63%. `_final_scores` in `api/app/core/tennis_first_set.py`
+  uses the same shortcut, so the hold solver shares the error.
+
+**Solved holds look wrong, and that is probably the larger error.** 48c
+recorded ATP holds solving to 0.92 to 0.99 against a typical 0.80, and WTA
+holds to 0.52 to 0.80. Its level check (523 matches) then found WTA with too
+many games (+0.63) and breaks (+0.84), and ATP with too few breaks (-0.31) and
+too many tiebreaks (+0.10). The cause is not known.
+
+**The tiebreak fix will not improve every average.** It adds about 0.2 aces per
+ATP player-match and 0.07 per WTA one, and aces already run high (+0.16 and
++0.77). A higher ace bias after the fix is expected and is not a reason to
+undo it.
+
+## The fix
+
+- Play a 7-point tiebreak exactly, from the same serve-point probabilities as
+  regular games, and count its serve points once.
+- Use one tiebreak rule in both the solver and the simulation, so a solved
+  match still reproduces its win chance and total.
+- Make the rule opt-in: `hold-ratio` (the default, today's behavior) or
+  `exact`. Only `props-v5` passes `exact`.
+
+**Must not change:**
+
+- `props-v3`, which users see. `prop_projection.py` reads
+  `first_set_distribution`, so that function keeps the old shortcut.
+- `props-v4`, which keeps accruing. Its draws stay identical for the same seed,
+  so the order of random calls under `hold-ratio` cannot move.
+- `SET_EFFECT_SD`, the ace and double-fault shapes, the solver limits and
+  `LEVEL_THRESHOLDS`. Nothing is tuned here.
+
+**Out of scope:** refitting the set effect (plan step 4), any fresh-match
+verdict (step 5), the match page (steps 3 and 6), and 10-point deciding-set
+tiebreaks. Slam deciding sets stay modeled as 7-point, a known limitation: the
+stored match data does not say which format applies.
+
+## Build steps
+
+- [x] **1. Exact tiebreak, tests first.** Add `api/app/core/tennis_tiebreak.py`:
+  a table of how a tiebreak can end (winner, plus each player's serve points
+  won and lost) for a given first server, and the win probability it implies.
+  Service goes one point, then two each. From 6-6, each pair of points has one
+  serve by each player, so the win probability has a closed form. Keep enough
+  pairs that the mass folded onto the last one is under 1e-6 at the 0.99 hold
+  ceiling; service games' 30 cycles are not enough there.
+  Move `serve_point_prob` here so the chain can use it without an import cycle.
+  *Done when* tests written first pass for: probabilities summing to 1, equal
+  players at 50%, swapped players mirroring, either first server giving the same
+  win probability, a 7-0 finish with 3 and 4 serve points, play past 6-6, and
+  agreement with a point-by-point count.
+
+- [ ] **2. Use it in the chain and the simulation.** Pass the rule through
+  `match_distribution`, `mixed_match_distribution`, `solve_holds` and
+  `simulate_match`. Before editing, freeze `props-v3` first-set and `props-v4`
+  simulation outputs at fixed inputs and seeds as regression tests.
+  *Done when:*
+  - The frozen v3 and v4 values are unchanged.
+  - Under `exact`, a scripted 7-6 set adds its tiebreak points once, adds no
+    break, and gives the next set's first serve to the right player.
+  - A set without a tiebreak has the same points under both rules.
+  - Simulated win, set-count and total-games shares match the exact chain
+    within 4 Monte Carlo standard errors, over several hold pairs and both
+    match lengths.
+  - Solved holds reproduce the win chance and total within the solver tolerance
+    unless the solve is clamped.
+  - Time per match is under twice today's (about 0.8 s best-of-3).
+
+- [ ] **3. Compare both rules on the 523 matches.** Extend
+  `python -m app.backtest.tennis_match_sim --level` to run both rules in the
+  same run. Rolling stats have moved since October, so 48c's printed numbers are
+  not a valid "before". Report bias by stat and tour for each rule, and the
+  same split for matches with and without a tiebreak. Also rerun `--sets` under
+  `exact` with the current set effect.
+  *Done when* both tables are recorded below. If the largest `--sets` gap
+  exceeds 48c's accepted 0.025, record it for plan step 4; do not refit.
+
+- [ ] **4. Diagnose the holds, read-only.** Add `--holds` to the same command,
+  under the rule fixed below.
+  *Done when* the table and the finding, including "no single cause", are
+  recorded below. **Stop here for the owner's decision.**
+
+- [ ] **5. Store `props-v5` as a shadow.** Only after step 4's decision. Add the
+  version beside v3 and v4 in `prop_snapshots.py`, built from the same load of
+  inputs and the same seed, with the tiebreak rule in `projection_inputs`.
+  Its `sim_level_unverified` list is v4's eight pairs plus any new pair that
+  fails step 3. These matches have been read before, so they may add a flag but
+  never clear one.
+  *Done when* tests show three rows per eligible line, v3 and v4 rows
+  unchanged, and the page, picks, grading and adoption defaults still on
+  `props-v3`; a `--dry-run` prints all three counts and the added run time; and
+  `docs/commands.md` describes v5.
+
+## Hold diagnosis rule
+
+Fixed before the run. It uses the same 523 matches as step 3, for diagnosis
+only, and reads no 2023 to 2025 holdout or PrizePicks line outcome.
+
+**Played hold rate:** 1 minus breaks over service games, by tour, from matches
+where both players have a joined box score. A tiebreak is not a service game.
+
+**Report by tour:** mean solved hold, mean played hold, share clamped, and bias
+in total games, sets, breaks and tiebreaks.
+
+Each variant starts from `exact` and changes one thing:
+
+| Variant | Change | Question |
+|---|---|---|
+| Base | none | How far are solved holds from played ones? |
+| Even price | treat the total line as 50/50 | Does the over price distort the target? |
+| No set effect | effect sd 0 | Does the set effect push holds away? |
+| Unclamped | leave out clamped matches | Do solver limits drive the average? |
+| Played level | set the tour's average hold to the played rate; solve only the win chance | With correct holds, does the simulation produce the right match length? |
+
+**Reading it:**
+
+- A variant from the middle three is the **cause** for a tour if it closes at
+  least half the gap between solved and played holds, and leaves the
+  total-games bias no further from zero than Base.
+- **Played level** says where to look otherwise. If total games then land within
+  0.25 of played, the book-total target is the problem. If not, the simulated
+  match structure is.
+- If solved and played holds already agree within 0.02, the holds are not the
+  problem for that tour.
+- Two causes, or none, is a valid finding. Do not add variants after seeing the
+  table.
+
+**Owner's decision after step 4:** store `props-v5` with the tiebreak fix alone,
+or first spec a hold correction so v5 starts with both. A correction is its own
+spec, not an extra step here. Recommendation: fix a clear cause first, because
+each change after v5 starts needs a new version and a new sample.
+
+## Verify
+
+- Targeted: `pytest tests/test_tennis_tiebreak.py tests/test_tennis_match_chain.py
+  tests/test_tennis_match_sim.py tests/test_tennis_hold_solver.py
+  tests/test_prop_sim.py tests/test_tennis_first_set.py`
+- The full Verify command in `AGENTS.md`.
+- `--level`, `--sets` and `--holds` only read the database. No step spends paid
+  quota.
+- After merge, the scheduled snapshot jobs start writing `props-v5` rows. That
+  is the first production write, so landing step 5 needs its own yes.
+
+## Decision to confirm
+
+**Keep `props-v4` running beside v5?** Recommended: yes. It keeps v4's sample
+intact and lets both be compared on the same lines, for about 30 more seconds
+per snapshot run. Stopping v4 would be simpler but ends its sample.
+
+## Results
+
+- **Step 1 (2026-12-31):** the exact tiebreak matches a point-by-point count at
+  five hold pairs for both first servers. Holds of 0.88 and 0.74 give 63.3%.
+  Two 0.99 holds return to level 72.6% of the time after 6-6, so 45 pairs are
+  kept. A win probability takes about 45 microseconds and a full table 2.5 ms.
+  Nothing uses the new rule yet.

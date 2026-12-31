@@ -6,7 +6,8 @@ import pytest
 
 from app.core.prop_projection import markov_hold
 from app.core.tennis_match_chain import SET_EFFECT_SD, mixed_match_distribution, p_over_line
-from app.core.tennis_match_sim import MatchDraws, serve_point_prob, service_game_table, simulate_match
+from app.core.tennis_match_sim import MatchDraws, service_game_table, simulate_match
+from app.core.tennis_tiebreak import serve_point_prob
 
 SPWS = [0.35, 0.5, 0.62, 0.7, 0.85, 0.97]
 
