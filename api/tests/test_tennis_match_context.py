@@ -110,12 +110,13 @@ def test_service_keeps_overall_separate_and_serializes_nested_current_and_histor
     monkeypatch.setattr(match_research.context_repo, "get_book_freshness", get_odds)
     match = Match(99, "key", DAY, NOW, "ATP", "Hard", "Lyon", "R16", 3, 1, 2, None, None, 1, "completed", None)
     elo = PlayerElo(1, DAY, 1900, 1850, 1700, 1800)
-    data = asyncio.run(match_research.build_match_research(None, match, {1: elo}))
+    data = asyncio.run(match_research.build_match_research(None, match, {1: elo}, "Lineform; test"))
     assert data.players[0].surface_stats.matches_count == 5
     assert data.players[1].surface_stats is None
     assert data.players[1].overall_stats.matches_count == 20
     assert data.players[1].elo_as_of_date is None
     payload = MatchResearchSchema(**asdict(data)).model_dump(by_alias=True, mode="json")
+    assert payload["eloSource"] == "Lineform; test"
     assert payload["players"][0]["surfaceStats"]["computedAt"] == "2026-10-22T03:15:00Z"
     assert payload["players"][0]["workload"]["windowEndExclusive"] == "2026-10-22"
     assert payload["players"][1]["workload"]["minutesPlayed"] is None

@@ -19,7 +19,7 @@ from app.core.track_record import loss_signal
 from app.repositories.predictions import GradedPrediction
 from app.services.tennis.ensemble import served_version
 
-DEFAULT_MODEL_VERSION = served_version(LOGIT_VERSION)
+DEFAULT_MODEL_VERSION = served_version("ATP", LOGIT_VERSION)
 CLV_MIN_GAP = 0.03
 
 Component = tuple[str, Callable[[GradedPrediction], Optional[float]]]

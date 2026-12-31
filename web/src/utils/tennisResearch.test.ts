@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MatchResearch, MatchResearchStats } from '~/types/tennis'
-import { researchDate, researchPair, researchTimestamp, workloadSets } from '~/utils/tennisResearch'
+import { researchDate, ratingsNote, researchPair, researchTimestamp, workloadSets } from '~/utils/tennisResearch'
 
 const stats: MatchResearchStats = {
   surface: 'Hard', matchesCount: 5, computedAt: null, winRate: .6, holdPct: .8,
@@ -58,6 +58,13 @@ describe('research dates and workload coverage', () => {
   })
   it.each([null, undefined, '', 'bad', '2026-02-30', '2026-10-22T03:15:00Z'])('labels invalid date %s unavailable', value => {
     expect(researchDate(value)).toBe('Unavailable')
+  })
+  it('names the source and the meaning of the rating date', () => {
+    expect(ratingsNote('Lineform; computed from match results')).toBe(
+      'Lineform ELO, dated by each player\'s last rated match. TennisAbstract statistics.')
+    for (const source of ['TennisAbstract; latest available ratings', undefined]) {
+      expect(ratingsNote(source)).toBe('TennisAbstract ratings and statistics. Rating dates describe the ratings.')
+    }
   })
   it('formats aware timestamps across a CT calendar-day boundary', () => {
     expect(researchTimestamp('2026-10-22T03:15:00Z')).toBe('Oct 21, 2026, 10:15 PM CT')

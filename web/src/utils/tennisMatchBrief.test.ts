@@ -107,6 +107,11 @@ describe('tennisMatchBrief forecast', () => {
     expect(brief.sources).toEqual(['Lineform model', 'TennisAbstract ratings and stats'])
   })
 
+  it('credits Lineform for the ratings when the forecast used ours', () => {
+    const own = { ...research, eloSource: 'Lineform; computed from match results' }
+    expect(tennisMatchBrief(detail({ research: own })).sources).toEqual(['Lineform model', 'Lineform ELO', 'TennisAbstract stats'])
+  })
+
   it('lists books as books with match odds, not as the source of the forecast', () => {
     const books = [{ book: 'draftkings', fetchedAt: '2026-11-04T15:00:00Z' }, { book: 'fanduel', fetchedAt: '2026-11-05T01:50:00Z' }]
     const brief = tennisMatchBrief(detail({ research: { ...research, odds: books } }))

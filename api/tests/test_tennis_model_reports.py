@@ -11,11 +11,11 @@ from app.repositories import report_snapshots
 from app.repositories.report_snapshots import StoredSnapshot
 from app.schemas.tennis import ModelPredictionsResponse, ModelPrizePicksLinesResponse, ModelPropTiersResponse
 from app.services.tennis import model_reports, track_record
-from tests.helpers.track_record_service import AS_OF, GRADED_AT, MODEL, _line, _row, _snap
+from tests.helpers.track_record_service import AS_OF, GRADED_AT, _line, _row, _snap
 
 RESPONSES = {
     "predictions": ModelPredictionsResponse.model_validate(
-        track_record.build_prediction_grading([_row(1, close=0.62), _row(2, tour="WTA")], MODEL, GRADED_AT)),
+        track_record.build_prediction_grading([_row(1, close=0.62), _row(2, tour="WTA")], model_reports.DEFAULT_MODEL_VERSION, GRADED_AT)),
     "lines": ModelPrizePicksLinesResponse.model_validate(
         track_record.build_line_settlement([_line(1, 18.5), _line(2, 25.5, "goblin")], {}, GRADED_AT)),
     "tiers": ModelPropTiersResponse.model_validate(

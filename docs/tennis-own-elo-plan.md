@@ -104,6 +104,20 @@ still held the previous week's list, so the check gives TennisAbstract the fresh
 - Step 4 must version ATP and WTA alone, so Challenger's shrinkage check keeps its pinned version.
   D1's restart no longer applies, because Challenger is not moving.
 
+## Before and after (step 4, 2026-12-30)
+
+No match is scheduled in the next five days, so this rebuilds the latest completed matches per
+tour since 2026-10-15 with current inputs, without reading a winner. It shows how far
+forecasts move, not which is right. "No odds" repeats the same matches with the price removed.
+
+| Tour | With odds: median / largest move | No odds: median / largest move | Favorite flips, with / without odds |
+|---|---|---|---|
+| ATP | 0.4 / 1.7 points (38) | 2.5 / 12.7 points (60) | 1 / 5 |
+| WTA | 2.4 / 5.3 points (34) | 2.8 / 17.9 points (57) | 1 / 1 |
+| Challenger | 0 / 0 (43) | 0 / 0 (37) | 0 / 0 |
+
+Matches with no ELO number fell from 1 to 0 of 60 for ATP and from 7 to 3 of 60 for WTA.
+
 ## Build steps
 
 Each step stops for review.
@@ -114,7 +128,7 @@ Each step stops for review.
 2. **Commit the rule**, then count (done, `558874c4` fast-forwarded to `master`). *Done when* the rule's commit is on `master` (merged
    fast-forward, never squashed) and the count run matches the table above or any gap is explained.
 3. **Score once** (done, see Result). **Needs your yes.** *Done when* the output and verdict are recorded.
-4. **Serve it** for the groups that passed: predictions, the match page and the missing-ELO
+4. **Serve it** (built, awaiting review) for the groups that passed: predictions, the match page and the missing-ELO
    admin queue read one source. *Done when* tests show the forecast uses only the new ratings, a
    failed group is unchanged, and a before-and-after list of real matches is reviewed.
 5. **Go live.** **Needs your yes** to merge, since Render deploys from `master`.

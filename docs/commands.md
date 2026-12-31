@@ -133,6 +133,9 @@ per command; read this file before running, scheduling or changing one.
 - Tennis ELO shadow freeze: `python -m app.ingest.tennis_elo_comparison`
   (dry run by default; `--write` requires reviewed activation and the first
   full UTC day; `--cycle <aware-ISO-time>` retries an immutable cycle).
+  **v5 is closed** and never started: its ATP and WTA incumbent was
+  TennisAbstract's ELO, which those tours no longer serve. Its pins are left as
+  they were, so a run stops with "inputs changed"; the scheduled job skips it.
   `--scheduled` skips inactive/partial-first-day experiments cleanly; it runs
   after the 13:30 UTC predictions and existing prop snapshots, or by the
   `tennis-elo-comparison` dispatch choice. `--check-snapshot` only validates
@@ -179,10 +182,11 @@ per command; read this file before running, scheduling or changing one.
   30 UTC days with 98% coverage, then locks that sample once and adopts only
   if the shadow beats the served model by more than 2 SE; `keep served` is
   final for `shrink-v1`. Each slice pins its served version (`ATP+WTA`
-  `ensemble-v3+logit-v1`, `CHALLENGER` `ensemble-v3+lgbm-none`); a version
+  `ensemble-v4+logit-v1`, `CHALLENGER` `ensemble-v3+lgbm-none`); a version
   change interrupts the slice. ATP+WTA restarted with the logistic model
-  (76a, amendment A3) and starts the first full UTC day after its first
-  `logit-v1` shadow; Challenger kept its start and count. The first `--score` run per slice needs a
+  (76a, amendment A3) and again with our own ELO (amendment A4), so it starts
+  the first full UTC day after its first `ensemble-v4+logit-v1` shadow;
+  Challenger kept its start and count. The first `--score` run per slice needs a
   separate yes in chat. Needs migration `0054`.
 - Own ELO check: `python -m app.backtest.tennis_own_elo_check [--score]`.
   Read-only on the database. `tennis-own-elo-check-v1`, pre-registered in
@@ -215,7 +219,7 @@ per command; read this file before running, scheduling or changing one.
   - **Data:** a `train_model.py --export-only` CSV from the app database (read
     only) and the Valuebetennis files 26c uses (CC BY 4.0). `--count-unpriced`
     reads the database; the other modes read files.
-- **Served tennis model (76a):** ATP and WTA serve `ensemble-v3+logit-v1`, a
+- **Served tennis model (76a):** ATP and WTA serve `ensemble-v4+logit-v1`, a
   logistic regression in `api/models/logit_tennis_v1_{atp,wta}.json`. It has a
   say only when a match has no price. A missing or refused file, or a player with
   no computed ELO, gives no model number; it never falls back to LightGBM. The
@@ -226,6 +230,12 @@ per command; read this file before running, scheduling or changing one.
     version name, and it interrupts the ELO experiment and the 66a check.
   - `python -m app.backtest.tennis_input_check [--save-read FILE | --from-read FILE]`
     compares served and training inputs. Reads the database unless `--from-read`.
+- **Served tennis ELO:** `ensemble-v4` is `ensemble-v3`'s blend with our computed
+  ELO (`app/ml/elo_history.py`) in place of TennisAbstract's. ATP and WTA use it;
+  Challenger failed the check and stays on `ensemble-v3+lgbm-none` with
+  TennisAbstract's list. `app/services/tennis/served_elo.py` is the one place that
+  picks the source, and it never mixes the two in one match. A player with no
+  computed rating reads as missing ELO.
 - **Tennis rankings are not point in time before late August 2026.** `matches`
   holds a later ranking for older matches, so `d_rank_log` leaks results into any
   model trained or tested on them. The v6 models that 76a replaced were trained with it.

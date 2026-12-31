@@ -1,6 +1,7 @@
 """Everything the match page shows about one match (build-plan 32a)."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Optional
@@ -18,8 +19,9 @@ from app.repositories.predictions import StoredPrediction
 from app.services.tennis import predictor
 from app.services.tennis.best_picks import MONEYLINE_PICKS_ENABLED, BestPick, generate_ml_pick
 from app.services.tennis.predictor import PredictionOutput
-from app.services.tennis.ensemble import served_version
+from app.services.tennis.ensemble import served_version, uses_own_elo, version_used_own_elo
 from app.services.tennis.match_research import MatchResearch, build_match_research
+from app.services.tennis.served_elo import LISTED_ELO_SOURCE, OWN_ELO_SOURCE, own_ratings
 
 LIVE_STATUSES = frozenset({"scheduled", "live"})
 
@@ -115,7 +117,7 @@ def _player(
     player_id: int,
     rank: Optional[int],
     profiles: dict[int, PlayerProfile],
-    elos: dict[int, PlayerElo],
+    elos: Mapping[int, PlayerElo],
     surface: Optional[str],
 ) -> MatchDetailPlayer:
     profile = profiles.get(player_id)
@@ -131,6 +133,16 @@ def _player(
     )
 
 
+async def _shown_ratings(
+    db: AsyncSession, match: Match, stored: Optional[StoredPrediction],
+) -> tuple[Mapping[int, PlayerElo], str]:
+    """The ratings behind the forecast on the page, so its ELO row and ratings agree."""
+    if version_used_own_elo(stored.model_version) if stored else uses_own_elo(match.tour):
+        _, index = await predictor.history_indexes(db)
+        return own_ratings(match, index), OWN_ELO_SOURCE
+    return await player_repo.get_latest_elo_batch(db, [match.p1_id, match.p2_id]), LISTED_ELO_SOURCE
+
+
 async def build_match_detail(
     db: AsyncSession,
     registry: ModelRegistry,
@@ -144,8 +156,12 @@ async def build_match_detail(
 
     player_ids = [match.p1_id, match.p2_id]
     profiles = await player_repo.get_player_profiles(db, player_ids)
-    elos = await player_repo.get_latest_elo_batch(db, player_ids)
-    research = await build_match_research(db, match, elos)
+    stored: Optional[StoredPrediction] = None
+    if match.status not in LIVE_STATUSES and match.start_utc is not None:
+        # A finished match is never re-predicted: today's inputs include its result.
+        stored = await prediction_repo.get_prestart_prediction(db, match.id, match.start_utc)
+    elos, elo_source = await _shown_ratings(db, match, stored)
+    research = await build_match_research(db, match, elos, elo_source)
     h2h = await match_repo.get_h2h(db, match.p1_id, match.p2_id, None)
     h2h_surface = (
         await match_repo.get_h2h(db, match.p1_id, match.p2_id, match.surface)
@@ -165,7 +181,6 @@ async def build_match_detail(
 
     prediction: Optional[PredictionOutput] = None
     source: Optional[str] = None
-    stored: Optional[StoredPrediction] = None
     model_version: Optional[str] = None
     if match.status in LIVE_STATUSES:
         predicted = await predictor.predict_matches(
@@ -173,13 +188,10 @@ async def build_match_detail(
         )
         if predicted:
             prediction, source = predicted[0], "live"
-            model_version = served_version(registry.get_ml_version(match.tour))
-    elif match.start_utc is not None:
-        # A finished match is never re-predicted: today's inputs include its result.
-        stored = await prediction_repo.get_prestart_prediction(db, match.id, match.start_utc)
-        if stored is not None:
-            prediction = stored_prediction_output(stored, match, p1.name, p2.name, tour_label, best_of, h2h)
-            source, model_version = "stored", stored.model_version
+            model_version = served_version(match.tour, registry.get_ml_version(match.tour))
+    elif stored is not None:
+        prediction = stored_prediction_output(stored, match, p1.name, p2.name, tour_label, best_of, h2h)
+        source, model_version = "stored", stored.model_version
 
     return MatchDetail(
         match=match,

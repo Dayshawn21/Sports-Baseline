@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
+from app.ml.elo_history import EloIndex
 from app.repositories.matches import Match, MatchMeeting, MatchMeta
 from app.repositories.players import PlayerElo, PlayerProfile
 from app.repositories.predictions import StoredPrediction, get_prestart_prediction
@@ -73,7 +74,7 @@ def _elo(**overrides) -> PlayerElo:
 
 @pytest.fixture
 def repos(monkeypatch):
-    calls = {"predict": [], "stored": []}
+    calls = {"predict": [], "stored": [], "research": []}
     state = {"match": _match(), "predicted": [_prediction()], "stored": None}
 
     async def get_match(_db, match_id):
@@ -102,8 +103,12 @@ def repos(monkeypatch):
     async def get_meetings(_db, _p1, _p2, _before):
         return [MatchMeeting(date(2026, 2, 18), "Doha", "R16", "Hard", "6-2 6-1", "p1")]
 
-    async def build_match_research(_db, _match, _elos):
+    async def build_match_research(_db, _match, elos, elo_source):
+        calls["research"].append((elos, elo_source))
         return None
+
+    async def history_indexes(_db):
+        return None, EloIndex([(date(2026, 9, 20), 1, 2, 1, "Hard")])
 
     monkeypatch.setattr(match_detail, "build_match_research", build_match_research)
     monkeypatch.setattr(match_detail.match_repo, "get_meetings", get_meetings)
@@ -113,6 +118,7 @@ def repos(monkeypatch):
     monkeypatch.setattr(match_detail.player_repo, "get_latest_elo_batch", get_latest_elo_batch)
     monkeypatch.setattr(match_detail.match_repo, "get_h2h", get_h2h)
     monkeypatch.setattr(match_detail.predictor, "predict_matches", predict_matches)
+    monkeypatch.setattr(match_detail.predictor, "history_indexes", history_indexes)
     monkeypatch.setattr(match_detail, "generate_ml_pick", lambda _pred: _pick())
     monkeypatch.setattr(match_detail, "MONEYLINE_PICKS_ENABLED", True)
     return SimpleNamespace(calls=calls, state=state)
@@ -123,6 +129,29 @@ REGISTRY = SimpleNamespace(get_ml_version=lambda tour: "logit-v1" if tour == "AT
 
 def _build(match_id: int = 5):
     return asyncio.run(match_detail.build_match_detail(None, REGISTRY, match_id, TODAY))
+
+
+def test_atp_shows_the_rating_the_forecast_used(repos):
+    detail = _build()
+    [(elos, source)] = repos.calls["research"]
+    assert detail.p1.elo == elos[1].elo != 1942.0 and detail.p1.elo > 1500 > detail.p2.elo
+    assert elos[1].as_of_date == date(2026, 9, 20) and source.startswith("Lineform")
+
+
+@pytest.mark.parametrize("match, stored", [
+    (_match(tour="CHALLENGER"), None),
+    (_match(status="completed", winner_id=1), _stored(model_version="ensemble-v3+logit-v1")),
+])
+def test_forecasts_made_on_tennisabstract_keep_showing_it(repos, match, stored):
+    repos.state.update(match=match, stored=stored)
+    detail = _build()
+    assert (detail.p1.elo, detail.p2.elo, detail.p2.elo_surface) == (1942.0, 1980.0, 1994.0)
+    assert repos.calls["research"][0][1].startswith("TennisAbstract")
+
+
+def test_a_finished_match_forecast_on_our_elo_shows_our_rating(repos):
+    repos.state.update(match=_match(status="completed", winner_id=1), stored=_stored(model_version="ensemble-v4+logit-v1"))
+    assert _build().p1.elo > 1500 and _build().p1.elo != 1942.0
 
 
 def test_surface_elo_reads_the_match_surface():
@@ -176,7 +205,7 @@ def test_detail_carries_players_h2h_and_format(repos):
     detail = _build()
 
     assert (detail.p1.name, detail.p1.hand, detail.p1.country) == ("Jakub Mensik", "R", "CZE")
-    assert (detail.p2.rank, detail.p2.elo, detail.p2.elo_surface) == (7, 1980.0, 1994.0)
+    assert detail.p2.rank == 7
     assert detail.h2h == {"p1_wins": 1, "p2_wins": 2}
     assert detail.h2h_surface == {"p1_wins": 1, "p2_wins": 1}
     assert detail.tour_label == "ATP"
@@ -203,7 +232,7 @@ def test_a_completed_match_is_never_predicted_live(repos):
 
 
 def test_a_live_prediction_names_the_model_serving_now(repos):
-    assert (_build().prediction_source, _build().model_version) == ("live", "ensemble-v3+logit-v1")
+    assert (_build().prediction_source, _build().model_version) == ("live", "ensemble-v4+logit-v1")
     repos.state["match"] = _match(tour="CHALLENGER")
     assert _build().model_version == "ensemble-v3+lgbm-none"
 
@@ -312,6 +341,7 @@ def test_route_returns_404_for_an_unknown_match(repos):
 
 
 def test_route_maps_the_detail_to_camel_case(repos):
+    repos.state["match"] = _match(tour="CHALLENGER")
     body = asyncio.run(tennis_router.get_match_detail(5, _request(), None)).model_dump(by_alias=True)
 
     assert body["matchId"] == 5

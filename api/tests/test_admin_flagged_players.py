@@ -20,8 +20,8 @@ class _FixedDate(date):
         return TODAY
 
 
-def _match(match_id: int, p1: int, p2: int, surface: str | None) -> SimpleNamespace:
-    return SimpleNamespace(id=match_id, p1_id=p1, p2_id=p2, surface=surface)
+def _match(match_id: int, p1: int, p2: int, surface: str | None, tour: str = "CHALLENGER") -> SimpleNamespace:
+    return SimpleNamespace(id=match_id, p1_id=p1, p2_id=p2, surface=surface, tour=tour)
 
 
 def _pred(match_id: int, *flags: str) -> SimpleNamespace:
@@ -122,6 +122,13 @@ def test_flagged_players_response_is_unchanged(monkeypatch: pytest.MonkeyPatch) 
     assert calls["upcoming"] == [TODAY, date(2026, 11, 18)]
     assert calls["ids"] == [10, 20, 21, 30, 31, 41]
     assert calls["period"] == "last_52w"
+
+
+@pytest.mark.parametrize("tour", ["ATP", "WTA"])
+def test_an_elo_we_compute_is_not_queued_for_a_tennisabstract_fetch(tour: str) -> None:
+    predictions = [_pred(1, "elo_missing"), _pred(2, "p1_elo_missing", "ml_features_partial")]
+    matches = {1: _match(1, 10, 11, "Hard", tour), 2: _match(2, 20, 21, "Clay", tour)}
+    assert collect_flags(predictions, matches).flags == {20: {"ml_features_partial"}, 21: {"ml_features_partial"}}
 
 
 def test_no_flags_skips_the_player_reads(monkeypatch: pytest.MonkeyPatch) -> None:
