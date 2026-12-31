@@ -424,8 +424,8 @@ per command; read this file before running, scheduling or changing one.
     and `--score` now refuses. A new rating ships as a new version under its
     own pre-registration, never as a retune of `soccer-rating-v1`.
 - Data freshness check (73): `python -m app.ingest.data_freshness [--markdown]`.
-  Reads the newest write time of 22 feeds (tennis, NBA, NHL, NFL and soccer games,
-  odds, prop lines, injuries and context, and the stored report snapshots)
+  Reads the newest write time of 24 feeds (tennis, NBA, NHL, NFL and soccer games,
+  odds, prop lines, injuries and context, tennis ELO, and the stored report snapshots)
   inside a `SET TRANSACTION READ ONLY` session and compares each with its
   allowed age in `FEEDS` (`app/core/data_freshness.py`). It writes nothing and
   spends no API quota.
@@ -456,9 +456,20 @@ per command; read this file before running, scheduling or changing one.
     workflow's successful runs instead, since the table keeps only the latest
     time. Re-measure before tightening an age. Never widen one just to turn a
     real stop green.
+  - **Tennis ELO** (`tennis atp elo`, `tennis wta elo`) reads the date on the
+    newest full TennisAbstract list, not our write time, and ignores
+    single-player admin refreshes. TennisAbstract dates its lists on Mondays, so
+    10 days allows 7 for the next list and 3 for the PC to pick it up. An alert
+    means the site stopped publishing, refused the download, or the PC's daily
+    job is not running: look for `STEP FAILED elo` in `api/logs/ingest_daily.log`.
   - **Not covered:** NFL ESPN injuries (the writer skips existing rows, so the
     time moves only weekly) and the tennis ELO candidate tables (their own job
     fails loudly).
+- Local daily job: `api\ingest_daily.bat`, run by the Windows scheduled task
+  `Lineform ingest_daily`. A failed step does not stop the later ones. The log
+  names each as `STEP FAILED <step> exit <code>`, ends with
+  `Done with FAILED steps: ...`, and the job exits 1, which Task Scheduler shows
+  as Last Run Result `0x1`. Windows sends no notification for it.
 - **Team-sport game odds share two runners.** `nfl_odds`, `nba_odds`,
   `nfl_odds_io` and `nhl_odds_io` are thin wrappers: each keeps its flags,
   defaults and exit codes and passes a per-sport source to a runner.
