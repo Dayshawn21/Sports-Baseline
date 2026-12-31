@@ -1,7 +1,7 @@
 # Plan: serve our own computed ELO
 
-**Status:** approved 2026-12-30 with D1 to D3 as recommended. Step 1 (the scorer) is built and
-awaiting review. Nothing is scored or live.
+**Status:** approved 2026-12-30 with D1 to D3 as recommended. Scored once on
+2026-12-30: **ATP + WTA adopt our ELO; Challenger keeps its current source.** Nothing is live.
 
 ## Goal
 
@@ -86,16 +86,34 @@ still held the previous week's list, so the check gives TennisAbstract the fresh
 - The logistic model was fitted on 2026 matches. Both sides of G3 use it equally.
 - A pass means "not meaningfully worse". It is not evidence of a betting edge.
 
+## Result (scored once, 2026-12-30)
+
+2,273 finished matches; 123 dropped as retired or unresolved. The full output is
+`api/data/tennis-own-elo/score.txt` (SHA-256 starts `be1c3e62`). Differences are ours minus the other.
+
+| Group | G1, TennisAbstract with odds | G2, market | G3, TennisAbstract without odds | Verdict |
+|---|---|---|---|---|
+| ATP + WTA | -0.0016 +/- 0.0019, pass | -0.0013 +/- 0.0017, pass | +0.0054 +/- 0.0033, pass | **adopt** |
+| Challenger | -0.0018 +/- 0.0015, pass | +0.0007 +/- 0.0015, pass | +0.0348 +/- 0.0110, **fail** | **keep the current source** |
+
+- The WTA guard held: WTA alone was -0.0040 on G1.
+- The Challenger failure is clear: ours was worse by about 3 standard errors. It is final for this
+  rule. Serving ours only where Challenger has odds would be a new rule, not a reading of this one.
+- The check used TennisAbstract lists at most 14 days old. It says nothing about how the frozen
+  2026-11-30 list performs as it ages.
+- Step 4 must version ATP and WTA alone, so Challenger's shrinkage check keeps its pinned version.
+  D1's restart no longer applies, because Challenger is not moving.
+
 ## Build steps
 
 Each step stops for review.
 
-1. **Scorer** (built, awaiting review). A pure rule module and a read-only command that prints counts by default and
+1. **Scorer** (done, PR 113). A pure rule module and a read-only command that prints counts by default and
    scores only with `--score`, tests first. *Done when* tests cover each gate at its limit,
    rebuilt ratings never see a same-day or later result, and a second `--score` is refused.
-2. **Commit the rule**, then count. *Done when* the rule's commit is on `master` (merged
+2. **Commit the rule**, then count (done, `558874c4` fast-forwarded to `master`). *Done when* the rule's commit is on `master` (merged
    fast-forward, never squashed) and the count run matches the table above or any gap is explained.
-3. **Score once.** **Needs your yes.** *Done when* the output and verdict are recorded.
+3. **Score once** (done, see Result). **Needs your yes.** *Done when* the output and verdict are recorded.
 4. **Serve it** for the groups that passed: predictions, the match page and the missing-ELO
    admin queue read one source. *Done when* tests show the forecast uses only the new ratings, a
    failed group is unchanged, and a before-and-after list of real matches is reviewed.
