@@ -126,8 +126,9 @@ per command; read this file before running, scheduling or changing one.
 - Candidate tennis ELO: `python -m app.ingest.tennis_elo` (dry run by
   default; `--write` stores an isolated, immutable current-UTC-day roster;
   `--manifest <path>` reuses reviewed cached inputs). Runs after the 11:00 UTC
-  TennisMyLife job, with a separate `tennis-elo` dispatch choice. It never
-  replaces TennisAbstract or the served ELO source. When an ongoing file's copy
+  TennisMyLife job, with a separate `tennis-elo` dispatch choice. **Men's
+  Challenger forecasts serve these ratings**, from the newest daily run, so a
+  stopped job leaves them ageing until `tennis challenger elo` alerts. When an ongoing file's copy
   of a match differs from the annual file only in event date or tournament name,
   the annual copy is kept and counted in a warning; any other difference stops
   the run.
@@ -183,11 +184,11 @@ per command; read this file before running, scheduling or changing one.
   30 UTC days with 98% coverage, then locks that sample once and adopts only
   if the shadow beats the served model by more than 2 SE; `keep served` is
   final for `shrink-v1`. Each slice pins its served version (`ATP+WTA`
-  `ensemble-v4+logit-v1`, `CHALLENGER` `ensemble-v3+lgbm-none`); a version
-  change interrupts the slice. ATP+WTA restarted with the logistic model
-  (76a, amendment A3) and again with our own ELO (amendment A4), so it starts
-  the first full UTC day after its first `ensemble-v4+logit-v1` shadow;
-  Challenger kept its start and count. The first `--score` run per slice needs a
+  `ensemble-v4+logit-v1`, `CHALLENGER` `ensemble-v5+lgbm-none`); a version
+  change interrupts the slice, except `ensemble-v6` Challenger rows, which are
+  ignored. ATP+WTA restarted with the logistic model (76a, amendment A3) and
+  with our own ELO (A4), and Challenger with its TennisMyLife ratings (A5).
+  Each starts the first full UTC day after its pinned version's first shadow. The first `--score` run per slice needs a
   separate yes in chat. Needs migration `0054`.
 - Own ELO check: `python -m app.backtest.tennis_own_elo_check [--score]`.
   Read-only on the database. `tennis-own-elo-check-v1`, pre-registered in
@@ -240,12 +241,17 @@ per command; read this file before running, scheduling or changing one.
     version name, and it interrupts the ELO experiment and the 66a check.
   - `python -m app.backtest.tennis_input_check [--save-read FILE | --from-read FILE]`
     compares served and training inputs. Reads the database unless `--from-read`.
-- **Served tennis ELO:** `ensemble-v4` is `ensemble-v3`'s blend with our computed
-  ELO (`app/ml/elo_history.py`) in place of TennisAbstract's. ATP and WTA use it;
-  Challenger failed the check and stays on `ensemble-v3+lgbm-none` with
-  TennisAbstract's list. `app/services/tennis/served_elo.py` is the one place that
-  picks the source, and it never mixes the two in one match. A player with no
-  computed rating reads as missing ELO.
+- **Served tennis ELO:** `app/services/tennis/served_elo.py` is the one place that
+  picks the source. It never mixes two in one match, and each has its own version
+  of the same blend:
+  - `ensemble-v4`, ATP and WTA: our computed ELO (`app/ml/elo_history.py`). A player
+    with no computed rating reads as missing ELO.
+  - `ensemble-v5`, men's Challenger: the newest daily TennisMyLife ratings, when both
+    players' rest on 10 or more matches. That count replaces stored results in the
+    under-10 ELO gate, as the check scored it.
+  - `ensemble-v6`, other Challenger matches, women's 125 included: the market alone
+    when priced; else TennisAbstract's list, and no win chance once it is more than
+    62 days old.
 - **Tennis rankings are not point in time before late August 2026.** `matches`
   holds a later ranking for older matches, so `d_rank_log` leaks results into any
   model trained or tested on them. The v6 models that 76a replaced were trained with it.
@@ -484,15 +490,14 @@ per command; read this file before running, scheduling or changing one.
     workflow's successful runs instead, since the table keeps only the latest
     time. Re-measure before tightening an age. Never widen one just to turn a
     real stop green.
-  - **Tennis ELO** (`tennis atp elo`, `tennis wta elo`) reads the date on the
-    newest full TennisAbstract list, not our write time, and ignores
-    single-player admin refreshes. TennisAbstract dates its lists on Mondays, so
-    10 days allows 7 for the next list and 3 for the PC to pick it up. An alert
-    means the site stopped publishing, refused the download, or the PC's daily
-    job is not running: look for `STEP FAILED elo` in `api/logs/ingest_daily.log`.
+  - **Tennis ELO** (`tennis challenger elo`) reads the date of the newest
+    TennisMyLife ratings men's Challenger forecasts serve; three days is two
+    missed daily runs. An alert means the `tennis-elo` job in
+    `tennis-box-scores.yml` is failing or skipped. TennisAbstract's list is no
+    longer watched: only Challenger matches without a good rating or a price read
+    it, and `ensemble-v6` drops it by age.
   - **Not covered:** NFL ESPN injuries (the writer skips existing rows, so the
-    time moves only weekly) and the tennis ELO candidate tables (their own job
-    fails loudly).
+    time moves only weekly).
 - Local daily job: `api\ingest_daily.bat`, run by the Windows scheduled task
   `Lineform ingest_daily`. A failed step does not stop the later ones. The log
   names each as `STEP FAILED <step> exit <code>`, ends with

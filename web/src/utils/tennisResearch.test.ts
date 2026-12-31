@@ -62,6 +62,10 @@ describe('research dates and workload coverage', () => {
   it('names the source and the meaning of the rating date', () => {
     expect(ratingsNote('Lineform; computed from match results')).toBe(
       'Lineform ELO, dated by each player\'s last rated match. TennisAbstract statistics.')
+    expect(ratingsNote('TennisMyLife; computed daily from match results')).toBe(
+      'ELO computed daily by Lineform from TennisMyLife results. TennisAbstract statistics.')
+    expect(ratingsNote('None; no current rating for both players')).toBe(
+      'No current ELO rating for both players. TennisAbstract statistics.')
     for (const source of ['TennisAbstract; latest available ratings', undefined]) {
       expect(ratingsNote(source)).toBe('TennisAbstract ratings and statistics. Rating dates describe the ratings.')
     }

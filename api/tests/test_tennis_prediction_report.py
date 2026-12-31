@@ -1,10 +1,12 @@
 """The grading report must exclude what it says it excludes and compare components
 only on matches where every compared component exists."""
+from dataclasses import replace
 from datetime import datetime, timezone
 
 import pytest
 
 from app.backtest.tennis_predictions import DEFAULT_MODEL_VERSION, report
+from app.core.tennis_grading import score_component
 from app.repositories.predictions import GradedPrediction
 from app.services.tennis.track_record import build_prediction_grading
 
@@ -97,3 +99,13 @@ def test_ensemble_market_cli_reports_empty_samples_and_fallback_boundary():
 
     assert section.count("n=0 (no ensemble-market pairs)") == 4
     assert "Market-free fallback rows are excluded" in section
+
+
+def test_matches_without_odds_are_graded_against_a_coin_flip():
+    rows = [replace(_row(i, market_prob=None, model_version="ensemble-v5+lgbm-none"), tour="CHALLENGER") for i in range(1, 5)]
+    priced = replace(_row(9, model_version="ensemble-v5+lgbm-none"), tour="CHALLENGER")
+    section = report([*rows, priced], "ensemble-v5+lgbm-none").split("Without a market price", 1)[1].split("\n\n", 1)[0]
+    assert "0.6931" in section
+    line = next(x for x in section.splitlines() if x.strip().startswith("CHALLENGER"))
+    expected = score_component([r.ensemble_prob for r in rows], [r.p1_won for r in rows])
+    assert "n=4" in line and f"{expected.log_loss:.4f}" in line

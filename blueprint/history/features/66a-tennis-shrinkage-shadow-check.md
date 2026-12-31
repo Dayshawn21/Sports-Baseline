@@ -163,6 +163,19 @@ version strings. No outcome, score or loss was read to find them. The rule
   longer count. Challenger keeps its pin, start and count. The rule, floors and
   gate are unchanged.
 
+### Amendment A5 (owner-approved 2026-12-30, with the Challenger ELO switch)
+
+- **CHALLENGER restarts at `ensemble-v5+lgbm-none`.** Men's Challenger matches
+  moved from TennisAbstract's ELO to TennisMyLife ratings
+  (`docs/challenger-elo-plan.md`, decision D2). The slice had 110 affected
+  matches of 400 on 2026-12-26, and no result was read. It starts the first full
+  UTC day after the first `ensemble-v5+lgbm-none` shadow row, and older rows no
+  longer count.
+- **`ensemble-v6+lgbm-none` rows never count and never interrupt.** They are the
+  Challenger matches without a good rating, served beside the pinned version.
+  With a price they equal the market, so shrinking them changes nothing.
+- ATP+WTA keeps its pin, start and count. The rule, floors and gate are unchanged.
+
 ## Build loop
 
 Build one step at a time, never the whole feature at once.

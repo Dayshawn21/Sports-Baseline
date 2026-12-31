@@ -11,7 +11,6 @@ from app.core.tennis_market_blend_fit import FIT_COEFFICIENTS
 from app.services.tennis.ensemble import (
     ELO_MAX_MARKET_GAP,
     ELO_MIN_PRIOR_MATCHES,
-    ENSEMBLE_VERSION,
     EnsembleInput,
     blend,
     elo_is_unreliable,
@@ -200,7 +199,3 @@ class TestMarketAnchored:
 
     def test_extreme_markets_stay_clamped(self):
         assert blend(EnsembleInput(tour="ATP", market_prob=0.999)).p1_win_prob == 0.99
-
-
-def test_the_served_version_is_v3():
-    assert ENSEMBLE_VERSION == "ensemble-v3"

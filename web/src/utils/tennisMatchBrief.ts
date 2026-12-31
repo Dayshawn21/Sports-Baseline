@@ -4,7 +4,7 @@ import { fmtSurface } from '~/utils/format'
 import { bookLabel } from '~/utils/matchOdds'
 import { fmtPct } from '~/utils/odds'
 import { isFinished, matchContext, type Side } from '~/utils/tennisMatch'
-import { researchDate, researchPair, researchTimestamp, usesLineformElo } from '~/utils/tennisResearch'
+import { researchDate, researchPair, researchTimestamp, ratingsSources } from '~/utils/tennisResearch'
 
 export const TENNIS_TRACK_RECORD_PATH = '/tennis/model'
 
@@ -161,8 +161,7 @@ function sources(detail: MatchDetail, status: ForecastStatus): string[] {
   const out: string[] = []
   if (status === 'model') out.push('Lineform model')
   if (status === 'market') out.push('De-vigged moneyline price')
-  if (usesLineformElo(detail.research?.eloSource)) out.push('Lineform ELO', 'TennisAbstract stats')
-  else if (detail.research) out.push('TennisAbstract ratings and stats')
+  if (detail.research) out.push(...ratingsSources(detail.research.eloSource))
   return out
 }
 

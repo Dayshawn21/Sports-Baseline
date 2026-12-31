@@ -2,7 +2,7 @@
 
 Status: approved 2026-12-30 with D1 to D3 as recommended. The check is built
 (`tennis-challenger-elo-check-v1`) and was scored once on 2026-12-30: **adopt TennisMyLife for
-men's Challenger.** Nothing is live.
+men's Challenger.** The switch is built and not live.
 
 ## Recommendation
 
@@ -129,6 +129,33 @@ Because C3 passed narrowly on matches that earlier checks had also used, the wat
 - **New dependency:** TennisMyLife's files broke the job several times in December. If the job
   stops, ratings age but stay in use, and the alert reports it.
 
+### As built (2026-12-30)
+
+- Versions: `ensemble-v5+lgbm-none` for men's Challenger on TennisMyLife ratings, and
+  `ensemble-v6+lgbm-none` for the rest of Challenger under D3.
+- On recent matches from every second day since November 20, with the newest ratings:
+
+  | Matches | With odds: typical / largest change | Without odds: typical / largest change |
+  |---|---|---|
+  | On TennisMyLife ratings | 0.5 / 5.1 points (201) | 5.7 / 22.1 points (32) |
+  | Women's 125 | 0.2 / 4.9 points (48) | 0 / 0 points (11) |
+
+- About 65% of men's matches predicted since October 25 have two usable ratings. Before
+  December 27 the daily job left out many players, so its older ratings cover far fewer.
+- The alert on TennisAbstract's ATP and WTA lists is removed. Those lists can no longer be
+  refreshed, and D3 already retires them by age.
+
+### The watch on the first 100 matches (D1)
+
+Fixed before any new result. Once 100 `ensemble-v5+lgbm-none` matches have settled, run
+`python -m app.backtest.tennis_predictions --model-version ensemble-v5+lgbm-none` once, and
+bring the switch back for review if either holds:
+
+- **With odds:** the forecast is worse than the market by more than two standard errors.
+- **Without odds:** log loss is above 0.6931, a coin flip, on 30 or more matches.
+
+It is an alarm, not a test: 100 matches cannot show that the ratings are good.
+
 ## Decisions
 
 | # | Decision | Recommendation |
@@ -145,7 +172,7 @@ It is a separate small change and can ship first.
 1. Build the rule and the scorer, tests first (done). Counts only.
 2. Land the rule's commit on `master` by fast-forward, never squashed. Repeat the count (done, PR 116).
 3. Score once (done 2026-12-30: adopt).
-4. Build the switch for the verdict, and D3 if it has not shipped.
+4. Build the switch for the verdict, and D3 if it has not shipped (built, awaiting review).
 5. Go live.
 
 ## Not included

@@ -50,8 +50,9 @@ def collect_flags(predictions: Iterable[PredictionOutput], match_map: Mapping[in
         if not m:
             continue
         active_flags = set(pred.quality_flags) & _TARGET_FLAGS
-        if uses_own_elo(m.tour):
-            # A TennisAbstract fetch, the queue's only ELO repair, would not change our rating.
+        if uses_own_elo(m.tour) or pred.p1_market_prob is not None:
+            # A TennisAbstract fetch, the queue's only ELO repair, would change neither our
+            # rating nor a priced Challenger match, which ignores that list.
             active_flags -= ELO_FLAGS
         if not active_flags:
             continue

@@ -31,8 +31,8 @@ def test_atp_and_wta_get_the_committed_logistic_model(registry: ModelRegistry, t
 
 def test_challenger_gets_no_number_and_keeps_its_stored_version(registry: ModelRegistry) -> None:
     assert registry.predict_ml("CHALLENGER", RATED) is None
-    assert served_version("CHALLENGER", registry.get_ml_version("CHALLENGER")) == "ensemble-v3+lgbm-none"
-    assert served_version("ATP", registry.get_ml_version("ATP")) == "ensemble-v4+logit-v1"
+    assert served_version("ensemble-v5", registry.get_ml_version("CHALLENGER")) == "ensemble-v5+lgbm-none"
+    assert served_version("ensemble-v4", registry.get_ml_version("ATP")) == "ensemble-v4+logit-v1"
 
 
 @pytest.mark.parametrize("gap", [{}, {"d_elo_computed": None, "d_surface_elo_computed": None},
