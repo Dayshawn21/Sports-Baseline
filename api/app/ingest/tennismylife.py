@@ -13,7 +13,7 @@ from io import StringIO
 import httpx
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
-from app.core.tennismylife import PlayerNameIndex, TmlBoxScore, parse_rows, resolve_name
+from app.core.tennismylife import PlayerNameIndex, TmlBoxScore, may_be_unpublished, parse_rows, resolve_name
 from app.db.pool import SessionLocal
 from app.ingest.log_config import configure_ingest_logging
 from app.repositories.player_match_stats import PlayerMatchStat, upsert_player_match_stats
@@ -140,7 +140,13 @@ async def run(cutoff: date, *, dry_run: bool = False) -> dict[str, Counts]:
     counts = {family: Counts() for family in FAMILIES}
     async with httpx.AsyncClient(follow_redirects=True, timeout=60) as client:
         for source in source_files(cutoff, date.today()):
-            contents = await _download(client, source.path)
+            try:
+                contents = await _download(client, source.path)
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code != 404 or not may_be_unpublished(source.path, date.today()):
+                    raise
+                logger.warning("Skipped %s: not published yet", source.path)
+                continue
             collect_rows(contents, source, cutoff, index, pending, counts[source.family])
             logger.info("Read %s", source.path)
     if not dry_run:

@@ -154,3 +154,35 @@ def test_a_failed_last_download_aborts_before_any_write(rows, monkeypatch):
     with pytest.raises(httpx.ConnectError, match="download failed"):
         asyncio.run(tennismylife.run(date(2026, 1, 1)))
     assert writes == [] and len(sessions) == 1 and sessions[0].commits == 0
+
+
+@pytest.mark.parametrize("today,missing,status,ok", [
+    (date(2027, 1, 1), "2027", 404, True),
+    (date(2027, 1, 1), "2027", 403, False),
+    (date(2027, 1, 1), "2026", 404, False),
+    (date(2027, 1, 1), "ongoing_tourneys", 404, False),
+    (date(2027, 2, 1), "2027", 404, False),
+])
+def test_only_an_unpublished_new_year_file_in_january_is_skipped(rows, monkeypatch, caplog, today, missing, status, ok):
+    writes, _ = _patch_run(rows, monkeypatch)
+
+    class Today(date):
+        @classmethod
+        def today(cls):
+            return today
+
+    async def download(_client, path):
+        if missing in path:
+            request = httpx.Request("GET", tennismylife.BASE_URL + path)
+            raise httpx.HTTPStatusError("missing", request=request, response=httpx.Response(status, request=request))
+        return _csv(rows[:1])
+
+    monkeypatch.setattr(tennismylife, "date", Today)
+    monkeypatch.setattr(tennismylife, "_download", download)
+    if ok:
+        asyncio.run(tennismylife.run(date(2026, 1, 1)))
+        assert len(writes) == 2 and "2027_wta.csv" in caplog.text
+    else:
+        with pytest.raises(httpx.HTTPStatusError):
+            asyncio.run(tennismylife.run(date(2026, 1, 1)))
+        assert writes == []

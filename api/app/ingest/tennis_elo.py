@@ -11,7 +11,7 @@ import re
 import sys
 from collections import Counter, defaultdict
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timezone
 from io import StringIO
 from pathlib import Path
@@ -24,7 +24,7 @@ from app.core.tennis_elo import (
     TennisEloContractError, TennisEloMatch, TennisEloReplay, normalize_identities, parse_amendments,
     parse_identity_registry, parse_row, resolve_identity,
 )
-from app.core.tennismylife import LOCAL_TOURS, PlayerNameIndex, resolve_name
+from app.core.tennismylife import LOCAL_TOURS, PlayerNameIndex, may_be_unpublished, resolve_name
 from app.db.pool import SessionLocal
 from app.ingest.log_config import configure_ingest_logging
 from app.ingest.tennismylife import _retryable
@@ -135,6 +135,10 @@ async def download_files(day: date, cache_dir: Path) -> list[DownloadedFile]:
     async with httpx.AsyncClient(follow_redirects=True, timeout=60) as client:
         listing = json.loads(await _fetch(client, MANIFEST_URL))
         available = {f["name"]: f["url"] for f in listing["files"]}
+        unpublished = [s for s in sources if s.path not in available and may_be_unpublished(s.path, day)]
+        for source in unpublished:
+            logger.warning("Skipped %s: not published yet", source.path)
+        sources = [s for s in sources if s not in unpublished]
         if any(available.get(s.path) != BASE_URL + s.path for s in sources):
             raise TennisEloContractError("Required ELO source file missing or moved in provider manifest")
 
@@ -187,13 +191,23 @@ def amendment_fields(identity: EffectiveIdentity) -> dict[str, object]:
     return {"amendment_count": identity.amendment_count, "amendments_sha256": identity.amendments_sha256}
 
 
+def _differs_only_in_event_details(annual: TennisEloMatch, copy: TennisEloMatch) -> bool:
+    return replace(copy, provider_date=annual.provider_date, tournament=annual.tournament) == annual
+
+
 def collect_matches(
     files: list[DownloadedFile], cache_dir: Path, day: date, registry: IdentityRegistry = IdentityRegistry(),
 ) -> tuple[list[TennisEloMatch], dict[Family, Counts]]:
-    """Identities are normalized before deduplication so renumbered copies compare equal."""
+    """Identities are normalized before deduplication so renumbered copies compare equal.
+
+    The provider corrects an event's date or name in the annual file but can leave the ongoing copy stale.
+    """
     counts = {family: Counts() for family in ("ATP", "CHALLENGER", "ATP_QUALI", "WTA")}
     unique: dict[str, TennisEloMatch] = {}
+    annual_keys: set[str] = set()
     for file in files:
+        ongoing = "ongoing" in file.source.path
+        stale_copies = 0
         contents = (cache_dir / "files" / f"{file.sha256}.csv").read_bytes()
         if _sha(contents) != file.sha256:
             raise ValueError(f"ELO cached file hash mismatch: {file.source.path}")
@@ -234,13 +248,22 @@ def collect_matches(
                 continue
             match = normalize_identities(match, registry)
             if match.source_key in unique:
-                if unique[match.source_key] != match:
-                    raise TennisEloContractError(f"Conflicting ELO match copies: {file.source.path} row {number}")
+                kept = unique[match.source_key]
+                if kept != match:
+                    if not (ongoing and match.source_key in annual_keys
+                            and _differs_only_in_event_details(kept, match)):
+                        raise TennisEloContractError(f"Conflicting ELO match copies: {file.source.path} row {number}")
+                    stale_copies += 1
                 count.duplicates += 1
             else:
                 unique[match.source_key] = match
+                if not ongoing:
+                    annual_keys.add(match.source_key)
                 count.admitted += 1
-        if file_rows == 0 and "ongoing" not in file.source.path:
+        if stale_copies:
+            logger.warning("%s: kept the annual copy of %d matches whose event date or name differs",
+                           file.source.path, stale_copies)
+        if file_rows == 0 and not ongoing and not may_be_unpublished(file.source.path, day):
             raise TennisEloContractError(f"Empty required annual file: {file.source.path}")
     return list(unique.values()), counts
 
@@ -339,7 +362,8 @@ def load_manifest(path: Path, day: date) -> tuple[list[DownloadedFile], datetime
         if downloaded.utcoffset() is None or downloaded > computed:
             raise ValueError("ELO download occurred after computation")
         files.append(DownloadedFile(source, item["sha256"], downloaded))
-    if [f.source for f in files] != source_files(day):
+    listed = [f.source for f in files]
+    if listed != [s for s in source_files(day) if s in listed or not may_be_unpublished(s.path, day)]:
         raise ValueError("ELO manifest must contain every required source exactly once in order")
     return files, computed, record["mapping_sha256"], record["ratings_sha256"], record["identity_sha256"]
 

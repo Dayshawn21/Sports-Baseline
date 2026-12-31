@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import json
 from dataclasses import replace
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import httpx
@@ -51,6 +52,35 @@ def test_annual_and_identical_ongoing_results_count_once(rows, tmp_path):
     conflict = cached(tmp_path, [dict(rows[0], score="6-0 6-0")], ongoing.source)
     with pytest.raises(TennisEloContractError, match="Conflicting ELO match copies"):
         ingest.collect_matches([annual, conflict], tmp_path, DAY)
+
+
+ONGOING = ingest.SourceFile("ATP", "ongoing_tourneys.csv")
+
+
+def test_annual_copy_wins_when_an_ongoing_copy_differs_only_in_event_date_or_name(rows, tmp_path, caplog):
+    annual = cached(tmp_path, rows[:1])
+    stale = cached(tmp_path, [dict(rows[0], tourney_date="20260101", tourney_name="Old Name")], ONGOING)
+    results, counts = ingest.collect_matches([annual, stale], tmp_path, DAY)
+    assert results == ingest.collect_matches([annual], tmp_path, DAY)[0]
+    assert counts["ATP"].duplicates == 1
+    assert "ongoing_tourneys.csv: kept the annual copy of 1 matches" in caplog.text
+
+
+@pytest.mark.parametrize("change", [
+    {"score": "6-0 6-0"}, {"winner_id": "OTHER"}, {"loser_id": "OTHER"}, {"surface": "Clay"},
+])
+def test_an_ongoing_copy_that_changes_the_result_still_stops_even_with_a_shifted_date(rows, tmp_path, change):
+    annual = cached(tmp_path, rows[:1])
+    conflict = cached(tmp_path, [dict(rows[0], tourney_date="20260101", **change)], ONGOING)
+    with pytest.raises(TennisEloContractError, match="Conflicting ELO match copies"):
+        ingest.collect_matches([annual, conflict], tmp_path, DAY)
+
+
+def test_date_disagreement_without_an_annual_copy_still_stops(rows, tmp_path):
+    shifted = dict(rows[0], tourney_date="20260101")
+    for source in (ONGOING, ingest.SourceFile("ATP", "2026.csv")):
+        with pytest.raises(TennisEloContractError, match="Conflicting ELO match copies"):
+            ingest.collect_matches([cached(tmp_path, [rows[0], shifted], source)], tmp_path, DAY)
 
 
 def test_stray_main_draw_copy_in_qualifying_file_is_removed_only_on_exact_agreement(rows, tmp_path):
@@ -253,6 +283,55 @@ def test_provider_inventory_missing_or_moved_file_stops_before_file_download(tmp
     with pytest.raises(TennisEloContractError, match="missing or moved"):
         asyncio.run(ingest.download_files(DAY, tmp_path))
     assert calls == [ingest.MANIFEST_URL]
+
+
+def _download(monkeypatch, tmp_path, day, omit):
+    names = [s.path for s in ingest.source_files(day) if s.path not in omit]
+
+    async def fetch(_client, url):
+        if url == ingest.MANIFEST_URL:
+            return json.dumps({"files": [{"name": n, "url": ingest.BASE_URL + n} for n in names]}).encode()
+        assert url.removeprefix(ingest.BASE_URL) in names
+        return b"data"
+
+    monkeypatch.setattr(ingest, "_fetch", fetch)
+    monkeypatch.setattr(ingest, "_now", lambda: datetime(day.year, day.month, day.day, 12, tzinfo=timezone.utc))
+    return asyncio.run(ingest.download_files(day, tmp_path))
+
+
+NEW_YEAR_FILES = {"2027.csv", "2027_challenger.csv", "atp_quali/2027_atp_quali.csv", "2027_wta.csv"}
+
+
+def test_unpublished_new_year_files_are_skipped_in_january_and_the_manifest_reloads(tmp_path, monkeypatch, caplog):
+    day = date(2027, 1, 1)
+    files = _download(monkeypatch, tmp_path, day, NEW_YEAR_FILES)
+    assert [f.source for f in files] == [s for s in ingest.source_files(day) if s.path not in NEW_YEAR_FILES]
+    assert "2027_wta.csv" in caplog.text
+    raw = ingest._canonical_json({
+        "source": ingest.SOURCE, "as_of_date": day.isoformat(), "computed_at": ingest._now().isoformat(),
+        "mapping_sha256": "m", "ratings_sha256": "r", "identity_sha256": "i", "files": ingest._file_records(files),
+    })
+    path = tmp_path / f"{hashlib.sha256(raw).hexdigest()}.json"
+    path.write_bytes(raw)
+    assert ingest.load_manifest(path, day)[0] == files
+
+
+@pytest.mark.parametrize("day,omit", [
+    (date(2027, 2, 1), "2027.csv"), (date(2027, 1, 1), "2026.csv"), (date(2027, 1, 1), "ongoing_tourneys.csv"),
+])
+def test_other_missing_files_still_stop(tmp_path, monkeypatch, day, omit):
+    with pytest.raises(TennisEloContractError, match="missing or moved"):
+        _download(monkeypatch, tmp_path, day, {omit})
+
+
+def test_a_header_only_annual_file_is_allowed_only_for_the_new_year_in_january(rows, tmp_path):
+    header = contents(rows[:1]).split(b"\r\n")[0] + b"\r\n"
+    sha = hashlib.sha256(header).hexdigest()
+    ingest._immutable_write(tmp_path / "files" / f"{sha}.csv", header)
+    file = ingest.DownloadedFile(ingest.SourceFile("ATP", "2027.csv"), sha, NOW)
+    assert ingest.collect_matches([file], tmp_path, date(2027, 1, 2))[0] == []
+    with pytest.raises(TennisEloContractError, match="Empty required annual"):
+        ingest.collect_matches([file], tmp_path, date(2027, 2, 1))
 
 
 def test_cli_defaults_to_dry_run_and_requires_explicit_write(monkeypatch):

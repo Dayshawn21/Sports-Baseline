@@ -119,12 +119,17 @@ per command; read this file before running, scheduling or changing one.
   or `CHALLENGER`; the daily run looks back 21 days, so newly matched players
   need one `--since` run for older matches; TennisAbstract
   remains authoritative, and TennisMyLife fills display gaps without changing
-  grading or model inputs)
+  grading or model inputs). In January, a current-year file the provider has
+  not published yet is skipped with a warning, here and in the candidate ELO;
+  any other missing file fails the run
 - Candidate tennis ELO: `python -m app.ingest.tennis_elo` (dry run by
   default; `--write` stores an isolated, immutable current-UTC-day roster;
   `--manifest <path>` reuses reviewed cached inputs). Runs after the 11:00 UTC
   TennisMyLife job, with a separate `tennis-elo` dispatch choice. It never
-  replaces TennisAbstract or the served ELO source.
+  replaces TennisAbstract or the served ELO source. When an ongoing file's copy
+  of a match differs from the annual file only in event date or tournament name,
+  the annual copy is kept and counted in a warning; any other difference stops
+  the run.
 - Tennis ELO shadow freeze: `python -m app.ingest.tennis_elo_comparison`
   (dry run by default; `--write` requires reviewed activation and the first
   full UTC day; `--cycle <aware-ISO-time>` retries an immutable cycle).
