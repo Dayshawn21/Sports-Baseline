@@ -268,6 +268,21 @@ async def test_a_shadow_pairs_only_with_the_served_prediction(db: AsyncSession) 
     assert (row.match_id, row.ensemble_prob, row.shadow_prob) == (match_id, 0.60, 0.66)
 
 
+async def test_the_own_elo_check_reads_the_last_prestart_prediction_of_each_finished_match_once(db: AsyncSession) -> None:
+    ana, bea = await _pair(db)
+    kept = await add_match(db, "k1", ana, bea, status="completed", winner=ana)
+    repeat = await add_match(db, "k2", ana, bea, status="completed", winner=ana)
+    for match_id in (kept, repeat):
+        await add_prediction(db, match_id, 0.40, before_start(hours=9))
+    await add_prediction(db, kept, 0.60, before_start(hours=3))
+    await add_prediction(db, kept, 0.90, START + timedelta(hours=1))
+
+    [row] = await predictions.get_own_elo_check_rows(db, DAY, DAY)
+
+    assert (row.match_id, row.generated_at) == (kept, before_start(hours=3))
+    assert await predictions.get_own_elo_check_rows(db, DAY + timedelta(days=1), DAY + timedelta(days=9)) == []
+
+
 async def test_the_main_total_is_the_freshest_full_match_line(db: AsyncSession) -> None:
     ana, bea = await _pair(db)
     match_id = await add_match(db, "k1", ana, bea)

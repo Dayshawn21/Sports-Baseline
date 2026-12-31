@@ -687,6 +687,20 @@ async def get_latest_elo_batch(db: AsyncSession, player_ids: list[int]) -> dict[
     return {r[0]: PlayerElo(*r) for r in rows.fetchall()}
 
 
+async def get_elo_snapshots(db: AsyncSession, source: str, through: date) -> list[PlayerElo]:
+    """Every stored rating from one source up to a day, oldest first."""
+    rows = await db.execute(
+        text("""
+            SELECT player_id, as_of_date, elo, elo_hard, elo_clay, elo_grass
+            FROM player_elo
+            WHERE source = :source AND as_of_date <= :through
+            ORDER BY as_of_date, player_id
+        """),
+        {"source": source, "through": through},
+    )
+    return [PlayerElo(*r) for r in rows.fetchall()]
+
+
 async def update_ta_slug(db: AsyncSession, player_id: int, ta_slug: str) -> None:
     """Persist a custom TennisAbstract slug override for a player."""
     await db.execute(

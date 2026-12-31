@@ -184,6 +184,14 @@ per command; read this file before running, scheduling or changing one.
   (76a, amendment A3) and starts the first full UTC day after its first
   `logit-v1` shadow; Challenger kept its start and count. The first `--score` run per slice needs a
   separate yes in chat. Needs migration `0054`.
+- Own ELO check: `python -m app.backtest.tennis_own_elo_check [--score]`.
+  Read-only on the database. `tennis-own-elo-check-v1`, pre-registered in
+  `app/core/tennis_own_elo_check.py` (plan: `docs/tennis-own-elo-plan.md`),
+  decides whether our computed ELO replaces TennisAbstract's in predictions.
+  The default prints counts only. `--score` runs **once, ever**, needs a
+  separate yes in chat, and saves its report to
+  `api/data/tennis-own-elo/score.txt` before printing it; commit that file,
+  because its presence is what refuses a second run.
 - Tennis model comparison (75): `python -m app.backtest.tennis_model_comparison
   [--count | --count-unpriced | --dev-a | --dev-b | --verdict-a | --verdict-b]
   [--data-dir DIR] [--export CSV]`. Offline; it never changes what is served.

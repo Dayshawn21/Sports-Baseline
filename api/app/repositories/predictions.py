@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from sqlalchemy import text
@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.odds import implied_prob_from_american
 from app.core.tennis_grading import is_completed_score
-from app.repositories.matches import _BOOK_PRIORITY_SQL
+from app.repositories.matches import _BOOK_PRIORITY_SQL, not_a_repeat
 
 
 async def insert_prediction(
@@ -278,8 +278,46 @@ async def get_shadow_check_rows(db: AsyncSession, since: datetime, version_suffi
     return [ShadowCheckRow(*r) for r in rows.fetchall()]
 
 
+@dataclass(frozen=True)
+class OwnEloCheckRow:
+    """A finished match and its last pre-start prediction, with no result field."""
+    match_id: int
+    tour: str
+    match_date: date
+    surface: Optional[str]
+    p1_id: int
+    p2_id: int
+    start_utc: datetime
+    generated_at: datetime
+    market_prob: Optional[float]
+    stored_elo_prob: Optional[float]
+
+
+async def get_own_elo_check_rows(db: AsyncSession, first: date, last: date) -> list[OwnEloCheckRow]:
+    """Selects no winner or score, so counting the own ELO check's sample reads no outcome."""
+    rows = await db.execute(
+        text(f"""
+            SELECT m.id, m.tour, m.match_date, m.surface, m.p1_id, m.p2_id, m.start_utc,
+                   p.generated_at, p.p1_market_prob, p.p1_elo_prob
+            FROM matches m
+            JOIN LATERAL (
+                SELECT generated_at, p1_market_prob, p1_elo_prob
+                FROM predictions
+                WHERE match_id = m.id AND generated_at < m.start_utc
+                ORDER BY generated_at DESC, id DESC
+                LIMIT 1
+            ) p ON true
+            WHERE m.status = 'completed' AND m.winner_id IS NOT NULL
+              AND m.match_date BETWEEN :first AND :last AND {not_a_repeat("m")}
+            ORDER BY m.start_utc, m.id
+        """),
+        {"first": first, "last": last},
+    )
+    return [OwnEloCheckRow(*r) for r in rows.fetchall()]
+
+
 async def get_match_results(db: AsyncSession, match_ids: list[int]) -> dict[int, MatchResult]:
-    """Results for the 66a score mode only, read after the count mode's floors are met."""
+    """Results for a one-time score mode only, read after its sample is fixed."""
     rows = await db.execute(
         text("""
             SELECT id, score, best_of, winner_id, p1_id
