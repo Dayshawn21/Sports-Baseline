@@ -31,7 +31,7 @@ from app.core.tennis_wta_market_check import (
 from app.repositories.predictions import MatchResult, ServedCheckRow
 
 # The first full UTC day after the rule's commit reached master. Recorded once, on landing.
-START_DAY: date | None = None
+START_DAY: date | None = date(2027, 1, 1)
 REPORT_PATH = Path(__file__).resolve().parents[2] / "data" / "tennis-wta-market" / "score.txt"
 
 

@@ -1,7 +1,8 @@
 # WTA on the market price alone: test plan
 
-**Status:** D1 to D4 accepted 2026-12-31. The rule and counter are built but not on `master`, so the
-check has not started. Nothing is scored, and nothing served changes.
+**Status:** D1 to D4 accepted 2026-12-31. The rule reached `master` on 2026-12-31 at 18:00 UTC
+(`77156ce2`, with its review fixes in `4781b27d`), so counting starts on **2027-01-01 UTC**. Nothing is
+scored, and nothing served changes.
 
 ## The question
 
@@ -124,12 +125,12 @@ point gaps, so little is lost.
 
 ## Steps, each needing a yes
 
-1. **Build the rule and the counter** (built, awaiting review), tests first. A pure module, `app/core/tennis_wta_market_check.py`,
+1. **Build the rule and the counter** (done, PR 118), tests first. A pure module, `app/core/tennis_wta_market_check.py`,
    and a read-only command, `app/backtest/tennis_wta_market_check.py`. It prints counts by default and
    reuses the settlement and day-walk logic of `tennis_shrink_check`. *Done when* tests cover the gate
    at its limit, the sample lock, a version change, the deadline, repeats, and a refused early or
    second `--score`, and the count path selects no winner or score.
-2. **Commit the rule and land it** on `master` by fast-forward, never squashed. Then record the start
+2. **Commit the rule and land it** (done, 2026-12-31) on `master` by fast-forward, never squashed. Then record the start
    date here and as `START_DAY` in the command, which prints `not started` until then. *Done when* the commit is on `master` before the first counted match starts.
 3. **Wait.** Counts only. No running score is printed or looked at.
 4. **Score once**, with a separate yes. The output is saved to `api/data/tennis-wta-market/score.txt`

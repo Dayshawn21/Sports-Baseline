@@ -195,8 +195,8 @@ per command; read this file before running, scheduling or changing one.
   `wta-market-only-check-v1`, pre-registered in
   `app/core/tennis_wta_market_check.py` (plan:
   `docs/tennis-wta-market-only-plan.md`), decides whether WTA matches with odds
-  show the market price alone. The default prints counts only, or `not started`
-  until `START_DAY` is recorded on landing. `--score` refuses until 1,200
+  show the market price alone. The default prints counts only. Counting starts
+  2027-01-01 UTC. `--score` refuses until 1,200
   matches on 30 UTC days have settled, runs **once, ever**, needs a separate yes
   in chat, and creates `api/data/tennis-wta-market/score.txt` before it reads
   a winner, for the locked matches only. Commit that file: its presence refuses

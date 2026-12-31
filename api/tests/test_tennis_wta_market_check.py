@@ -39,6 +39,8 @@ def test_the_registered_constants():
     assert (rule.CHECK_VERSION, rule.PINNED_VERSION) == ("wta-market-only-check-v1", PIN)
     assert (rule.MIN_MATCHES, rule.MIN_DAYS, rule.MARGIN, rule.STANDARD_ERRORS) == (1200, 30, 0.005, 2.0)
     assert rule.DEADLINE == date(2027, 12, 31)
+    # The rule reached master on 2026-12-31 at 18:00 UTC.
+    assert command.START_DAY == date(2027, 1, 1)
 
 
 @pytest.mark.parametrize(("mean", "expected"), [(0.001, "adopt"), (0.00101, "keep served"), (-0.02, "adopt")])
