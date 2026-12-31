@@ -119,6 +119,7 @@ def _row(match_id=1, *, tour="ATP", version="ensemble-v2+lgbm-v6", elo=0.62, mar
         match_id=match_id, tour=tour, start_utc=start, generated_at=generated, model_version=version,
         p1_won=won, completed_score=completed, elo_prob=elo, ml_prob=None, market_prob=market,
         ensemble_prob=ensemble, market_book="draftkings", closing_market_prob=market,
+        served_market_prob=market,
     )
 
 

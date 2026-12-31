@@ -140,6 +140,7 @@ def _player(
 
 async def _shown_ratings(
     db: AsyncSession, match: Match, version: Optional[str], elo_prob: Optional[float], on: date,
+    made_at: Optional[datetime] = None,
 ) -> tuple[Mapping[int, PlayerElo], str]:
     """The ratings behind the forecast on the page, so its ELO row and ratings agree."""
     ensemble = version.split("+")[0] if version else OWN_ELO_VERSION if uses_own_elo(match.tour) else None
@@ -147,7 +148,7 @@ async def _shown_ratings(
         _, index = await predictor.history_indexes(db)
         return own_ratings(match, index), OWN_ELO_SOURCE
     if ensemble == CHALLENGER_ELO_VERSION:
-        found = await tennis_elo_repo.get_latest_snapshots(db, [match.p1_id, match.p2_id], on)
+        found = await tennis_elo_repo.get_latest_snapshots(db, [match.p1_id, match.p2_id], on, computed_by=made_at)
         return {pid: snapshot_rating(s) for pid, s in found.items()}, CHALLENGER_ELO_SOURCE
     if ensemble == CHALLENGER_FALLBACK_VERSION and elo_prob is None:
         return {}, NO_ELO_SOURCE
@@ -178,7 +179,8 @@ async def build_match_detail(
         live = predicted[0] if predicted else None
     if stored is not None:
         shown = await _shown_ratings(
-            db, match, stored.model_version, stored.p1_elo_prob, stored.generated_at.astimezone(timezone.utc).date())
+            db, match, stored.model_version, stored.p1_elo_prob, stored.generated_at.astimezone(timezone.utc).date(),
+            stored.generated_at)
     else:
         shown = await _shown_ratings(
             db, match, live.ensemble_version if live else None, live.p1_elo_prob if live else None, ref_date)

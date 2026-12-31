@@ -108,8 +108,8 @@ def repos(monkeypatch):
         calls["research"].append((elos, elo_source))
         return None
 
-    async def get_latest_snapshots(_db, _ids, on):
-        calls["snapshots"].append(on)
+    async def get_latest_snapshots(_db, _ids, on, computed_by=None):
+        calls["snapshots"].append((on, computed_by))
         return {pid: SimpleNamespace(player_id=pid, as_of_date=on, rating=TennisEloRating(
             overall, surface, None, None, 30, 30, 0, 0)) for pid, overall, surface in ((1, 1711., 1700.), (2, 1650., 1640.))}
 
@@ -166,17 +166,19 @@ def test_a_finished_match_forecast_on_our_elo_shows_our_rating(repos):
     assert _build().p1.elo > 1500 and _build().p1.elo != 1942.0
 
 
-@pytest.mark.parametrize("match, stored, predicted, on", [
-    (_match(tour="CHALLENGER"), None, _live("ensemble-v5"), TODAY),
+MORNING = datetime(2026, 9, 27, 8, tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize("match, stored, predicted, read", [
+    (_match(tour="CHALLENGER"), None, _live("ensemble-v5"), (TODAY, None)),
     (_match(tour="CHALLENGER", status="completed", winner_id=1),
-     _stored(model_version="ensemble-v5+lgbm-none", generated_at=datetime(2026, 9, 27, 8, tzinfo=timezone.utc)), [],
-     date(2026, 9, 27)),
+     _stored(model_version="ensemble-v5+lgbm-none", generated_at=MORNING), [], (date(2026, 9, 27), MORNING)),
 ])
-def test_a_challenger_forecast_shows_the_tennismylife_ratings_of_its_day(repos, match, stored, predicted, on):
+def test_a_challenger_forecast_shows_the_tennismylife_ratings_it_read(repos, match, stored, predicted, read):
     repos.state.update(match=match, stored=stored, predicted=predicted)
     detail = _build()
     assert (detail.p1.elo, detail.p1.elo_surface, detail.p2.elo) == (1711.0, 1700.0, 1650.0)
-    assert repos.calls["research"][0][1].startswith("TennisMyLife") and repos.calls["snapshots"] == [on]
+    assert repos.calls["research"][0][1].startswith("TennisMyLife") and repos.calls["snapshots"] == [read]
 
 
 @pytest.mark.parametrize("match, stored, predicted", [

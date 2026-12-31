@@ -182,7 +182,7 @@ def _prediction(tour: str, day: datetime, market: float | None, ml: float | None
     return GradedPrediction(
         match_id=1, tour=tour, start_utc=day, generated_at=day, model_version="v", p1_won=True,
         completed_score=True, elo_prob=0.5, ml_prob=ml, market_prob=market, ensemble_prob=0.5,
-        market_book=None, closing_market_prob=None,
+        market_book=None, closing_market_prob=None, served_market_prob=market,
     )
 
 

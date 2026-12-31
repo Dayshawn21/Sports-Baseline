@@ -38,3 +38,17 @@ async def test_the_newest_run_on_or_before_the_day_is_read_whole(db: AsyncSessio
     assert await read(DAY - timedelta(days=1)) == {ana: 1500.0, bea: 1600.0}
     assert await read(before - timedelta(days=1)) == {}
     assert await tennis_elo.get_latest_snapshots(db, [], DAY) == {}
+
+
+async def test_a_rating_computed_after_a_forecast_is_not_read_for_it(db: AsyncSession) -> None:
+    ana = await add_player(db, "Ana One")
+    yesterday = DAY - timedelta(days=1)
+    for batch in ([_snapshot(ana, yesterday, 1500.0)], [_snapshot(ana, DAY, 1510.0)]):
+        await tennis_elo.insert_daily_snapshots(db, batch)
+
+    async def read(hour: int) -> float:
+        at = datetime.combine(DAY, time(hour), tzinfo=timezone.utc)
+        return (await tennis_elo.get_latest_snapshots(db, [ana], DAY, computed_by=at))[ana].rating.overall
+
+    # Both runs were computed at noon of their own day.
+    assert (await read(8), await read(12), await read(15)) == (1500.0, 1510.0, 1510.0)

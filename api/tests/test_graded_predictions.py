@@ -61,7 +61,7 @@ def _row(**over) -> dict:
         "generated_at": datetime(2026, 9, 20, 13, 30, tzinfo=timezone.utc),
         "model_version": "ensemble-v1+lgbm-v6", "p1_won": True,
         "score": "6-4 6-3", "best_of": 3,
-        "elo_prob": 0.6, "ml_prob": 0.62, "ensemble_prob": 0.61,
+        "elo_prob": 0.6, "ml_prob": 0.62, "ensemble_prob": 0.61, "served_market_prob": 0.57,
         "market_book": "draftkings",
         "open_p1_odds": -150, "open_p2_odds": 130,
         "close_p1_odds": -200, "close_p2_odds": 170,
@@ -71,6 +71,11 @@ def _row(**over) -> dict:
 
 
 class TestBuildGradedPrediction:
+    @pytest.mark.parametrize("served", [None, 0.57])
+    def test_the_market_input_is_carried_apart_from_the_reread_price(self, served):
+        graded = build_graded_prediction(_row(served_market_prob=served))
+        assert graded.served_market_prob == served and graded.market_prob is not None
+
     def test_prices_are_de_vigged_for_p1(self):
         graded = build_graded_prediction(_row())
         assert graded.market_prob == pytest.approx(0.6 / (0.6 + 100 / 230))

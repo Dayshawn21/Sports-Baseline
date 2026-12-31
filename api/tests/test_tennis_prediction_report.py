@@ -18,7 +18,7 @@ def _row(match_id: int, **over) -> GradedPrediction:
         match_id=match_id, tour="ATP", start_utc=START, generated_at=START.replace(hour=13),
         model_version=DEFAULT_MODEL_VERSION, p1_won=match_id % 2 == 0, completed_score=True,
         elo_prob=0.6, ml_prob=0.62, market_prob=0.55, ensemble_prob=0.6,
-        market_book="draftkings", closing_market_prob=0.58,
+        market_book="draftkings", closing_market_prob=0.58, served_market_prob=0.55,
     )
     base.update(over)
     return GradedPrediction(**base)
@@ -30,7 +30,7 @@ def _line(text: str, starts: str) -> str:
 
 ROWS = [
     _row(1), _row(2), _row(3), _row(4),
-    _row(5, market_prob=None, closing_market_prob=None),   # model table only
+    _row(5, market_prob=None, closing_market_prob=None, served_market_prob=None),   # model table only
     _row(6, completed_score=False),                         # retirement
     _row(7, model_version="ensemble-v1+lgbm-v5"),           # other version
     _row(8, tour="CHALLENGER", ml_prob=None),               # pair only
@@ -102,10 +102,27 @@ def test_ensemble_market_cli_reports_empty_samples_and_fallback_boundary():
 
 
 def test_matches_without_odds_are_graded_against_a_coin_flip():
-    rows = [replace(_row(i, market_prob=None, model_version="ensemble-v5+lgbm-none"), tour="CHALLENGER") for i in range(1, 5)]
+    rows = [replace(_row(i, market_prob=None, served_market_prob=None, model_version="ensemble-v5+lgbm-none"), tour="CHALLENGER") for i in range(1, 5)]
     priced = replace(_row(9, model_version="ensemble-v5+lgbm-none"), tour="CHALLENGER")
     section = report([*rows, priced], "ensemble-v5+lgbm-none").split("Without a market price", 1)[1].split("\n\n", 1)[0]
     assert "0.6931" in section
     line = next(x for x in section.splitlines() if x.strip().startswith("CHALLENGER"))
     expected = score_component([r.ensemble_prob for r in rows], [r.p1_won for r in rows])
     assert "n=4" in line and f"{expected.log_loss:.4f}" in line
+
+
+def test_priced_and_unpriced_follow_what_the_forecast_used_not_the_reread_price():
+    version = "ensemble-v5+lgbm-none"
+    rows = [
+        _row(1, tour="CHALLENGER", model_version=version, served_market_prob=None),
+        _row(2, tour="CHALLENGER", model_version=version, market_prob=None),
+        _row(3, tour="CHALLENGER", model_version=version),
+        _row(4, tour="CHALLENGER", model_version=version),
+    ]
+    text = report(rows, version)
+
+    def count(section: str) -> str:
+        return _line(text.split(section, 1)[1], "CHALLENGER").split()[1]
+
+    assert count("Without a market price") == "n=1"
+    assert count("Paired ensemble-minus-market") == "n=2"

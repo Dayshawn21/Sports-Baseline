@@ -154,6 +154,7 @@ bring the switch back for review if either holds:
 - **With odds:** the forecast is worse than the market by more than two standard errors.
 - **Without odds:** log loss is above 0.6931, a coin flip, on 30 or more matches.
 
+A match counts as priced when the forecast itself had a price, not when a later lookup finds one.
 It is an alarm, not a test: 100 matches cannot show that the ratings are good.
 
 ## Decisions

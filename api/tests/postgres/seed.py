@@ -48,13 +48,14 @@ async def add_odds(
 
 async def add_prediction(
     db: AsyncSession, match_id: int, prob: float, generated_at: datetime, version: str = "v4",
+    *, market: float | None = None,
 ) -> int:
     row = await db.execute(
         text("""
-            INSERT INTO predictions (match_id, model_version, p1_ensemble_prob, generated_at)
-            VALUES (:match_id, :version, :prob, :generated_at) RETURNING id
+            INSERT INTO predictions (match_id, model_version, p1_ensemble_prob, p1_market_prob, generated_at)
+            VALUES (:match_id, :version, :prob, :market, :generated_at) RETURNING id
         """),
-        {"match_id": match_id, "version": version, "prob": prob, "generated_at": generated_at},
+        {"match_id": match_id, "version": version, "prob": prob, "market": market, "generated_at": generated_at},
     )
     return row.scalar_one()
 

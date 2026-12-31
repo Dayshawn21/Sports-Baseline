@@ -96,7 +96,8 @@ def _calibration_section(rows: list[GradedPrediction]) -> list[str]:
     return lines
 
 
-def _ensemble_market_section(rows: list[GradedPrediction]) -> list[str]:
+def _ensemble_market_section(graded: list[GradedPrediction]) -> list[str]:
+    rows = [r for r in graded if r.served_market_prob is not None]
     lines = _score_table(
         "Ensemble versus market (requires only ensemble and market; log loss, Brier)",
         rows, ENSEMBLE_MARKET_COMPONENTS,
@@ -123,7 +124,7 @@ def _ensemble_market_section(rows: list[GradedPrediction]) -> list[str]:
 def _unpriced_section(rows: list[GradedPrediction]) -> list[str]:
     lines = ["Without a market price (ensemble log loss; a coin flip scores 0.6931)"]
     for group, tours in GROUPS:
-        subset = [r for r in rows if r.tour in tours and r.market_prob is None and r.ensemble_prob is not None]
+        subset = [r for r in rows if r.tour in tours and r.served_market_prob is None and r.ensemble_prob is not None]
         if not subset:
             lines.append(f"  {group:<11}n=0")
             continue
