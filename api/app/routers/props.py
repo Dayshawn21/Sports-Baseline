@@ -1,12 +1,12 @@
 import logging
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.tennis_prop_reasons import REASONS_VERSION
 from app.db.pool import get_db
-from app.repositories.props import get_prizepicks_prop, get_today_match_odds_as_props, get_today_props
+from app.repositories.props import get_prizepicks_prop, get_today_props
 from app.schemas.props import (
     PropReasonSchema,
     PropsAuditResponse,
@@ -15,7 +15,7 @@ from app.schemas.props import (
     RecentValueSchema,
     TennisPropReasonsResponse,
 )
-from app.services.tennis import prop_adoption
+from app.services.tennis.prop_board_cache import cached_dk_json, cached_prizepicks_json
 from app.services.tennis.prop_enrichment import audit_summary, enrich_props
 from app.services.tennis.prop_reasons import build_prop_reasons
 
@@ -41,21 +41,11 @@ async def get_prizepicks_props_audit(db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/prizepicks", response_model=PropsResponse)
-async def get_prizepicks_props(db: AsyncSession = Depends(get_db)):
-    try:
-        now = datetime.now(UTC)
-        props = await get_today_props(db, source="prizepicks")
-        enriched = await enrich_props(db, props, now=now)
-        adopted = await prop_adoption.load_adopted(db)
-        enriched = prop_adoption.apply_adoption(props, enriched, adopted, now)
-        return PropsResponse(
-            source="prizepicks",
-            count=len(props),
-            props=enriched,
-        )
-    except Exception as e:
-        logger.exception("PrizePicks props failed")
-        raise HTTPException(status_code=500, detail="PrizePicks props are temporarily unavailable.") from e
+async def get_prizepicks_props(db: AsyncSession = Depends(get_db)) -> Response:
+    body = await cached_prizepicks_json(db)
+    if body is None:
+        raise HTTPException(status_code=500, detail="PrizePicks props are temporarily unavailable.")
+    return Response(content=body, media_type="application/json")
 
 
 @router.get("/prizepicks/{prop_id:int}/reasons", response_model=TennisPropReasonsResponse)
@@ -83,13 +73,8 @@ async def get_prizepicks_prop_reasons(prop_id: int, db: AsyncSession = Depends(g
 
 
 @router.get("/dk", response_model=PropsResponse)
-async def get_dk_props(db: AsyncSession = Depends(get_db)):
-    props = await get_today_props(db, source="draftkings")
-    odds_props = await get_today_match_odds_as_props(db, books=["draftkings"])
-    props = [*props, *odds_props]
-    enriched = await enrich_props(db, props, now=datetime.now(UTC))
-    return PropsResponse(
-        source="draftkings",
-        count=len(props),
-        props=enriched,
-    )
+async def get_dk_props(db: AsyncSession = Depends(get_db)) -> Response:
+    body = await cached_dk_json(db)
+    if body is None:
+        raise HTTPException(status_code=503, detail="DraftKings props are temporarily unavailable.")
+    return Response(content=body, media_type="application/json")

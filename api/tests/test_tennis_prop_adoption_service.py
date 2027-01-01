@@ -14,9 +14,9 @@ from app.core.tennis_prop_check import CheckFunnel, CheckResult, TennisSlice
 from app.db.pool import get_db
 from app.main import app
 from app.repositories.props import Prop
-from app.routers import props as props_router
 from app.schemas.props import PropLine
-from app.services.tennis import prop_adoption
+from app.services.serial_build_cache import SerialBuildCache
+from app.services.tennis import prop_adoption, prop_board_cache
 
 NOW = datetime(2026, 11, 2, 12, tzinfo=UTC)
 START = NOW + timedelta(hours=3)
@@ -136,8 +136,9 @@ def no_row_client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     async def session() -> object:
         return _Session(None)
 
-    monkeypatch.setattr(props_router, "get_today_props", no_props)
-    monkeypatch.setattr(props_router, "enrich_props", no_lines)
+    monkeypatch.setattr(prop_board_cache, "_BOARDS", SerialBuildCache(60, 10, 2))
+    monkeypatch.setattr(prop_board_cache, "get_today_props", no_props)
+    monkeypatch.setattr(prop_board_cache, "enrich_props", no_lines)
     app.dependency_overrides[get_db] = session
     yield TestClient(app)
     app.dependency_overrides.pop(get_db)

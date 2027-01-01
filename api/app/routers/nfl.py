@@ -21,7 +21,8 @@ from app.schemas.nfl import (
 from app.season_query import model_season
 from app.services.nfl.game_detail import build_game_detail
 from app.services.nfl.game_notes_cache import NflGameNotFound, cached_game_context, cached_game_notes
-from app.services.nfl.line_only_props import build_line_only_props, build_week_line_only_props
+from app.services.nfl.line_only_cache import cached_week_line_only_json
+from app.services.nfl.line_only_props import build_line_only_props
 from app.services.nfl.other_markets import build_player_other_markets
 from app.services.nfl.player_detail import build_player_detail
 from app.services.nfl import prop_lines_snapshot, ranking_snapshot, track_record
@@ -79,8 +80,11 @@ async def get_game_context(game_id: int) -> NflGameContextResponse:
 @router.get("/line-only-props", response_model=NflLineOnlyBoardResponse)
 async def get_week_line_only_props(
     season: int, week: int, db: AsyncSession = Depends(get_db),
-) -> NflLineOnlyBoardResponse:
-    return await build_week_line_only_props(db, season, week)
+) -> Response:
+    body = await cached_week_line_only_json(db, season, week)
+    if body is None:
+        raise HTTPException(status_code=503, detail="NFL line-only props are unavailable; try again shortly")
+    return Response(content=body, media_type="application/json")
 
 
 @router.get("/players/{player_id}", response_model=NflPlayerDetailResponse)
