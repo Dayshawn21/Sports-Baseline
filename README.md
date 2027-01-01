@@ -41,9 +41,10 @@ answers questions about that data in plain English.
 | Soccer | Slate, match (market, price movement) | None. Schedules and odds only; the one model tested did not pass. Prices are hidden on the live demo until the provider agrees to their display. |
 
 Every page shares one layout: a sidebar on desktop and a bottom tab bar on
-phones. Green marks a validated pick or a tennis pick's expected value, which is the
-model's own estimate; amber marks only an injury status;
-everything else is gray reference. A Watchlist saves prop lines in the
+phones. On slates, boards and player pages, green marks only a validated pick. On
+track record pages, green and red mark results more than two standard errors
+better or worse than their baseline. Amber marks an injury status or a warning;
+every other model number is gray reference. A Watchlist saves prop lines in the
 visitor's own browser, with no account, and each prop board shows whether a
 saved line has moved or been pulled.
 
@@ -52,7 +53,7 @@ saved line has moved or been pulled.
 ![NBA prop board: gray reference rows, P(over) for assists only](docs/screenshots/nba-board.png)
 
 The tennis slate shows a pick only when a book price is stored for it, with
-its modelled EV; otherwise it says there are no picks and lists the next
+its modelled EV in gray; otherwise it says there are no picks and lists the next
 matches' model leans in gray, unranked. A large EV figure is the model's own
 estimate, not a validated edge. Tennis prop lines
 no longer carry confidence tiers: the old tier record lost at every tier, so

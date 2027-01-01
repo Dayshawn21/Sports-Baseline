@@ -27,18 +27,15 @@
   letter-spacing: 0.08em;
 }
 
-.tennis-tier.is-lock { color: var(--positive); background: var(--positive-soft); }
-.tennis-tier.is-strong { color: var(--positive); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--positive) 35%, transparent); }
-.tennis-tier.is-lean { color: var(--caution); background: var(--caution-soft); }
 .tennis-tier.is-neutral { color: var(--text-secondary); box-shadow: inset 0 0 0 1px var(--border-card); }
 
-/* ── Digest boxes (38c1): the shared strip, with a priced best bet's EV in green ── */
+/* ── Digest boxes (38c1): the shared strip, all gray: no tennis pick has passed a check ── */
 
 /* The strip, legend and table keep the game slates' spacing: 22px under the head, 28px above the table. */
 .unified-tennis-page .unified-notices:empty { display: none; }
 .unified-tennis-page .unified-notices:empty + .nfl-slate__legend { margin-top: 22px; }
 .unified-tennis-page .tennis-slate-table { margin-top: 28px; }
-.tennis-digest__ev { color: var(--positive); }
+.tennis-digest__ev { color: var(--text-secondary); }
 .tennis-digest__foot { display: flex; align-items: center; gap: var(--space-2); margin-top: 6px; }
 
 /* ── Match table ── */
@@ -219,9 +216,9 @@ a.tennis-slate-table__toggle:hover { color: inherit; }
   text-overflow: ellipsis;
 }
 
-/* Only a priced best bet carries this; the lean itself stays gray. */
+/* Only a priced best bet carries this. */
 .tennis-slate-table__pick .tennis-slate-table__lean-ev {
-  color: var(--positive);
+  color: var(--text-secondary);
   font-weight: 600;
 }
 

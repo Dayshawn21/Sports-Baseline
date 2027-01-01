@@ -8,10 +8,10 @@ import { fmtEv } from '~/utils/tennisSlate'
 function PickRows({ picks, bestBet }: { picks: BestPick[]; bestBet: boolean }) {
   return <ul className="tennis-match-picks">
     {picks.map((pick, index) => <li key={`${pick.pickType}-${pick.pick}-${index}`}>
-      <div><small>{bestBet ? 'Best bet' : 'Angle'} · {pick.label}</small><strong>{pick.pick}</strong><p>{pick.reasoning}</p></div>
+      <div><small>{bestBet ? 'Priced pick' : 'Angle'} · {pick.label}</small><strong>{pick.pick}</strong><p>{pick.reasoning}</p></div>
       <div className="tennis-match-picks__numbers">
         <span>{fmtAmerican(pick.oddsAmerican)} · Model {fmtPct(pick.modelProb)}</span>
-        <span className={bestBet && (pick.evPct ?? 0) > 0 ? 'is-play' : undefined}>{fmtEv(pick.evPct)} EV</span>
+        <span className="tennis-match-picks__ev">{fmtEv(pick.evPct)} EV</span>
         <span className="tennis-tier is-neutral">{pick.confidence}</span>
       </div>
     </li>)}
@@ -28,6 +28,6 @@ export default function MatchPicks({ detail }: { detail: MatchDetail }) {
       : query.isLoading ? <p role="status">Loading match picks...</p>
       : query.isError ? <p role="alert">Match picks could not be loaded. <button className="tennis-prop-text-action" onClick={() => void query.refetch()}>Retry match picks</button></p>
       : bestBets.length + angles.length === 0 ? <p>No match picks meet the current display rules. Available prop lines are listed below.</p>
-      : <><PickRows picks={bestBets} bestBet /><PickRows picks={angles} bestBet={false} /></>}
+      : <><p className="tennis-match-picks__note">Model estimates, not validated picks.</p><PickRows picks={bestBets} bestBet /><PickRows picks={angles} bestBet={false} /></>}
   </section>
 }

@@ -18,9 +18,9 @@ work per slate, and it does not scale past a handful of matches.
 
 This project does that reconciliation automatically. It ingests matches, odds,
 player stats, and props on a schedule, runs a calibrated model ensemble against
-them, and surfaces only the plays where the model's probability diverges from the
-market's implied probability by enough to be worth a bet. The output is a ranked
-shortlist with stake sizing, not a wall of data to interpret.
+them, and shows where the model's probability diverges from the market's implied
+probability. Only a signal that passed a pre-registered check is called validated;
+everything else is shown as the model's own estimate.
 
 The second problem it solves is honesty about results. Picks that are never
 graded cannot be evaluated, so the app stores its predictions before each start

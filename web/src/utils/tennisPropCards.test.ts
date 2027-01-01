@@ -68,13 +68,13 @@ describe('propCard', () => {
       key: 'prizepicks-7', playerName: 'Ben Shelton', meta: 'Ben Shelton vs Jakub Mensik · Tokyo', startText: 'Sep 29, 12:10 AM CT',
       payoutTier: 'standard', pickLabel: 'Over / under', valueLabel: 'Line', valueText: '11.5', unit: 'aces',
       projectionText: '13.4', gapText: '+1.9', hitPct: 66, breakEvenPct: 57.7, breakEvenLabel: 'Break-even 57.7% · standard',
-      evText: '+14.4%', evTone: null, opponentText: 'Opp allows 0.6', trust: 'Reference', source: 'PrizePicks', sampleText: 'n=34',
+      evText: '+14.4%', opponentText: 'Opp allows 0.6', trust: 'Reference', source: 'PrizePicks', sampleText: 'n=34',
     })
     expect(card).not.toHaveProperty('confidence')
   })
 
   it('gives an unadopted card no side label and no signal (48g)', () => {
-    expect(propCard(row())).toMatchObject({ adopted: false, marginText: null, pickLabel: 'Over / under', evTone: null })
+    expect(propCard(row())).toMatchObject({ adopted: false, marginText: null, pickLabel: 'Over / under' })
     expect(propCard(row({ oddsType: 'goblin' }))).toMatchObject({ adopted: false, pickLabel: 'Over only' })
   })
 
@@ -83,6 +83,13 @@ describe('propCard', () => {
     const card = propCard(row({ adoptedPick }))
     expect(card).toMatchObject({ adopted: true, pickLabel: 'UNDER', marginText: '+6.5 pts vs break-even', trust: 'Pick' })
     expect(pickClass('side', card)).toBe('side is-validated')
+  })
+
+  it("gives an adopted under its own hit rate, while hitPct stays the board's P(over)", () => {
+    const adoptedPick = { side: 'under' as const, probability: 0.64, breakEven: 0.577, margin: 0.063, rule: 'tennis-props-check-v1', projectionVersion: 'props-v3' }
+    const card = propCard(row({ pOver: 0.36, pUnder: 0.64, adoptedPick }))
+    expect(card).toMatchObject({ pickLabel: 'UNDER', sideHitPct: 64, hitPct: 36 })
+    expect(propCard(row())).toMatchObject({ sideHitPct: 66, hitPct: 66 })
   })
 
   it('exposes no tier even from a row that still carries one', () => {
@@ -99,13 +106,13 @@ describe('propCard', () => {
 
   it('names no side on a PrizePicks under and leaves its EV uncolored', () => {
     const card = propCard(row({ recommendation: 'UNDER', evPct: -3.25 }))
-    expect(card).toMatchObject({ pickLabel: 'Over / under', evText: '-3.3%', evTone: null })
-    expect(propCard(row({ evPct: 40 })).evTone).toBeNull()
+    expect(card).toMatchObject({ pickLabel: 'Over / under', evText: '-3.3%' })
+    expect(propCard(row({ evPct: 40 })).evText).toBe('+40.0%')
   })
 
   it('shows a goblin as over only, its P(over) beside the 75.8% goblin break-even', () => {
     const card = propCard(row({ oddsType: 'goblin', pOver: 0.7, pUnder: 0.25, breakEvenPct: 75.8 }))
-    expect(card).toMatchObject({ pickLabel: 'Over only', payoutTier: 'goblin', breakEvenLabel: 'Break-even 75.8% · goblin', evTone: null })
+    expect(card).toMatchObject({ pickLabel: 'Over only', payoutTier: 'goblin', breakEvenLabel: 'Break-even 75.8% · goblin' })
     expect(card.hitPct).toBeCloseTo(73.68, 2)
   })
 
@@ -113,9 +120,10 @@ describe('propCard', () => {
     expect(propCard(row({ oddsType: 'demon', breakEvenPct: 41.3 }))).toMatchObject({ pickLabel: 'Over only', breakEvenLabel: 'Break-even 41.3% · demon' })
   })
 
-  it('keeps a priced book row on its own side, colored by EV', () => {
+  it('keeps a priced book row on its own side, its EV never colored because no check adopted it', () => {
     const dk = propCard(row({ source: 'draftkings', recommendation: 'UNDER', evPct: 5 }))
-    expect(dk).toMatchObject({ payoutTier: null, pickLabel: 'UNDER', evTone: 'positive', breakEvenLabel: 'Break-even 57.7%' })
+    expect(dk).toMatchObject({ payoutTier: null, pickLabel: 'UNDER', evText: '+5.0%', breakEvenLabel: 'Break-even 57.7%' })
+    for (const evPct of [5, -5]) expect(propCard(row({ source: 'draftkings', evPct }))).not.toHaveProperty('evTone')
     expect(dk.hitPct).toBe(66)
   })
 
@@ -126,7 +134,7 @@ describe('propCard', () => {
       hitPct: 57.8, source: 'Market odds', sampleText: '--', flags: ['small_sample'],
     })
     expect(card.breakEvenLabel).toMatch(/^Market \d+\.\d%$/)
-    expect(card).toMatchObject({ evText: '--', evTone: null, gapText: null, trust: 'Review' })
+    expect(card).toMatchObject({ evText: '--', gapText: null, trust: 'Review' })
   })
 
   it('shows a win-a-set row as the confidence, unpriced, with no bar', () => {
@@ -155,7 +163,7 @@ describe('propCard', () => {
     const card = propCard(row({ dataQualityFlags: ['small_sample', 'ungraded_stat'], playerName: null, matchup: null, tournament: null, line: null, statAvg: null, evPct: null, opponentStatAvg: null, matchesCount: null }))
     expect(card).toMatchObject({
       flags: ['small_sample', 'ungraded_stat'], playerName: 'Unknown player', meta: 'ATP · Hard', valueText: '--',
-      projectionText: '--', evText: '--', evTone: null, opponentText: null, sampleText: '--',
+      projectionText: '--', evText: '--', opponentText: null, sampleText: '--',
     })
   })
 })

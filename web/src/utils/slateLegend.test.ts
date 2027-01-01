@@ -65,6 +65,7 @@ describe('tennisLegend', () => {
     expect(pick).not.toMatch(/carry their expected value/)
     expect(pick).toMatch(/expected value only when a book price is stored/)
     expect(pick).toMatch(/Model lean .* gray/)
+    expect(pick).toMatch(/model estimate, not validated/)
   })
 
   it('names the active prop source', () => {

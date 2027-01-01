@@ -20,10 +20,11 @@ export interface TennisPropCardModel {
   gapText: string | null
   /** P(over), push excluded, on a PrizePicks line; the model's probability on a moneyline or Win a Set row. */
   hitPct: number | null
+  /** The adopted side's own probability; hitPct when nothing is adopted. On PrizePicks lines hitPct is always P(over). */
+  sideHitPct: number | null
   breakEvenPct: number | null
   breakEvenLabel: string | null
   evText: string
-  evTone: 'positive' | 'negative' | null
   /** True only on a line 48e adopted: the one case a PrizePicks card shows a side and a signal color. */
   adopted: boolean
   /** Push-excluded P(side) minus break-even, in points, on an adopted line. */
@@ -43,11 +44,6 @@ export function startLabel(value: string | null): string {
 
 function clampPct(value: number | null | undefined): number | null {
   return value == null ? null : Math.min(100, Math.max(0, value))
-}
-
-function evTone(evPct: number | null | undefined): TennisPropCardModel['evTone'] {
-  if (evPct == null || evPct === 0) return null
-  return evPct > 0 ? 'positive' : 'negative'
 }
 
 function valueText(row: TennisBoardLine): string {
@@ -93,6 +89,7 @@ export function propCard(row: TennisBoardLine): TennisPropCardModel {
   const tier = payoutTier(row)
   const direction = row.recommendation?.toUpperCase() ?? '--'
   const breakEven = clampPct(row.breakEvenPct)
+  const hitPct = tier != null ? decisionOverPct(row) : row.hitProbability == null ? null : clampPct(row.hitProbability * 100)
   const matchFinished = !row.matchup && row.dataQualityFlags?.some(flag => flag === 'match_finished' || flag === 'match_link_invalid')
   const matchMeta = matchFinished ? 'Match finished' : row.matchup ?? [row.tour, row.surface].filter(Boolean).join(' · ')
   return {
@@ -109,11 +106,11 @@ export function propCard(row: TennisBoardLine): TennisPropCardModel {
     unit: priced ? null : marketLabel(row.statType).toLowerCase(),
     projectionText: row.statAvg == null ? '--' : priced ? `${row.statAvg.toFixed(1)}%` : row.statAvg.toFixed(1),
     gapText: gapText(row, priced),
-    hitPct: tier != null ? decisionOverPct(row) : row.hitProbability == null ? null : clampPct(row.hitProbability * 100),
+    hitPct,
+    sideHitPct: row.adoptedPick ? clampPct(row.adoptedPick.probability * 100) : hitPct,
     breakEvenPct: breakEven,
     breakEvenLabel: breakEvenLabel(row, breakEven),
     evText: row.evPct == null ? '--' : fmtSigned(row.evPct, 1, '%'),
-    evTone: tier != null ? null : evTone(row.evPct),
     adopted: row.adoptedPick != null,
     marginText: row.adoptedPick ? fmtSigned(row.adoptedPick.margin * 100, 1, ' pts vs break-even') : null,
     opponentText: row.opponentStatAvg == null ? null : `Opp allows ${row.opponentStatAvg.toFixed(1)}`,

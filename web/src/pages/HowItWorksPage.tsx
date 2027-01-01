@@ -47,7 +47,7 @@ const LEGEND = [
   {
     tone: 'is-positive',
     name: 'Green',
-    meaning: 'On a slate or board, a validated prop pick or the positive expected value of a tennis pick. On a track record page, a result more than 2 standard errors better than its baseline.',
+    meaning: 'On a slate, board or player page, a validated pick: one that passed its check. On a track record page, a result more than 2 standard errors better than its baseline.',
   },
   {
     tone: 'is-negative',
@@ -57,7 +57,7 @@ const LEGEND = [
   {
     tone: 'is-neutral',
     name: 'Gray',
-    meaning: 'Everything else. Gray means reference, not a recommendation. NFL, NBA, NHL and soccer numbers are always gray until a check passes.',
+    meaning: 'Everything else. Gray means reference, not a recommendation. In every sport, model numbers stay gray until a check passes.',
   },
 ] as const
 
