@@ -328,6 +328,12 @@ export function isAdopted(line: Pick<PropLine, 'adoptedPick'>): boolean {
   return line.adoptedPick != null
 }
 
+/** A pick ends when its match starts, even on a page loaded before then; the line stays as a reference. */
+export function withoutStartedPicks(props: PropLine[], now: number): PropLine[] {
+  const ended = (line: PropLine) => isAdopted(line) && !(Date.parse(line.startTime ?? '') > now)
+  return props.some(ended) ? props.map(line => ended(line) ? { ...line, adoptedPick: null } : line) : props
+}
+
 export function trustLabel(line: PropLine): string {
   if (isAdopted(line)) return 'Pick'
   return isTennisRateable(line) ? 'Reference' : 'Review'
