@@ -60,7 +60,7 @@ export default function NflRankingSlices({ data, referenceOnly = false, planNote
     {!referenceOnly && <p className="nfl-model-note">
       A slice adopts only when its fixed sample (the first whole weeks holding {rule.minPicks} picks over{' '}
       {rule.minWeeks}+ weeks) hits break-even plus 2 standard errors. A reject is final for
-      this model version. Rates stay gray until then; the error bar is the binomial standard error after goblin and demon
+      this pair of model and P(over) versions. Rates stay gray until then; the error bar is the binomial standard error after goblin and demon
       ladders collapse to one pick per bet.
     </p>}
     <TechnicalDetails>
