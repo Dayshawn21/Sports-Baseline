@@ -178,9 +178,9 @@ per command; read this file before running, scheduling or changing one.
   `tennis-shrink-check-v1`, pre-registered in `app/core/tennis_shrink.py`
   (commit `5d99a7f0`): the `shrink-v1` shadow (at a 3+ point gap to the
   market, keep half the gap) is stored in `prediction_shadows` beside each
-  prediction with a market price by the daily predictions job. The default
-  prints counts only (coverage, affected matches, days, status) and reads no
-  result. `--score` refuses until a slice has 400 affected settled matches on
+  prediction with a market price by the predictions job (daily and after each
+  odds update). The default prints counts only (coverage, affected matches,
+  days, status) and reads no result. `--score` refuses until a slice has 400 affected settled matches on
   30 UTC days with 98% coverage, then locks that sample once and adopts only
   if the shadow beats the served model by more than 2 SE; `keep served` is
   final for `shrink-v1`. Each slice pins its served version (`ATP+WTA`
