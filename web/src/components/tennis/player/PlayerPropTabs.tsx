@@ -12,6 +12,7 @@ import {
   FORM_PARAM, MARKET_PARAM, MATCH_PARAM, PROP_PARAM, formShortNote, formWindowOptions, formWindowSample, matchOptions, parseTennisFormWindow, playerMarketTabs, resolveFormWindow, tennisFormSample, tennisFormTitle, tennisTabSearch,
   type FormWindowOption, type PlayerMatchOption, type TennisFormWindow,
 } from '~/utils/tennisPlayerProps'
+import { playerTabSearch } from '~/utils/tennisPlayerView'
 import { buildTennisPropBoard, lineNumber, marketLabel, marketTitle, moneylineBoardRows, winASetBoardRows, type TennisBoardLine } from '~/utils/tennisPropBoard'
 import { formBarLabel } from '~/utils/nflFormWindow'
 import { recentStatBars } from '~/utils/tennisPropCards'
@@ -98,7 +99,7 @@ export default function PlayerPropTabs({ playerId, playerName }: { playerId: num
   }, [loading, propId, marketParam])
 
   const update = (key: string, value: string | null) => setParams(previous => {
-    const next = new URLSearchParams(previous)
+    const next = playerTabSearch(previous, 'props')
     if (value === null) next.delete(key)
     else next.set(key, value)
     return next
@@ -106,7 +107,7 @@ export default function PlayerPropTabs({ playerId, playerName }: { playerId: num
 
   if (loading) return <section className="tennis-player-props">{heading}<div className="tennis-match-empty">Loading today's props...</div></section>
   if (allFailed) return <section className="tennis-player-props">{heading}<div className="tennis-match-empty">Today's props could not be loaded.</div></section>
-  if (tabs.length === 0) return null
+  if (tabs.length === 0) return <section className="tennis-player-props">{heading}<div className="tennis-match-empty">No props listed for {playerName} right now.</div></section>
 
   const tab = tabs.find(item => item.market === params.get(MARKET_PARAM)) ?? tabs[0]
   const matches = matchOptions([...tab.rated, ...tab.review], predictions, playerId, playerName)
@@ -120,7 +121,7 @@ export default function PlayerPropTabs({ playerId, playerName }: { playerId: num
 
   return <section className="tennis-player-props" aria-label={`${playerName} props`}>
     <PlayerMarketTabs heading="Today's props" tabs={tabs.map(item => ({ key: item.market, label: marketTitle(item.market) }))}
-      selectedIndex={tabs.indexOf(tab)} hrefFor={key => tennisTabSearch(params, key, tabs[0].market)}>
+      selectedIndex={tabs.indexOf(tab)} hrefFor={key => tennisTabSearch(playerTabSearch(params, 'props'), key, tabs[0].market)}>
     <TennisMarketPanel market={tab.market} rated={rated} review={review} selectedId={propId} form={<FormChart row={firstLine} log={log} window={window} option={option} controls={<>
         {matches.length > 1 && <SegmentSwitch label="Match" value={String(option?.matchId)} options={matches.map(item => ({ value: String(item.matchId), label: item.opponentName ? `vs ${item.opponentName}` : item.matchup ?? 'Match' }))} onChange={value => update(MATCH_PARAM, value === String(matches[0].matchId) ? null : value)} />}
         <SegmentSwitch label="Form window" value={window} options={windowChoices(windowOptions)} onChange={value => update(FORM_PARAM, value === '5' ? null : value)} />

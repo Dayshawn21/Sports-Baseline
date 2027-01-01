@@ -6,14 +6,12 @@ import LoadingState from '~/components/shared/LoadingState'
 import MatchBrief from '~/components/shared/MatchBrief'
 import PageHead from '~/components/shared/PageHead'
 import MatchHeader from '~/components/tennis/match/MatchHeader'
-import MatchComponents from '~/components/tennis/match/MatchComponents'
+import MatchFactors from '~/components/tennis/match/MatchFactors'
 import MatchHero from '~/components/tennis/match/MatchHero'
 import MatchOddsChart from '~/components/tennis/match/MatchOddsChart'
 import MatchRecentForm from '~/components/tennis/match/MatchRecentForm'
 import MatchSidebar from '~/components/tennis/match/MatchSidebar'
 import MatchPropsPanel from '~/components/tennis/match/MatchPropsPanel'
-import MatchSurfaceContext from '~/components/tennis/match/MatchSurfaceContext'
-import MatchWorkloadContext from '~/components/tennis/match/MatchWorkloadContext'
 import MatchFreshness from '~/components/tennis/match/MatchFreshness'
 import { useMatchDetail } from '~/hooks/useMatchDetail'
 import { useMatchView } from '~/hooks/useMatchView'
@@ -52,12 +50,10 @@ function MatchSections({ detail: data }: { detail: MatchDetail }) {
       { key: 'analysis', label: 'Analysis', children: <div className="tennis-match-layout">
         <section className="tennis-match-main">
           <MatchHero detail={data} />
-          <MatchComponents detail={data} />
-          <MatchSurfaceContext detail={data} />
-          <MatchWorkloadContext detail={data} />
-          <MatchFreshness detail={data} />
           <MatchOddsChart detail={data} />
           <MatchRecentForm detail={data} />
+          <MatchFactors detail={data} />
+          <MatchFreshness detail={data} />
         </section>
         <MatchSidebar detail={data} onOpenProps={() => setView({ tab: 'props' })} />
       </div> },

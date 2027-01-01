@@ -11,6 +11,7 @@ import {
   type HistoryFilters,
 } from '~/utils/projectionHistory'
 import { opponentShortName, MARKET_PARAM } from '~/utils/tennisPlayerProps'
+import { playerTabSearch } from '~/utils/tennisPlayerView'
 import { marketLabel } from '~/utils/tennisPropBoard'
 
 const ALL = 'all'
@@ -45,7 +46,7 @@ export default function PlayerProjectionHistory({ playerId, playerName }: { play
     const shown = filterHistory(points, filters)
     const update = (next: Partial<HistoryFilters>) => {
       const merged = { ...filters, ...next }
-      setParams(previous => new URLSearchParams(historySearch(previous, merged, defaultStat)), { replace: true })
+      setParams(previous => new URLSearchParams(historySearch(playerTabSearch(previous, 'record'), merged, defaultStat)), { replace: true })
     }
     return {
       kind: 'chart',
