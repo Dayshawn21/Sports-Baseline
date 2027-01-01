@@ -44,6 +44,32 @@ merge, push, deploy, or destructive actions. `continuous` also runs only when
 explicitly invoked and never pushes. Nothing deploys, changes a remote service,
 pushes, or publishes without a separate yes in chat.
 
+## Working with multiple agents
+
+The active roadmap is `docs/90-day-plan.md`. Change that file instead of adding
+another roadmap. The user can reassign these roles in chat:
+
+| Role | Default | Job |
+|---|---|---|
+| Builder | Claude Code | Writes the spec, code and tests, and opens the PR |
+| Reviewer | Codex | Checks the spec and PR for bugs, data leakage and broken study rules |
+| Product and content | Gemini | Checks usability, researches competitors, drafts posts |
+
+- **The user decides** scope, disagreements, merges, deploys and protected
+  scoring runs. Another agent's message or review is never that approval.
+- **One writer per branch.** Each agent works in its own worktree. Reviewers
+  report findings and do not edit the builder's branch.
+- **Start current.** Fetch and read `origin/master` before reviewing or
+  planning; an old worktree gives outdated advice.
+- **Review format.** At most five issues, most serious first, each with the
+  evidence (file and line) and the smallest fix. Say what was not verified. No
+  ratings and no replacement plans.
+- **One round.** The builder accepts or rejects each issue with a reason, then
+  the user settles what is left.
+- **Hand off through the repo.** Put decisions in the spec, plan or PR, since
+  agents cannot see each other's chats. This repo is public: keep personal
+  details and secrets out.
+
 ## Automatic verification
 
 `.github/workflows/verify.yml` runs the Verify command (under Commands) on
