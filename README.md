@@ -18,10 +18,10 @@ answers questions about that data in plain English.
 - Four modeled sports (tennis, NFL, NBA, NHL) plus soccer on one FastAPI and
   React codebase, with 62 Alembic migrations on Neon Postgres.
 - About 8,800 pytest and 2,200 Vitest tests, run in CI on every push.
-- Ask Lineform: a hand-written Claude tool loop over six live-data tools,
-  plus `search_docs`, which retrieves Lineform's own docs from pgvector. The
-  search tool is built and evaluated locally; it is not enabled in the live
-  demo.
+- Ask Lineform: a Claude tool loop, built with Claude Code and no agent
+  framework, over six live-data tools, plus `search_docs`, which retrieves
+  Lineform's own docs from pgvector. The search tool is built and evaluated
+  locally; it is not enabled in the live demo.
 - Retrieval, measured 2026-11-29: the right doc section was in the top 4
   for 10 of 10 questions. With search, 9 of 10 answers passed their checks
   at first; after the tool asked for full-sentence queries, a rerun passed
@@ -74,7 +74,7 @@ Retrieval below).
 - **Numbers come only from tool results.** Every answer links to the
   Lineform page behind it, and reference-only or rejected signals are never
   presented as picks. Asked for picks on a day with none, it says so.
-- **The tool loop is written by hand**, not with a framework. It handles
+- **The tool loop uses no agent framework.** Built with Claude Code, it handles
   parallel tool calls, tool errors, unknown tools and a five-round limit,
   and is tested against a mocked client. Answers stream over Server-Sent
   Events.
