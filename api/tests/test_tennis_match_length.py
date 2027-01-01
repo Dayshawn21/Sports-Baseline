@@ -4,9 +4,10 @@ from datetime import date
 import numpy as np
 import pytest
 
+from app.backtest import tennis_match_length as fit
 from app.backtest.tennis_match_length import (
     CURRENT_SD, LengthMatch, Losses, bias_rows, choose, clustered_difference, cross_validated, fit_candidate,
-    fold_of, game_log_loss, length_match, real_holds,
+    fold_of, game_log_loss, length_match, parse_matches, real_holds,
 )
 from app.core.valuebetennis import VbtMatch
 
@@ -137,3 +138,12 @@ def test_bias_rows_group_by_tour_then_surface() -> None:
     assert rows["WTA"].n == 2
     assert rows["WTA"].games == pytest.approx(0.5)
     assert rows["WTA clay"].sets == pytest.approx(0.2)
+
+
+def test_a_row_from_another_season_is_dropped_before_its_score_is_parsed(monkeypatch: pytest.MonkeyPatch) -> None:
+    parsed: list[str] = []
+    monkeypatch.setattr(fit, "parse_row", lambda row: parsed.append(row["score"]))
+    contents = b"\xef\xbb\xbfdate;score\n2022-05-01;6-4 6-4\n2021-05-01;7-6 7-6\n;6-0 6-0\n"
+
+    assert parse_matches(contents, 2022) == []
+    assert parsed == ["6-4 6-4"]

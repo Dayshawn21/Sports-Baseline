@@ -1,3 +1,4 @@
+import hashlib
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -103,7 +104,7 @@ def test_a_score_no_tiebreak_set_can_produce_is_left_out() -> None:
 def stubbed(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """The run's steps in order, with no data file and no model behind them."""
     steps: list[str] = []
-    monkeypatch.setattr(check, "verify_files", lambda _: steps.append("files"))
+    monkeypatch.setattr(check, "verify_files", lambda _: steps.append("files") or b"verified")
     monkeypatch.setattr(check, "prepare", lambda _: steps.append("model") or {})
     monkeypatch.setattr(check, "load_test_matches", lambda _: steps.append("scores") or [])
     monkeypatch.setattr(check, "score_lines", lambda *_: ["VERDICT: PASS"])
@@ -153,10 +154,33 @@ def test_a_crash_after_scores_are_read_still_spends_the_run(
 def test_a_problem_before_scores_are_read_leaves_the_run_available(
     stubbed: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
-    def missing(_: Path) -> None:
+    def missing(_: Path) -> bytes:
         raise ValueError("the stored file changed")
 
     monkeypatch.setattr(check, "verify_files", missing)
     with pytest.raises(ValueError):
         check.score_once(tmp_path, tmp_path / "score.txt")
     assert not (tmp_path / "score.txt").exists()
+
+
+def test_the_scored_bytes_are_the_verified_ones(
+    stubbed: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    scored: list[bytes] = []
+    monkeypatch.setattr(check, "load_test_matches", lambda contents: scored.append(contents) or [])
+
+    check.score_once(tmp_path, tmp_path / "score.txt")
+
+    assert scored == [b"verified"]
+
+
+def test_verification_returns_the_bytes_it_hashed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    odds = tmp_path / "odds.csv"
+    odds.write_bytes(b"date;score\n")
+    monkeypatch.setattr(check, "odds_path", lambda *_: odds)
+    monkeypatch.setattr(check, "load_holds", lambda *_: {})
+
+    with pytest.raises(ValueError, match="odds file changed"):
+        check.verify_files(tmp_path)
+    monkeypatch.setattr(check, "ODDS_FILE_SHA256", hashlib.sha256(b"date;score\n").hexdigest())
+    assert check.verify_files(tmp_path) == b"date;score\n"

@@ -21,10 +21,11 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import io
 import os
 import zlib
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -273,10 +274,18 @@ def odds_path(data_dir: Path, season: int) -> Path:
 
 
 def load_matches(data_dir: Path, season: int = SEASON) -> list[LengthMatch]:
-    path = odds_path(data_dir, season)
-    with path.open(encoding="utf-8-sig", newline="") as file:
-        parsed = [parse_row(row) for row in csv.DictReader(file, delimiter=";")]
-    found = [length_match(match, season) for match in parsed if match is not None and match.season == season]
+    return parse_matches(odds_path(data_dir, season).read_bytes(), season)
+
+
+def season_rows(contents: bytes, season: int) -> Iterator[dict[str, str]]:
+    """Rows dated in `season`. Any other row is dropped on its date alone, before its score is parsed."""
+    file = io.StringIO(contents.decode("utf-8-sig"), newline="")
+    return (row for row in csv.DictReader(file, delimiter=";") if (row["date"] or "").strip()[:4] == str(season))
+
+
+def parse_matches(contents: bytes, season: int) -> list[LengthMatch]:
+    parsed = [parse_row(row) for row in season_rows(contents, season)]
+    found = [length_match(match, season) for match in parsed if match is not None]
     return [match for match in found if match is not None]
 
 

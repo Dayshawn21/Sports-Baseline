@@ -19,7 +19,6 @@ Run from api/: python -m app.backtest.tennis_match_length_check
 from __future__ import annotations
 
 import argparse
-import csv
 import hashlib
 from collections import Counter
 from collections.abc import Mapping
@@ -32,7 +31,7 @@ import numpy as np
 from app.backtest.tennis_match_length import (
     CATEGORIES, CURRENT_SD, DATA_DIR, SCALE, SEASON, SERVE_FILES, WIN_PROBS, Cell, LengthMatch, Setting,
     clustered_difference, game_log_loss, game_table, in_cell, length_errors, length_means, load_holds, load_matches,
-    odds_path, worker_pool,
+    odds_path, parse_matches, season_rows, worker_pool,
 )
 from app.core.valuebetennis import MAIN_DRAW_FIRST_ROUND, parse_row
 
@@ -149,23 +148,27 @@ def score_lines(matches: list[LengthMatch], models: Models) -> list[str]:
     ]
 
 
-def verify_files(data_dir: Path) -> None:
-    """The stored season is the one registered, and every match has a model cell. Scores are blanked."""
+def verify_files(data_dir: Path) -> bytes:
+    """The registered season's bytes, once every match is known to have a model cell. Scores are blanked.
+
+    Callers score these bytes, never the path again, so the file cannot change in between.
+    """
     contents = odds_path(data_dir, TEST_SEASON).read_bytes()
     if hashlib.sha256(contents).hexdigest() != ODDS_FILE_SHA256:
         raise ValueError(f"the stored {TEST_SEASON} odds file changed")
     missing = set(possible_cells(contents)) - set(load_holds(data_dir, TEST_SERVE_FILES))
     if missing:
         raise ValueError(f"no hold rate for {sorted(missing)}")
+    return contents
 
 
 def possible_cells(contents: bytes) -> Counter[Cell]:
     """Priced main-draw best-of-3 matches by tour and surface, including unfinished ones."""
     cells: Counter[Cell] = Counter()
-    for row in csv.DictReader(contents.decode("utf-8-sig").splitlines(), delimiter=";"):
+    for row in season_rows(contents, TEST_SEASON):
         match = parse_row({**row, "score": ""})
         if (
-            match is not None and match.season == TEST_SEASON and match.category in CATEGORIES
+            match is not None and match.category in CATEGORIES
             and match.round_code >= MAIN_DRAW_FIRST_ROUND and match.best_of == 3 and match.surface is not None
             and match.p1_open is not None and match.p2_open is not None
             and f"{match.tour} {match.tournament}" not in EXCLUDED
@@ -178,15 +181,15 @@ def prepare(data_dir: Path) -> Models:
     return build_models(load_holds(data_dir, TEST_SERVE_FILES))
 
 
-def load_test_matches(data_dir: Path) -> list[LengthMatch]:
-    return [match for match in load_matches(data_dir, TEST_SEASON) if is_included(match)]
+def load_test_matches(contents: bytes) -> list[LengthMatch]:
+    return [match for match in parse_matches(contents, TEST_SEASON) if is_included(match)]
 
 
 def score_once(data_dir: Path, path: Path = REPORT_PATH) -> str:
     already = SystemExit(f"{CHECK_VERSION} was already scored or reserved; see {path}")
     if path.exists():
         raise already
-    verify_files(data_dir)
+    contents = verify_files(data_dir)
     models = prepare(data_dir)
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -200,15 +203,14 @@ def score_once(data_dir: Path, path: Path = REPORT_PATH) -> str:
         )
         handle.write(reserved)
         handle.flush()
-        report = "\n".join(score_lines(load_test_matches(data_dir), models)) + "\n"
+        report = "\n".join(score_lines(load_test_matches(contents), models)) + "\n"
         handle.write(report)
     return reserved + report
 
 
 def readiness(data_dir: Path, path: Path = REPORT_PATH) -> str:
-    verify_files(data_dir)
+    cells = possible_cells(verify_files(data_dir))
     holds = load_holds(data_dir, TEST_SERVE_FILES)
-    cells = possible_cells(odds_path(data_dir, TEST_SEASON).read_bytes())
     lines = [f"{CHECK_VERSION}: {'already scored or reserved' if path.exists() else 'not run'}; no score was read"]
     lines.append(f"  at most {sum(cells.values())} matches, before unfinished ones are dropped")
     lines += [f"  {tour} {surface:<6} {n:>5}  hold {holds[(tour, surface)]:.3f}" for (tour, surface), n in sorted(cells.items())]

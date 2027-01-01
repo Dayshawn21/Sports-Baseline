@@ -215,3 +215,8 @@ Run once on 3,879 matches (ATP 1,854, WTA 2,025). The saved report is
   new idea needs its own pre-registration and matches from 2027 on. 2023 to 2025 match lengths stay unread.
 - **By D4, `props-v5` does not start with the tiebreak fix alone.** `props-v3` and `props-v4` carry on. The
   exact tiebreak and log-odds options stay in the code, off by default.
+- **Hardened after the run, which was not repeated.** A review found that the odds file was read a second
+  time after its hash was checked, and that rows were parsed before their season was checked. Neither
+  affected this result: the file was last modified in October 2026 and still matches the registered hash,
+  and both season files hold only their own season's dates. The code now scores the exact bytes it verified
+  and drops other seasons on their date alone.
