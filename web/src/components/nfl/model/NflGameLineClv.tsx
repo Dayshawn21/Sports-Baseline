@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import TechnicalDetails from '~/components/shared/TechnicalDetails'
 import type { NflClvMarket, NflClvRow, NflModelClv } from '~/types/nfl'
 import { signedPoints, verdictLabel } from '~/utils/nflTrackRecord'
 import { sampleProgress, signalClass } from '~/utils/trackRecord'
@@ -21,7 +22,7 @@ function MarketCard({ market, verdictPicks }: { market: NflClvMarket, verdictPic
   return (
     <section className="nfl-model-card">
       <div className="nfl-model-card__head">
-        <span className="nfl-model-label">{MARKET_TITLES[market.market]} · {market.modelVersion}</span>
+        <span className="nfl-model-label">{MARKET_TITLES[market.market]}</span>
         <span className={`nfl-model-tag ${tone}`}>{verdictLabel(market.verdict)}</span>
       </div>
       <div className="nfl-model-card__body">
@@ -68,5 +69,9 @@ export default function NflGameLineClv({ data }: { data: NflModelClv }) {
       market. Pass only if mean CLV minus 2 SE is above zero; a reject is final for these model versions. W-L-P, lead
       time and the week split are context only. Only a pass would justify a bettable tag on the slate.
     </p>
+    <TechnicalDetails>
+      <p>Plan item 28.</p>
+      <p>Model versions: {data.markets.map((market) => `${MARKET_TITLES[market.market].toLowerCase()} ${market.modelVersion}`).join(', ')}.</p>
+    </TechnicalDetails>
   </>
 }

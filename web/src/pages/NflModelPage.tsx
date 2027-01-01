@@ -8,6 +8,7 @@ import LoadingState from '~/components/shared/LoadingState'
 import ModelSection from '~/components/shared/ModelSection'
 import PageHead from '~/components/shared/PageHead'
 import StatChip from '~/components/shared/StatChip'
+import TechnicalDetails from '~/components/shared/TechnicalDetails'
 import { useAdminView } from '~/hooks/useAdmin'
 import { useNflCurrentWeek } from '~/hooks/useNfl'
 import { useNflModelClv, useNflModelFit, useNflModelPropLines, useNflModelRanking } from '~/hooks/useNflModelTrackRecord'
@@ -54,29 +55,30 @@ export default function NflModelPage() {
       ? <div className="model-section-empty nfl-model__none">No NFL regular-season games are loaded, so there is no season to grade.</div>
       : <>
         <section aria-label="V4 forward ranking check">
-          <Heading title="V4 forward ranking check">27j · frozen pre-kickoff predictions · decides 27h</Heading>
+          <Heading title="V4 forward ranking check">predictions saved before kickoff, graded after the game</Heading>
           <ModelSection query={ranking} loading="Grading frozen predictions...">
-            {(data) => <NflRankingSlices data={data} />}
+            {(data) => <NflRankingSlices data={data} planNote="Plan item 27j; its result decides plan item 27h." />}
           </ModelSection>
         </section>
         {adminView && <>
           <section aria-label="Rec Targets forward check">
-            <Heading title="Rec Targets forward check">nfl-targets-v1 · reference only</Heading>
+            <Heading title="Rec Targets forward check">reference only</Heading>
             <ModelSection query={targets} loading="Grading frozen Rec Targets predictions...">
               {(data) => <NflRankingSlices data={data} referenceOnly />}
             </ModelSection>
           </section>
           <section aria-label="Volume model forward check">
-            <Heading title="Volume model forward check">nfl-volume-v1 · receptions · reference only</Heading>
+            <Heading title="Volume model forward check">receptions · reference only</Heading>
             <ModelSection query={volume} loading="Grading frozen volume predictions...">
               {(data) => <NflVolumeRecord data={data} />}
             </ModelSection>
           </section>
         </>}
-        <Heading title="PrizePicks line grading">27a · standard lines · replays today's code</Heading>
+        <Heading title="PrizePicks line grading">standard lines · replays today's code</Heading>
         <ModelSection query={lines} loading="Replaying the slate for every graded week; the first load can take up to a minute...">
           {(data) => <NflLineGrading data={data} />}
         </ModelSection>
+        <TechnicalDetails><p>Plan item 27a.</p></TechnicalDetails>
         <p className="nfl-model-note">
           Corrected 2026-11-08: kicker fantasy lines were counted as calls before then. Fantasy scoring has no
           kicking terms, so kickers projected 0 and settled at 0, and every one graded as a winning under
@@ -90,13 +92,13 @@ export default function NflModelPage() {
           unchanged: kickers still carry no projection. A missed extra point may cost a point on PrizePicks; that
           would change 3 of these lines.
         </p>
-        <Heading title="Game-line CLV">28 · does the close move toward the model from the entry line?</Heading>
+        <Heading title="Game-line CLV">does the close move toward the model from the entry line?</Heading>
         <ModelSection query={clv} loading="Grading game lines...">
           {(data) => <NflGameLineClv data={data} />}
         </ModelSection>
-        <Heading title="P(over) calibration">27g · display only</Heading>
+        <Heading title="P(over) calibration">display only</Heading>
         <div className="nfl-model-grid">
-          <ModelSection query={fit} loading="Loading the 27g fit...">
+          <ModelSection query={fit} loading="Loading the calibration fit...">
             {(data) => <NflOverProbabilityFit data={data} />}
           </ModelSection>
           <ModelSection query={lines} loading="Waiting on the line grading above...">

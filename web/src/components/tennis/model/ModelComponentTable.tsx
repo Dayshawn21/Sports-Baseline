@@ -1,3 +1,4 @@
+import TechnicalDetails from '~/components/shared/TechnicalDetails'
 import type { ModelPredictionsResponse, TrackComponentName } from '~/types/tennis'
 import { mlModelLabel, pairedLossText, seMultiple, signalClass } from '~/utils/trackRecord'
 import { fmtSigned } from '~/utils/format'
@@ -51,11 +52,12 @@ export default function ModelComponentTable({ data, sample = 'all-four' }: Props
       </div>}
       <p className="tennis-model-note">
         Lower is better. {data.counts.graded.toLocaleString()} settled matches graded
-        for {data.modelVersion}, {data.counts.withMarket.toLocaleString()} of them with a market price when the
+        for the selected model version, {data.counts.withMarket.toLocaleString()} of them with a market price when the
         prediction was made; each group compares every source on the same matches. A source earns a signal color
         only if it beats the market by more than 2 SE. Challenger is never pooled with ATP and WTA.
         {paired && ' The difference is ensemble minus market log loss, with one standard error; negative favors the ensemble.'}
       </p>
+      <TechnicalDetails><p>Model version {data.modelVersion}.</p></TechnicalDetails>
     </div>
   )
 }

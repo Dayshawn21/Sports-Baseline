@@ -56,18 +56,15 @@
 .tennis-match-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 420px;
-  gap: var(--space-6);
+  gap: 18px;
   margin-top: var(--space-5);
 }
-.tennis-match-main { min-width: 0; grid-column: 1; }
+.tennis-match-main { display: grid; align-content: start; gap: 14px; min-width: 0; grid-column: 1; }
+.tennis-match-body { min-width: 0; padding: 14px 20px 18px; }
+/* A player's name makes some titles longer than a phone card. */
+.tennis-match .nfl-game-card__head > .nfl-game-label { flex: 0 1 auto; }
 
 .tennis-match-hero { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-.tennis-match-tile {
-  padding: var(--space-4) var(--space-5);
-  background: var(--bg-card);
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius);
-}
 .tennis-match-tile__label { font-size: 12px; color: var(--text-secondary); }
 .tennis-match-tile__value {
   margin-top: var(--space-2);
@@ -113,7 +110,6 @@
 .tennis-match-calc dl { display: grid; gap: var(--space-2); margin: 0; }
 .tennis-match-calc dl div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: var(--space-3); }
 .tennis-match-calc dd { margin: 0; color: var(--text-primary); overflow-wrap: anywhere; }
-.tennis-match-components { padding: var(--space-3) var(--space-5) var(--space-4); }
 .tennis-match-comp {
   display: grid;
   grid-template-columns: 110px minmax(0, 1fr) 110px 88px;
@@ -160,8 +156,6 @@
   cursor: help;
 }
 
-.tennis-match-chart-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.tennis-match-chart-head .tennis-match-section { margin-bottom: var(--space-3); }
 .tennis-match-seg { display: inline-flex; gap: 2px; }
 .tennis-match-seg button {
   font: 600 12px var(--font-body);
@@ -175,7 +169,6 @@
 }
 .tennis-match-seg button.is-on { color: var(--text-primary); background: var(--bg-raised); }
 
-.tennis-match-chart { padding: var(--space-4) var(--space-5); }
 .tennis-match-legend { display: flex; flex-wrap: wrap; gap: var(--space-4); font-size: 12px; color: var(--text-secondary); }
 .tennis-match-legend i { display: inline-block; width: 14px; height: 2px; margin-right: 6px; vertical-align: middle; }
 .tennis-match-legend i.is-dashed { height: 0; border-top: 1px dashed var(--text-secondary); }
@@ -203,8 +196,8 @@
 .tennis-match-plot__foot span:nth-child(2) { text-align: center; }
 .tennis-match-plot__note { padding: var(--space-5) 0; font-size: 13px; color: var(--text-secondary); }
 
-.tennis-match-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-.tennis-match-form { padding: var(--space-3) var(--space-4); min-width: 0; }
+.tennis-match-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
+.tennis-match-form { min-width: 0; }
 .tennis-match-form h3 {
   margin: 0 0 var(--space-2);
   font-family: var(--font-display);
@@ -253,7 +246,7 @@
 .tennis-match-set { white-space: nowrap; }
 .tennis-match-res.is-loss { color: var(--text-muted); }
 
-.tennis-match-sidebar { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.tennis-match-sidebar { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .tennis-match-aside { padding: var(--space-4); }
 .tennis-match-aside h3 {
   margin: 0 0 var(--space-3);
@@ -350,13 +343,11 @@
   .tennis-match-side.is-p2 { flex-direction: row; text-align: left; }
   .tennis-match-hero { grid-template-columns: minmax(0, 1fr); }
   .tennis-match-tile__value { font-size: 40px; }
-  .tennis-match-components { padding: var(--space-3) var(--space-4); }
+  .tennis-match-body, .tennis-match .nfl-game-card__head { padding-inline: var(--space-4); }
   .tennis-match-comp { grid-template-columns: 76px minmax(0, 1fr) 72px 60px; gap: var(--space-2); font-size: 12px; }
   .tennis-match-table th,
   .tennis-match-table td { padding-left: var(--space-2); }
   .tennis-match-table td:nth-child(2) { white-space: normal; }
-  .tennis-match-chart-head { flex-direction: column; align-items: flex-start; gap: 0; }
-  .tennis-match-chart { padding: var(--space-3) var(--space-4); }
   .tennis-match-plot { height: 180px; }
   .tennis-match-plot__foot { flex-wrap: wrap; }
   .tennis-match-plot__foot span:nth-child(2) { order: 3; flex-basis: 100%; text-align: left; }
@@ -368,7 +359,7 @@
 .tennis-match-prop-panel { min-width: 0; }
 .tennis-match-prop-panel h2 { margin: 0 0 8px; font: 600 18px var(--font-display); }
 .tennis-match-prop-panel h3 { padding: 14px 16px 0; margin: 0 0 12px; font: 600 15px var(--font-display); }
-.tennis-match-pick-section { padding: 18px; margin-bottom: 24px; }
+.tennis-match-pick-section { margin-bottom: 24px; }
 .tennis-match-pick-section p, .tennis-match-prop-head p { color: var(--text-secondary); font-size: 13px; }
 .tennis-match-prop-head h2 span { color: var(--text-secondary); font-weight: 400; }
 .tennis-match-prop-filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
@@ -381,16 +372,16 @@
 .tennis-match-picks p { margin: 6px 0 0; max-width: 72ch; }
 .tennis-match-picks__numbers { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; font-size: 13px; }
 .tennis-match-picks__ev { color: var(--text-secondary); }
-.tennis-match-pick-section .tennis-match-picks__note { margin: 6px 0 14px; }
-.tennis-research { margin-top: 24px; }
-.tennis-research-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
-.tennis-research h2 { margin: 0; font: 600 18px var(--font-display); }
-.tennis-research h3 { margin: 24px 0 8px; font: 600 16px var(--font-display); }
+.tennis-match-picks li:first-child { padding-top: 0; border-top: 0; }
+.tennis-match-picks + .tennis-match-picks { border-top: 1px solid var(--border-subtle); padding-top: 14px; }
+.tennis-research-subhead { margin: 24px 0 8px; font: 600 16px var(--font-display); }
 .tennis-research-scope { display: flex; gap: 4px; }
 .tennis-research-scope button { min-height: 44px; padding: 8px 12px; background: transparent; border: 1px solid var(--border-subtle); border-radius: 6px; color: var(--text-secondary); font: inherit; font-size: 13px; cursor: pointer; }
 .tennis-research-scope button[aria-pressed="true"] { background: var(--bg-raised); border-color: var(--text-secondary); color: var(--text-primary); }
 .tennis-research-scope button:hover { color: var(--text-primary); }
 .tennis-research-scope button:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 3px; }
+.tennis-match-body > :first-child { margin-top: 0; }
+.tennis-match-body > :last-child { margin-bottom: 0; }
 .tennis-research-note { margin: 10px 0; max-width: 78ch; color: var(--text-secondary); font-size: 13px; line-height: 1.6; }
 .tennis-research-samples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
 .tennis-research-samples p { margin: 0; font-size: 13px; color: var(--text-secondary); }

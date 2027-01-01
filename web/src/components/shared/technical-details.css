@@ -1,0 +1,6 @@
+.technical-details { margin-top: var(--space-2); color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+.technical-details summary { width: fit-content; padding: 13px 0; color: var(--text-secondary); cursor: pointer; }
+.technical-details summary:hover { color: var(--text-primary); }
+.technical-details summary:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+.technical-details__body { max-width: 75ch; overflow-wrap: anywhere; }
+.technical-details__body p { margin: 0 0 var(--space-2); }
