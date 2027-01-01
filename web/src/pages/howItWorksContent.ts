@@ -37,7 +37,7 @@ export const SPORT_STATUS: Record<SportCode, SportStatus> = {
     status: 'Lines are frozen before puck drop and graded by a forward check. On 2026-27 lines, goblin overs passed, standard unders and demon overs failed, and standard overs are still accruing, so everything but goblin overs stays gray. The break-even assumes a goblin leg pays 1.32x, because PrizePicks does not publish leg payouts. Goalie and injury reports are ESPN snapshots that may miss late changes, and an empty injury report does not establish availability.',
   },
   soccer: {
-    model: 'None yet. A team-strength model will be backtested against closing prices before anything is shown.',
+    model: 'None. A team-strength model was backtested against closing prices and did not pass, so nothing from it is shown.',
     picks: 'None.',
     reference: 'Premier League, LaLiga, Bundesliga, Serie A, Ligue 1 and MLS regular-season matches with each team\'s win-draw-loss record in its league, and, for the five European leagues, Pinnacle\'s home, draw and away price with the margin removed, beside that match\'s own price movement.',
     status: 'Scores are the 90-minute result, which is what the three-way price settles on. Prices are hidden on the public demo until the data provider agrees to their display.',

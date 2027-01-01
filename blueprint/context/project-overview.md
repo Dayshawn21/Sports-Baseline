@@ -5,7 +5,7 @@
 > A single-owner sports betting intelligence app (formerly SportApp V2): it ingests
 > tennis, NFL, NBA and NHL schedules, odds, stats and PrizePicks props, models
 > outcomes, compares them to the market, and grades every stored prediction so the
-> edge is measured rather than assumed.
+> edge is measured rather than assumed. Soccer has schedules and odds, with no model.
 
 Compact consolidation of `blueprint/project-plan.md` and `blueprint/build-plan.md`.
 Item-level history lives in the build plan and `blueprint/history/`; operational

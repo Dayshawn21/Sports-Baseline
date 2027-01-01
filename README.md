@@ -2,7 +2,8 @@
 
 [![Verify](https://github.com/Dayshawn21/Sports-Baseline/actions/workflows/verify.yml/badge.svg)](https://github.com/Dayshawn21/Sports-Baseline/actions/workflows/verify.yml)
 
-A sports betting research app for tennis, NFL, NBA and NHL. It ingests
+A sports betting research app for tennis, NFL, NBA and NHL, with soccer
+schedules and odds. It ingests
 matches, odds, player stats and prop lines on a schedule, and builds model
 projections. It then grades those projections against the betting market,
 so an edge is measured rather than assumed. An AI assistant, Ask Lineform,
@@ -14,9 +15,9 @@ answers questions about that data in plain English.
 
 **At a glance**
 
-- Four sports (tennis, NFL, NBA, NHL) on one FastAPI and React codebase,
-  with 61 Alembic migrations on Neon Postgres.
-- About 6,800 pytest and 1,900 Vitest tests, run in CI on every push.
+- Four modeled sports (tennis, NFL, NBA, NHL) plus soccer on one FastAPI and
+  React codebase, with 62 Alembic migrations on Neon Postgres.
+- About 8,800 pytest and 2,200 Vitest tests, run in CI on every push.
 - Ask Lineform: a hand-written Claude tool loop over six live-data tools,
   plus `search_docs`, which retrieves Lineform's own docs from pgvector. The
   search tool is built and evaluated locally; it is not enabled in the live
@@ -36,7 +37,8 @@ answers questions about that data in plain English.
 | Tennis | Daily slate, prop board, match (research and picks tabs), player, model track record | Derived game-spread and serve-edge picks. PrizePicks lines stay gray and unranked until a forward check adopts their slice (none has yet). Moneyline picks are off (see below). |
 | NFL | Game-first slate, prop board, game (matchups, usage, injuries, best line), player, model track record | None. Prop edges, the Rec Targets projection, the game-line model and the best-line view are reference only, shown in gray. |
 | NBA | Slate, prop board, game (injuries, team stats), model track record | None. A reference projection with P(over) for assists only, shown in gray. |
-| NHL | Slate, game (market, line movement, injuries, starting goalies) | None. Odds and prop lines only; no model yet. |
+| NHL | Slate, prop board, game (market, line movement, injuries, starting goalies), player, model track record | Goblin overs only, while that kind of line holds an adopted forward check. Every other projection is reference, shown in gray. |
+| Soccer | Slate, match (market, price movement) | None. Schedules and odds only; the one model tested did not pass. Prices are hidden on the live demo until the provider agrees to their display. |
 
 Every page shares one layout: a sidebar on desktop and a bottom tab bar on
 phones. Green marks only a validated pick and amber only an injury status;
@@ -165,9 +167,11 @@ models themselves.
   betting its larger disagreements still lost money. So the served tennis
   model is now anchored to the market, and moneyline picks are switched off.
   A separate WTA 125 blend failed to beat the pooled one on 970 fresh 2026
-  matches, so it was dropped. An in-house ELO rebuilt from TennisMyLife
-  results is being compared forward against the current source, under a
-  rule fixed before the first match, before it can replace it.
+  matches, so it was dropped. ATP and WTA now use an ELO computed from
+  Lineform's own stored results, and men's Challenger uses ratings computed
+  from TennisMyLife results. Each replaced TennisAbstract's list after one
+  pre-registered check showed it was not meaningfully worse, which is not
+  evidence of a betting edge.
 - **NFL game lines.** Team ELO, a scoring rating, weather, rest and
   play-by-play efficiency were each tested against closing lines on
   2022 to 2025. None beat the close, so the model is shown as context, never
@@ -191,7 +195,8 @@ models themselves.
 The live track records:
 [tennis](https://sportapp-web-7v3r.onrender.com/#/tennis/model),
 [NFL](https://sportapp-web-7v3r.onrender.com/#/nfl/model),
-[NBA](https://sportapp-web-7v3r.onrender.com/#/nba/model).
+[NBA](https://sportapp-web-7v3r.onrender.com/#/nba/model),
+[NHL](https://sportapp-web-7v3r.onrender.com/#/nhl/model).
 
 ![NFL model track record](docs/screenshots/nfl-model.png)
 
@@ -204,7 +209,7 @@ The live track records:
 - **Ask Lineform:** `POST /ask` in the API, streaming over SSE. The tools
   live in `app/services/ask/` and the cost math in `app/core/ask_cost.py`.
   It is off unless `ASK_ENABLED` is set.
-- **Database:** PostgreSQL on Neon, with 61 Alembic migrations, and
+- **Database:** PostgreSQL on Neon, with 62 Alembic migrations, and
   pgvector for the retrieval chunks.
 - **Ingest:** standalone `python -m app.ingest.<name>` jobs, scheduled in
   GitHub Actions. The hosted API runs no cron jobs.
@@ -225,7 +230,7 @@ The live track records:
   Voyage `voyage-4` embeddings and pgvector for its doc retrieval.
 - **Frontend:** React 19, Vite, TypeScript (strict), Ant Design 5,
   Tailwind CSS v4, TanStack Query.
-- **Tests:** pytest (about 6,800 tests) and Vitest (about 1,900).
+- **Tests:** pytest (about 8,800 tests) and Vitest (about 2,200).
 - **Data:**
   - **Tennis:** livetennisapi, TennisAbstract, TennisMyLife, Odds-API.io,
     PrizePicks.
@@ -234,6 +239,7 @@ The live track records:
     PrizePicks.
   - **NHL:** the NHL API, ESPN's injury and goalie feed, Odds-API.io,
     PrizePicks.
+  - **Soccer:** ESPN, pinnodds (Pinnacle prices).
 
 ## Running locally
 
