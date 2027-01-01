@@ -1,7 +1,7 @@
-import type { MouseEvent } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { SlateRow, TourTab } from '~/utils/tennisSlate'
-import { TOUR_TABS, filterByTourTab, matchAnalysisPath, modelLeanCell, slateDayTime, tableGroups } from '~/utils/tennisSlate'
+import { TOUR_TABS, filterByTourTab, gapCell, gapRows, matchAnalysisPath, modelLeanCell, slateDayTime, tableGroups } from '~/utils/tennisSlate'
 import { fmtAmerican, fmtPct } from '~/utils/odds'
 import { fmtTournament } from '~/utils/format'
 import { tableCountPart } from '~/utils/slatePeriod'
@@ -48,10 +48,21 @@ function StartCell({ startUtc }: { startUtc: string | null }) {
 /** Gray throughout: a priced best bet adds its EV, which no check has validated. */
 function LeanCell({ row }: { row: SlateRow }) {
   const { text, ev, link } = modelLeanCell(row)
+  const { matchesMarket } = gapCell(row)
   return (
     <td className="tennis-slate-table__pick">
       <span title={text}>{link ? <Link to={link}>{text}</Link> : text}</span>
       {ev !== null && <span className="tennis-slate-table__lean-ev">{ev} EV</span>}
+      {matchesMarket && <small>Model = Market</small>}
+    </td>
+  )
+}
+
+function GapCell({ row }: { row: SlateRow }) {
+  const { text, hasGap } = gapCell(row)
+  return (
+    <td className="tennis-slate-table__gap" title={`Model minus market for ${row.players[0]}`}>
+      <span className={hasGap ? 'has-gap' : undefined}>{text}</span>
     </td>
   )
 }
@@ -96,6 +107,7 @@ function SlateTableRow({ row, showTournament, showFlags }: { row: SlateRow; show
       <PairCell pair={row.elo} format={fmtPct} extra />
       <PairCell pair={row.ml} format={fmtPct} extra />
       <PairCell pair={row.market} format={fmtPct} />
+      <GapCell row={row} />
       <PairCell pair={row.model} format={fmtPct} />
       <LeanCell row={row} />
       <PairCell pair={row.odds} format={(value) => fmtAmerican(value)} extra />
@@ -118,24 +130,30 @@ function TourTabs({ tab, onChange }: { tab: TourTab; onChange: (tab: TourTab) =>
 
 /** Each canonical match links to its analysis page (F-43). */
 export default function TennisSlateTable({ rows, grouped, showFlags, tab, onTabChange, searchAllTabs = false, total, emptyMessage = 'No matches in this group.' }: Props) {
-  const groups = tableGroups(searchAllTabs ? rows : filterByTourTab(rows, tab), grouped)
-  const columns = showFlags ? 9 : 8
-  const shown = groups.reduce((sum, group) => sum + group.rows.length, 0)
-  const count = tableCountPart(shown, searchAllTabs ? total ?? shown : shown, searchAllTabs, 'match', 'matches')
+  const [gapsOnly, setGapsOnly] = useState(false)
+  const tabRows = searchAllTabs ? rows : filterByTourTab(rows, tab)
+  const withGap = gapRows(tabRows)
+  const shownRows = gapsOnly ? withGap : tabRows
+  const groups = tableGroups(shownRows, grouped)
+  const columns = showFlags ? 10 : 9
+  const count = tableCountPart(shownRows.length, searchAllTabs ? total ?? tabRows.length : tabRows.length, searchAllTabs || gapsOnly, 'match', 'matches')
   return (
     <section className="tennis-slate-table" aria-label="Today's tennis matches">
       <div className="tennis-slate-table__head">
         <h2 className="nfl-slate-window__title tennis-slate-table__title">All matches <small>{count}</small></h2>
         <TourTabs tab={tab} onChange={onTabChange} />
+        <button type="button" className="tennis-slate-gaps-toggle" aria-pressed={gapsOnly} onClick={() => setGapsOnly(!gapsOnly)}>
+          Model-market gaps only ({withGap.length})
+        </button>
       </div>
       {groups.length === 0 ? (
-        <div className="tennis-slate-table__empty">{emptyMessage}</div>
+        <div className="tennis-slate-table__empty">{gapsOnly && tabRows.length > 0 ? 'No model-market gaps in this group.' : emptyMessage}</div>
       ) : (
         <div className="tennis-slate-table__scroll">
           <table>
             <thead>
               <tr>
-                <th>Time</th><th>Match</th><th className="is-extra">ELO</th><th className="is-extra">ML</th><th>Market</th><th>Model</th>
+                <th>Time</th><th>Match</th><th className="is-extra">ELO</th><th className="is-extra">ML</th><th>Market</th><th>Gap</th><th>Model</th>
                 <th>Model lean</th><th className="is-extra">Odds</th>{showFlags && <th>Flags</th>}
               </tr>
             </thead>
