@@ -202,6 +202,17 @@ per command; read this file before running, scheduling or changing one.
   a winner, for the locked matches only. Commit that file: its presence refuses
   a second run. Never delete it to retry a run that failed. A new served WTA
   version ends the check with no verdict.
+- Match length fit: `python -m app.backtest.tennis_match_length --fit
+  [--data-dir DIR]`. No database or network: it reads the stored 2022
+  Valuebetennis and TennisMyLife files (about 3 minutes) and never opens 2021,
+  the reserved test season. Plan and result: `docs/tennis-match-length-plan.md`.
+- Match length 2021 test: `python -m app.backtest.tennis_match_length_check
+  [--rehearse | --score] [--data-dir DIR]`. No database or network. The default
+  checks the stored files without reading a score, and `--rehearse` runs the
+  same steps on 2022. `--score` is **spent**: it ran once on 2026-12-31 with
+  verdict **FAIL** (WTA games bias past its limit), and the committed
+  `api/data/tennis-match-length/score.txt` refuses a second run. Never delete
+  it. No match-length correction is adopted.
 - Own ELO check: `python -m app.backtest.tennis_own_elo_check [--score]`.
   Read-only on the database. `tennis-own-elo-check-v1`, pre-registered in
   `app/core/tennis_own_elo_check.py` (plan: `docs/tennis-own-elo-plan.md`),

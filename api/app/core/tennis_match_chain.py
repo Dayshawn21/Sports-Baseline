@@ -1,8 +1,8 @@
 """Exact whole-match distribution from two hold probabilities (48c).
 
 Extends the first-set chain across sets. Each set uses the same scoring (one
-tiebreak at 6-6, won at the chosen `TiebreakRule`'s chance), the first server of the match is averaged, and
-each later set's first server follows from the previous set's game count: the
+tiebreak at 6-6, won at the chosen `TiebreakRule`'s chance), the first server of
+the match is averaged, and each later set's first server follows from the previous set's game count: the
 player who served the set's first game serves the next set's first game only
 when the set had an even number of games.
 
@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Literal
 
 from numpy.polynomial.hermite_e import hermegauss
 
@@ -26,6 +27,10 @@ _State = tuple[int, int, bool, int]
 # best-of-3 deciders against the held-out tennis_sets fit. This sd, fitted
 # 2026-10-28 by tennis_match_sim --fit-set-effect, leaves at most 0.023.
 SET_EFFECT_SD = 0.140
+
+# "probability" moves a hold by the same amount at every level. "log-odds" moves
+# it less as it nears certainty; see docs/tennis-match-length-plan.md.
+EffectScale = Literal["probability", "log-odds"]
 
 _NODES, _WEIGHTS = hermegauss(9)
 # (node, weight) pairs for a standard normal, weights summing to 1.
@@ -58,9 +63,32 @@ def _set_outcomes(
     return {a_first: _final_scores(hold_a, hold_b, a_first, win) for a_first in (True, False)}
 
 
+def shifted_holds(hold_a: float, hold_b: float, half: float, scale: EffectScale) -> tuple[float, float]:
+    """A's hold moved up and B's down by `half`, in the units of `scale`."""
+    if scale == "probability":
+        return hold_a + half, hold_b - half
+    if scale != "log-odds":
+        raise ValueError(f"unknown set effect scale: {scale!r}")
+
+    def moved(hold: float, by: float) -> float:
+        hold = min(_HOLD_MAX, max(_HOLD_MIN, hold))
+        return 1.0 / (1.0 + math.exp(-(math.log(hold / (1.0 - hold)) + by)))
+
+    return moved(hold_a, half), moved(hold_b, -half)
+
+
+def set_effect_sd(effect_sd: float | None, scale: EffectScale) -> float:
+    """The given sd, or `SET_EFFECT_SD`, which is only fitted on the probability scale."""
+    if effect_sd is not None:
+        return effect_sd
+    if scale == "log-odds":
+        raise ValueError("a log-odds set effect needs its own sd")
+    return SET_EFFECT_SD
+
+
 def mixed_match_distribution(
     hold_a: float, hold_b: float, best_of: int = 3, effect_sd: float = 0.0,
-    tiebreak: TiebreakRule = "hold-ratio",
+    tiebreak: TiebreakRule = "hold-ratio", effect_scale: EffectScale = "probability",
 ) -> MatchDistribution:
     """The chain averaged over a match-level shift in the hold gap.
 
@@ -73,8 +101,8 @@ def mixed_match_distribution(
     set_scores: dict[tuple[int, int], float] = {}
     total_games: dict[int, float] = {}
     for node, weight in _GAUSS_HERMITE:
-        half = effect_sd * node / 2.0
-        part = match_distribution(hold_a + half, hold_b - half, best_of, tiebreak)
+        shifted_a, shifted_b = shifted_holds(hold_a, hold_b, effect_sd * node / 2.0, effect_scale)
+        part = match_distribution(shifted_a, shifted_b, best_of, tiebreak)
         for score, p in part.set_scores.items():
             set_scores[score] = set_scores.get(score, 0.0) + weight * p
         for games, p in part.total_games.items():
@@ -173,11 +201,11 @@ def _solve_increasing(
 
 
 def _holds_at_level(
-    level: float, win_prob: float, best_of: int, effect_sd: float, tiebreak: TiebreakRule,
+    level: float, win_prob: float, best_of: int, effect_sd: float, tiebreak: TiebreakRule, effect_scale: EffectScale,
 ) -> tuple[float, float, bool]:
     reach = min(level - _SOLVER_HOLD_MIN, _SOLVER_HOLD_MAX - level)
     gap, clamped = _solve_increasing(
-        lambda d: mixed_match_distribution(level + d, level - d, best_of, effect_sd, tiebreak).win_prob,
+        lambda d: mixed_match_distribution(level + d, level - d, best_of, effect_sd, tiebreak, effect_scale).win_prob,
         win_prob, -reach, reach,
     )
     return level + gap, level - gap, clamped
@@ -189,33 +217,33 @@ def solve_holds(
     total_line: float | None = None,
     p_over: float = 0.5,
     stats_level: float | None = None,
-    effect_sd: float = SET_EFFECT_SD,
+    effect_sd: float | None = None,
     tiebreak: TiebreakRule = "hold-ratio",
+    effect_scale: EffectScale = "probability",
 ) -> HoldSolution:
     """The two holds whose chain gives A's `win_prob` and, with a book total,
     the line's push-excluded over price.
 
     Without a total the holds average `stats_level` (the players' own serving)
     and only the moneyline is matched. The level stays within 0.55 to 0.95
-    and each hold within 0.25 to 0.99.
+    and each hold within 0.25 to 0.99. `effect_sd` defaults to `SET_EFFECT_SD`.
     """
+    sd = set_effect_sd(effect_sd, effect_scale)
+
+    def distribution(hold_a: float, hold_b: float) -> MatchDistribution:
+        return mixed_match_distribution(hold_a, hold_b, best_of, sd, tiebreak, effect_scale)
+
     if total_line is None:
         if stats_level is None:
             raise ValueError("solve_holds needs a total line or a stats level")
         level = min(_SOLVER_LEVEL_MAX, max(_SOLVER_LEVEL_MIN, stats_level))
-        hold_a, hold_b, clamped = _holds_at_level(level, win_prob, best_of, effect_sd, tiebreak)
-        return HoldSolution(
-            hold_a, hold_b, clamped, mixed_match_distribution(hold_a, hold_b, best_of, effect_sd, tiebreak),
-        )
+        hold_a, hold_b, clamped = _holds_at_level(level, win_prob, best_of, sd, tiebreak, effect_scale)
+        return HoldSolution(hold_a, hold_b, clamped, distribution(hold_a, hold_b))
 
     def over_at(level: float) -> float:
-        hold_a, hold_b, _ = _holds_at_level(level, win_prob, best_of, effect_sd, tiebreak)
-        dist = mixed_match_distribution(hold_a, hold_b, best_of, effect_sd, tiebreak)
-        return p_over_line(dist.total_games, total_line)
+        hold_a, hold_b, _ = _holds_at_level(level, win_prob, best_of, sd, tiebreak, effect_scale)
+        return p_over_line(distribution(hold_a, hold_b).total_games, total_line)
 
     level, level_clamped = _solve_increasing(over_at, p_over, _SOLVER_LEVEL_MIN, _SOLVER_LEVEL_MAX)
-    hold_a, hold_b, gap_clamped = _holds_at_level(level, win_prob, best_of, effect_sd, tiebreak)
-    return HoldSolution(
-        hold_a, hold_b, level_clamped or gap_clamped,
-        mixed_match_distribution(hold_a, hold_b, best_of, effect_sd, tiebreak),
-    )
+    hold_a, hold_b, gap_clamped = _holds_at_level(level, win_prob, best_of, sd, tiebreak, effect_scale)
+    return HoldSolution(hold_a, hold_b, level_clamped or gap_clamped, distribution(hold_a, hold_b))
