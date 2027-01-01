@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.core.error_tracking import FAILED_STATUS_CODES, sentry_options
+from app.core.http_cache import cache_control_for
 from app.core.production_settings import is_production, validate_production_settings
 from app.core.rate_limits import client_key, rule_for_path
 from app.db.pool import engine
@@ -127,6 +128,21 @@ async def security_headers(
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     if is_production(settings.api_env):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
+
+
+@app.middleware("http")
+async def public_cache(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    response = await call_next(request)
+    value = cache_control_for(request.method, request.url.path, response.status_code, request.headers)
+    if value is not None:
+        response.headers.setdefault("Cache-Control", value)
+        # CORS adds this only when the request has an Origin. A copy cached from one
+        # without it has no CORS headers, so a cache must not hand it to the web.
+        if "origin" not in response.headers.get("Vary", "").lower():
+            response.headers.add_vary_header("Origin")
     return response
 
 
