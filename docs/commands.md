@@ -209,10 +209,10 @@ per command; read this file before running, scheduling or changing one.
 - Match length 2021 test: `python -m app.backtest.tennis_match_length_check
   [--rehearse | --score] [--data-dir DIR]`. No database or network. The default
   checks the stored files without reading a score, and `--rehearse` runs the
-  same steps on 2022. `--score` runs **once, ever**, needs a separate yes in
-  chat, and creates `api/data/tennis-match-length/score.txt` before it reads a
-  2021 score. Commit that file: its presence refuses a second run. Never delete
-  it to retry a run that failed.
+  same steps on 2022. `--score` is **spent**: it ran once on 2026-12-31 with
+  verdict **FAIL** (WTA games bias past its limit), and the committed
+  `api/data/tennis-match-length/score.txt` refuses a second run. Never delete
+  it. No match-length correction is adopted.
 - Own ELO check: `python -m app.backtest.tennis_own_elo_check [--score]`.
   Read-only on the database. `tennis-own-elo-check-v1`, pre-registered in
   `app/core/tennis_own_elo_check.py` (plan: `docs/tennis-own-elo-plan.md`),

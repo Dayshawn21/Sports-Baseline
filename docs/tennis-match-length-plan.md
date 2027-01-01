@@ -1,8 +1,8 @@
 # Match length in the tennis simulation: correction plan
 
-**Status:** D1 to D4 accepted 2026-12-31. Steps 1 and 2 are done: candidate C, one
-log-odds value of 0.80, was chosen on 2022. 2021 match lengths are unread, condition 1 of
-the 2021 test was amended (D5), and nothing served changes.
+**Status:** closed without a correction. Candidate C, one log-odds value of 0.80, was chosen on 2022 and
+**failed the one-time 2021 test** on 2026-12-31. Nothing is adopted, steps 4 and 5 are not built,
+`props-v5` does not start, and nothing served changes.
 
 ## The problem
 
@@ -98,7 +98,7 @@ Each ends with its own review.
    holds from 0.60 to 0.86.
 2. **Done 2026-12-31. Fit on 2022.** Add the read-only fit command with counts, cross-validation and the selection rule.
    *Done when* the table and the chosen candidate are recorded and committed.
-3. **Built 2026-12-31, not run. Test on 2021, once.** Needs its own yes in chat. The report file is reserved before any 2021 score is
+3. **Run 2026-12-31: FAIL. Test on 2021, once.** Needs its own yes in chat. The report file is reserved before any 2021 score is
    used, as the WTA check does. *Done when* pass or fail is recorded.
 4. **Check the solver on prices.** Rerun only the hold solve on the 523 matches' prices, without results,
    and report clamped shares beside 18% (ATP) and 82% (WTA). Also try best-of-5 prices, where step 2 found
@@ -179,7 +179,7 @@ correction is for. Conditions 2 and 3 are unchanged, and condition 3 still sets 
 is a looser test, chosen after seeing 2022.** It was committed before any 2021 match length was read, and a
 pass should be reported with that said.
 
-## Step 3: the test is built, not run
+## Step 3: how the test was built
 
 `python -m app.backtest.tennis_match_length_check`. At most 4,355 priced 2021 matches remain after the two
 WTA Slams are removed, before unfinished scores are dropped. That count includes unfinished matches, which
@@ -194,3 +194,24 @@ the 4,108 above did not.
 - **Dropped scores are not hiding long matches.** 686 of 4,551 priced 2022 matches were left out, mostly
   because the stored score stops a game or more early. Against the complete 2022 results from TennisMyLife,
   the kept matches average 0.07 (ATP) and 0.04 (WTA) fewer games.
+
+## Step 3 result: FAIL
+
+Run once on 3,879 matches (ATP 1,854, WTA 2,025). The saved report is
+`api/data/tennis-match-length/score.txt`.
+
+| Condition | Result | Evidence |
+|---|---|---|
+| 1. No clear accuracy loss, smaller games bias | Pass | Loss C minus A -0.0029 (se 0.0016). Average games bias 0.209 for C, 0.473 for A. |
+| 2. Neither tour clearly worse | Pass | ATP +0.0010 (se 0.0013), WTA -0.0066 (se 0.0027) |
+| 3. Bias within its limits | **Fail** | **WTA games +0.374, limit 0.290.** The other five were within their limits. |
+
+- **The verdict stands.** C roughly halved the average games bias and was clearly more accurate for WTA, but
+  WTA matches still came out too long by more than the plan allowed. No limit is changed and no other
+  candidate is tried on 2021, which is now spent.
+- **It was the amended, looser rule that failed.** The original condition 1 would have failed too: a gain of
+  0.0029 is less than two standard errors.
+- **What it suggests, not proves:** the set effect is part of the WTA error and something else remains. A
+  new idea needs its own pre-registration and matches from 2027 on. 2023 to 2025 match lengths stay unread.
+- **By D4, `props-v5` does not start with the tiebreak fix alone.** `props-v3` and `props-v4` carry on. The
+  exact tiebreak and log-odds options stay in the code, off by default.

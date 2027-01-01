@@ -1,0 +1,6 @@
+RESERVED 2027-01-01 01:52 UTC before any 2021 score was read: match-length-2021-v1, odds file SHA-256 818f722eecdfdfd4f7c1f0020623334755b44678a7a931888fa27e2005d51d34
+  3879 matches: ATP 1854, WTA 2025
+  1. PASS  loss C minus A -0.0029 (se 0.0016); average games bias C 0.209, A 0.473
+  2. PASS  loss C minus A ATP +0.0010 (se 0.0013), WTA -0.0066 (se 0.0027)
+  3. FAIL  bias of C: ATP games +0.044 (limit 0.340), ATP sets +0.016 (limit 0.050), ATP tie_breaks -0.022 (limit 0.050), WTA games +0.374 (limit 0.290), WTA sets +0.028 (limit 0.050), WTA tie_breaks +0.025 (limit 0.050)
+  VERDICT: FAIL
