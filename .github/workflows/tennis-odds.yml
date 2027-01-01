@@ -4,6 +4,11 @@ on:
   # GitHub pauses schedules after 60 days without a commit. Times are UTC.
   schedule:
     - cron: "10 */4 * * *"
+  # The match ingest often starts hours late, so new matches would otherwise wait
+  # for the next refresh, and the earliest could start without a price.
+  workflow_run:
+    workflows: ["Tennis Match Ingest"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -20,6 +25,7 @@ jobs:
   odds:
     name: Odds Refresh
     runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
 
     steps:
       - uses: actions/checkout@v7

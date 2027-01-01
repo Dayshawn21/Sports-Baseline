@@ -8,7 +8,7 @@ remote verification. It does not reduce API usage or change provider limits.
 | Actions entry | File | Schedule (UTC) | Manual operation |
 |---|---|---|---|
 | Tennis Match Ingest | `tennis-ingest.yml` | Daily 06:30 | Run directly; matches and H2H |
-| Tennis Game Odds | `tennis-odds.yml` | Every four hours at :10 | Run directly; next 14 hours |
+| Tennis Game Odds | `tennis-odds.yml` | Every four hours at :10; also after each successful Tennis Match Ingest run | Run directly; next 14 hours |
 | Tennis Total Games | `tennis-totals.yml` | Daily 12:45 | Run directly; next 24 hours |
 | Tennis PrizePicks Prop Lines | `tennis-prop-lines.yml` | Daily 13:00 and 19:45; the 19:45 run then snapshots projections | Run directly |
 | Tennis Predictions and Shadow Freeze | `tennis-predictions.yml` | Daily 13:30; forecasts also after each successful Tennis Game Odds run, and the shadow freeze too once that day's candidate ELO is cached | `predictions` or `tennis-elo-comparison` |
@@ -24,6 +24,12 @@ A run stops before any odds
 batch when the remaining requests are at the safety floor or cannot be
 read (the rule NFL and NHL share, `app/core/odds_api_io_quota.py`), and exits
 nonzero when the provider's plan refuses every odds batch (402/403).
+
+Game Odds also follows each successful Match Ingest, scheduled or manual,
+because GitHub starts both schedules hours late. On 2027-01-01 the ingest
+stored 38 of the day's 39 matches at 15:13 UTC, after the last odds run
+(12:42), so none had a price. This adds about one run a day, at most 11 of the
+100 requests on the busiest slate seen, and forecasts then follow that odds run.
 
 Total Games (48b, added after the split) stores book total-games lines from
 The Odds API for ATP and WTA tour-level matches, Pinnacle first. It runs after
