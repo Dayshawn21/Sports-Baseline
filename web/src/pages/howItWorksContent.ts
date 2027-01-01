@@ -13,8 +13,8 @@ export interface SportStatus {
 // sport's picks (25c, 27h, an NBA adoption, tennis moneylines back on) updates it.
 export const SPORT_STATUS: Record<SportCode, SportStatus> = {
   tennis: {
-    model: 'The closing market price, adjusted by an ELO term, with weights fitted on 2022 matches and checked once on 2023-2025.',
-    picks: 'Derived, serve-edge and book-priced Total Games and Game Spread picks, with their expected value.',
+    model: 'With odds: the latest stored market price, adjusted by an ELO term when both players have a usable rating, with weights fitted on 2022 closing prices and checked once on 2023-2025. Without odds: ELO blended with a logistic regression, or whichever of the two is available.',
+    picks: 'Total Games and Game Spread picks with a book price and expected value, plus set-score, total-sets, win-a-set and serve picks from the model alone, with no price or expected value. None has passed a pre-registered check.',
     reference: 'Moneyline picks are off: the model\'s moneyline disagreements lost money against the closing line.',
     status: 'PrizePicks props carry no confidence tier: each line shows its projection and P(over) against the payout\'s break-even, gray and unranked unless a forward check of lines frozen before each match adopts its slice; only adopted lines are ranked and shown green.',
   },

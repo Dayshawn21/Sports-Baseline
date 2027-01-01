@@ -34,14 +34,15 @@ answers questions about that data in plain English.
 
 | Sport | Pages | What is a pick today |
 |---|---|---|
-| Tennis | Daily slate, prop board, match (research and picks tabs), player, model track record | Derived game-spread and serve-edge picks. PrizePicks lines stay gray and unranked until a forward check adopts their slice (none has yet). Moneyline picks are off (see below). |
+| Tennis | Daily slate, prop board, match (research and picks tabs), player, model track record | Total Games and Game Spread picks with a book price and expected value, plus set-score, total-sets, win-a-set and serve picks from the model alone, with no price or expected value. None has passed a pre-registered check. PrizePicks lines stay gray and unranked until a forward check adopts their slice (none has yet). Moneyline picks are off (see below). |
 | NFL | Game-first slate, prop board, game (matchups, usage, injuries, best line), player, model track record | None. Prop edges, the Rec Targets projection, the game-line model and the best-line view are reference only, shown in gray. |
 | NBA | Slate, prop board, game (injuries, team stats), model track record | None. A reference projection with P(over) for assists only, shown in gray. |
-| NHL | Slate, prop board, game (market, line movement, injuries, starting goalies), player, model track record | Goblin overs only, while that kind of line holds an adopted forward check. Every other projection is reference, shown in gray. |
+| NHL | Slate, prop board, game (market, line movement, injuries, starting goalies), player, model track record | Goblin overs that beat the payout's break-even by at least 3 points, while that kind of line holds an adopted forward check. Every other projection is reference, shown in gray. |
 | Soccer | Slate, match (market, price movement) | None. Schedules and odds only; the one model tested did not pass. Prices are hidden on the live demo until the provider agrees to their display. |
 
 Every page shares one layout: a sidebar on desktop and a bottom tab bar on
-phones. Green marks only a validated pick and amber only an injury status;
+phones. Green marks a validated pick or a tennis pick's expected value, which is the
+model's own estimate; amber marks only an injury status;
 everything else is gray reference. A Watchlist saves prop lines in the
 visitor's own browser, with no account, and each prop board shows whether a
 saved line has moved or been pulled.
@@ -168,10 +169,12 @@ models themselves.
   model is now anchored to the market, and moneyline picks are switched off.
   A separate WTA 125 blend failed to beat the pooled one on 970 fresh 2026
   matches, so it was dropped. ATP and WTA now use an ELO computed from
-  Lineform's own stored results, and men's Challenger uses ratings computed
-  from TennisMyLife results. Each replaced TennisAbstract's list after one
-  pre-registered check showed it was not meaningfully worse, which is not
-  evidence of a betting edge.
+  Lineform's own stored results. Men's Challenger uses ratings computed from
+  TennisMyLife results when both players have at least 10 rated matches;
+  otherwise it uses the market alone, or a recent TennisAbstract rating when
+  there is no price. Each change followed one pre-registered check showing
+  the new ratings were not meaningfully worse, which is not evidence of a
+  betting edge.
 - **NFL game lines.** Team ELO, a scoring rating, weather, rest and
   play-by-play efficiency were each tested against closing lines on
   2022 to 2025. None beat the close, so the model is shown as context, never

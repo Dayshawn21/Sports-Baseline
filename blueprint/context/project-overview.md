@@ -16,8 +16,10 @@ commands live in `AGENTS.md` and `docs/commands.md`.
 Betting markets are efficient enough that casual bettors lose, but not every line
 is priced right. Finding the mispriced ones by hand means reconciling form,
 ratings, matchups and live odds across many sites for dozens of games a day.
-Lineform automates that reconciliation and surfaces only plays where a validated
-model disagrees with the de-vigged market by enough to matter. It also stores
+Lineform automates that reconciliation and shows where its projections disagree
+with the de-vigged market. Only a signal that passed a pre-registered check is
+called validated; tennis also shows picks from the model's own estimates, some
+with no sportsbook price behind them. It also stores
 predictions before each start and grades them, so no signal is trusted until a
 pre-registered check says so. Placed bets are tracked outside the app, in Pikkit.
 
