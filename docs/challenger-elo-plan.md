@@ -2,7 +2,7 @@
 
 Status: approved 2026-12-30 with D1 to D3 as recommended. The check is built
 (`tennis-challenger-elo-check-v1`) and was scored once on 2026-12-30: **adopt TennisMyLife for
-men's Challenger.** The switch is built and not live.
+men's Challenger.** The switch was merged to `master` on 2026-12-30 (PR 117).
 
 ## Recommendation
 

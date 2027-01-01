@@ -5,7 +5,7 @@
 > A single-owner sports betting intelligence app (formerly SportApp V2): it ingests
 > tennis, NFL, NBA and NHL schedules, odds, stats and PrizePicks props, models
 > outcomes, compares them to the market, and grades every stored prediction so the
-> edge is measured rather than assumed.
+> edge is measured rather than assumed. Soccer has schedules and odds, with no model.
 
 Compact consolidation of `blueprint/project-plan.md` and `blueprint/build-plan.md`.
 Item-level history lives in the build plan and `blueprint/history/`; operational
@@ -16,8 +16,10 @@ commands live in `AGENTS.md` and `docs/commands.md`.
 Betting markets are efficient enough that casual bettors lose, but not every line
 is priced right. Finding the mispriced ones by hand means reconciling form,
 ratings, matchups and live odds across many sites for dozens of games a day.
-Lineform automates that reconciliation and surfaces only plays where a validated
-model disagrees with the de-vigged market by enough to matter. It also stores
+Lineform automates that reconciliation and shows where its projections disagree
+with the de-vigged market. Only a signal that passed a pre-registered check is
+called validated; tennis also shows picks from the model's own estimates, some
+with no sportsbook price behind them. It also stores
 predictions before each start and grades them, so no signal is trusted until a
 pre-registered check says so. Placed bets are tracked outside the app, in Pikkit.
 

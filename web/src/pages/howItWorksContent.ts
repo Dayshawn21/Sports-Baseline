@@ -13,8 +13,8 @@ export interface SportStatus {
 // sport's picks (25c, 27h, an NBA adoption, tennis moneylines back on) updates it.
 export const SPORT_STATUS: Record<SportCode, SportStatus> = {
   tennis: {
-    model: 'The closing market price, adjusted by an ELO term, with weights fitted on 2022 matches and checked once on 2023-2025.',
-    picks: 'Derived, serve-edge and book-priced Total Games and Game Spread picks, with their expected value.',
+    model: 'With odds: the latest stored market price, adjusted by an ELO term when both players have a usable rating, with weights fitted on 2022 closing prices and checked once on 2023-2025. Without odds: ELO blended with a logistic regression, or whichever of the two is available.',
+    picks: 'Total Games and Game Spread picks with a book price and expected value, plus set-score, total-sets, win-a-set and serve picks from the model alone, with no price or expected value. None has passed a pre-registered check.',
     reference: 'Moneyline picks are off: the model\'s moneyline disagreements lost money against the closing line.',
     status: 'PrizePicks props carry no confidence tier: each line shows its projection and P(over) against the payout\'s break-even, gray and unranked unless a forward check of lines frozen before each match adopts its slice; only adopted lines are ranked and shown green.',
   },
@@ -37,7 +37,7 @@ export const SPORT_STATUS: Record<SportCode, SportStatus> = {
     status: 'Lines are frozen before puck drop and graded by a forward check. On 2026-27 lines, goblin overs passed, standard unders and demon overs failed, and standard overs are still accruing, so everything but goblin overs stays gray. The break-even assumes a goblin leg pays 1.32x, because PrizePicks does not publish leg payouts. Goalie and injury reports are ESPN snapshots that may miss late changes, and an empty injury report does not establish availability.',
   },
   soccer: {
-    model: 'None yet. A team-strength model will be backtested against closing prices before anything is shown.',
+    model: 'None. A team-strength model was backtested against closing prices and did not pass, so nothing from it is shown.',
     picks: 'None.',
     reference: 'Premier League, LaLiga, Bundesliga, Serie A, Ligue 1 and MLS regular-season matches with each team\'s win-draw-loss record in its league, and, for the five European leagues, Pinnacle\'s home, draw and away price with the margin removed, beside that match\'s own price movement.',
     status: 'Scores are the 90-minute result, which is what the three-way price settles on. Prices are hidden on the public demo until the data provider agrees to their display.',
