@@ -68,6 +68,12 @@ describe('tennisLegend', () => {
     expect(pick).toMatch(/model estimate, not validated/)
   })
 
+  it('defines the gap by player and unit, and what an equal model means', () => {
+    const pick = tennisLegend('PrizePicks').pick.join(' ')
+    expect(pick).toMatch(/Gap is the model's win probability minus the market's for the first player listed, in percentage points/)
+    expect(pick).toMatch(/Model = Market/)
+  })
+
   it('names the active prop source', () => {
     expect(tennisLegend('DraftKings').parts[0]).toEqual({ label: 'Props', text: 'DraftKings' })
     expect(SLATE_LEGENDS.tennis.parts[0].text).toBe('PrizePicks')

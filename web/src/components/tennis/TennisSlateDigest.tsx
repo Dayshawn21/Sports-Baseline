@@ -1,21 +1,18 @@
 import { SlateDigest } from '~/components/shared/SlateDigest'
-import { SlateNoPicks } from '~/components/shared/SlateNoPicks'
 import { Link } from 'react-router-dom'
-import { leanLink, type TennisDigestItem, type TennisLeanDigestItem } from '~/utils/tennisSlate'
+import type { TennisDigestItem } from '~/utils/tennisSlate'
 
 interface Props {
   priced: TennisDigestItem[]
-  leans: TennisLeanDigestItem[]
-  /** "12 matches to start · next Tue 9:00 AM CT", under the no-picks headline. */
-  remaining: string
+  /** "12 matches to start · next Tue 9:00 AM CT · 2 model-market gaps", under the no-picks headline. */
+  status: string
 }
 
 /**
  * A slate with a priced best bet shows those picks as boxes, in gray: their EV is the model's own estimate.
- * Otherwise it says there are no picks and lists the next matches' model leans as one gray line, unranked:
- * a box reads as a pick, and a lean is not one.
+ * Otherwise one banner says there are none; each match's lean and gap stay in the table below.
  */
-export default function TennisSlateDigest({ priced, leans, remaining }: Props) {
+export default function TennisSlateDigest({ priced, status }: Props) {
   if (priced.length > 0) return <SlateDigest label="Priced picks · model estimate, not validated" labelId="tennis-digest-label">
     {priced.map((item) => {
       return <Link key={item.matchKey} to={item.analysisPath} className="slate-digest__play tennis-digest__play">
@@ -30,6 +27,11 @@ export default function TennisSlateDigest({ priced, leans, remaining }: Props) {
       </Link>
     })}
   </SlateDigest>
-  return <SlateNoPicks sport="tennis" title="No tennis picks" remaining={remaining}
-    gaps={leans.map(leanLink)} gapsLabel="Model leans" gapsOrder="the next matches to start" />
+  return <section className="tennis-slate-banner" aria-labelledby="tennis-no-picks">
+    <div>
+      <h2 id="tennis-no-picks" className="tennis-slate-banner__title">No validated match picks</h2>
+      {status && <p className="tennis-slate-banner__status">{status}</p>}
+    </div>
+    <span className="tennis-slate-banner__caveat">All values gray · reference only</span>
+  </section>
 }

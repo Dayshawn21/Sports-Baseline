@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BestPick, MatchPrediction, PropLine } from '~/types/tennis'
 import type { UnifiedTennisMatch } from '~/utils/unifiedTennis'
-import { OTHER_TOURNAMENT, featuredPicks, filterByTourTab, fmtEv, isGroupedSort, leanDigest, leanLink, matchAnalysisPath, modelLeanCell, tableGroups, groupByTournament, slateDayTime, slateRow, slateRows, tennisDigest, tennisRemainingLine, tourTone } from '~/utils/tennisSlate'
+import { OTHER_TOURNAMENT, featuredPicks, filterByTourTab, fmtEv, isGroupedSort, gapCell, gapCountPart, gapRows, matchAnalysisPath, modelGap, modelLeanCell, tableGroups, groupByTournament, slateDayTime, slateRow, slateRows, tennisDigest, tennisRemainingLine, tourTone } from '~/utils/tennisSlate'
 
 function prediction(over: Partial<MatchPrediction> = {}): MatchPrediction {
   return {
@@ -350,45 +350,51 @@ describe('modelLeanCell', () => {
   })
 })
 
-describe('leanDigest', () => {
-  const leanRow = (id: number, startUtc: string, over: Partial<UnifiedTennisMatch> = {}) => slateRow(match({
-    key: `m${id}`, matchId: id, bestPicks: [angle({ pick: `Lean ${id}` })],
-    prediction: prediction({ matchId: id, startUtc, p1Name: `A${id}`, p2Name: `B${id}`, tournament: 'Paris' }), ...over,
+describe('model-market gap', () => {
+  const row = (model: number | null, market: number | null, id = 1) => slateRow(match({
+    key: `m${id}`, matchId: id,
+    prediction: prediction({ matchId: id, p1WinProb: model, p2WinProb: model === null ? null : 1 - model, p1MarketProb: market }),
   }))
 
-  it('lists upcoming leans in start order, up to the limit', () => {
-    const rows = [
-      leanRow(3, '2026-08-26T15:00:00Z'), leanRow(1, '2026-08-25T18:00:00Z'),
-      leanRow(2, '2026-08-25T20:00:00Z'), leanRow(4, '2026-08-27T15:00:00Z'),
-    ]
-    const items = leanDigest(rows, NOW_MS, 3)
-    expect(items.map(item => item.lean)).toEqual(['Lean 1', 'Lean 2', 'Lean 3'])
-    expect(items[0]).toEqual({
-      matchKey: 'm1', analysisPath: '/tennis/match/1', lean: 'Lean 1', what: 'A1 vs B1', when: 'Paris · 1:00 PM CT',
-    })
-    expect(items[2].when).toBe('Paris · Tomorrow · 10:00 AM CT')
+  it('is the model minus the market for the top-listed player, in points', () => {
+    expect(modelGap(row(0.524, 0.456))).toBe(6.8)
+    expect(modelGap(row(0.322, 0.353))).toBe(-3.1)
   })
-  it('skips started matches, rows without a lean, without a page, or without a time', () => {
-    const rows = [
-      leanRow(1, '2026-08-25T16:00:00Z'),
-      leanRow(2, '2026-08-25T18:00:00Z', { bestPicks: [] }),
-      leanRow(3, '2026-08-25T18:00:00Z', { matchId: null }),
-      leanRow(4, 'not a date'),
-      leanRow(5, '2026-08-25T19:00:00Z'),
-    ]
-    expect(leanDigest(rows, NOW_MS, 4).map(item => item.matchKey)).toEqual(['m5'])
-  })
-  it('is empty for an empty slate', () => {
-    expect(leanDigest([], NOW_MS, 4)).toEqual([])
-  })
-})
 
-describe('leanLink', () => {
-  it('leads with the lean and carries no gap number', () => {
-    expect(leanLink({ matchKey: 'm1', analysisPath: '/tennis/match/1', lean: 'Wild wins 2-0', what: 'A1 vs B1', when: 'Lima 2 · 9:00 AM CT' })).toEqual({
-      key: 'm1', to: '/tennis/match/1', playerName: 'Wild wins 2-0', market: 'A1 vs B1 · Lima 2 · 9:00 AM CT',
-      ariaLabel: 'Wild wins 2-0, A1 vs B1, Lima 2 · 9:00 AM CT, open match analysis',
-    })
+  it('equals the difference between the two percentages the row prints', () => {
+    // 60.8% against 63.2%: the unrounded difference, -2.46, would print as -2.5.
+    expect(modelGap(row(0.60755, 0.63215))).toBe(-2.4)
+  })
+
+  it('treats a difference that would print as 0.0 as no gap', () => {
+    expect(modelGap(row(0.5004, 0.5))).toBe(0)
+    expect(modelGap(row(0.4996, 0.5))).toBe(0)
+    expect(modelGap(row(0.5006, 0.5))).toBe(0.1)
+  })
+
+  it('is unknown, not zero, without a model or a market price', () => {
+    expect(modelGap(row(0.5, null))).toBeNull()
+    expect(modelGap(row(null, 0.5))).toBeNull()
+  })
+
+  it('prints a signed gap, and says when the model only repeats the market', () => {
+    expect(gapCell(row(0.524, 0.456))).toEqual({ text: '+6.8 pts', hasGap: true, matchesMarket: false })
+    expect(gapCell(row(0.322, 0.353))).toEqual({ text: '-3.1 pts', hasGap: true, matchesMarket: false })
+    expect(gapCell(row(0.5, 0.5))).toEqual({ text: '0.0 pts', hasGap: false, matchesMarket: true })
+    expect(gapCell(row(0.5, null))).toEqual({ text: fmtEv(null), hasGap: false, matchesMarket: false })
+  })
+
+  it('keeps only rows with a gap, in slate order', () => {
+    const rows = [row(0.5, 0.5, 1), row(0.6, 0.5, 2), row(0.5, null, 3), row(0.4, 0.5, 4)]
+    expect(gapRows(rows).map(item => item.key)).toEqual(['m2', 'm4'])
+  })
+
+  it('counts the gaps for the banner, and stays silent when nothing could be compared', () => {
+    expect(gapCountPart([row(0.5, 0.5, 1), row(0.6, 0.5, 2), row(0.4, 0.5, 3)])).toBe('2 model-market gaps')
+    expect(gapCountPart([row(0.6, 0.5)])).toBe('1 model-market gap')
+    expect(gapCountPart([row(0.5, 0.5)])).toBe('no model-market gaps')
+    expect(gapCountPart([row(0.5, null)])).toBe('')
+    expect(gapCountPart([])).toBe('')
   })
 })
 

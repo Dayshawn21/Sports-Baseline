@@ -53,8 +53,9 @@ saved line has moved or been pulled.
 ![NBA prop board: gray reference rows, P(over) for assists only](docs/screenshots/nba-board.png)
 
 The tennis slate shows a pick only when a book price is stored for it, with
-its modelled EV in gray; otherwise it says there are no picks and lists the next
-matches' model leans in gray, unranked. A large EV figure is the model's own
+its modelled EV in gray; otherwise a banner says there are no validated picks. Each
+match shows its model lean and the gap between the model and the market in
+gray, unranked. A large EV figure is the model's own
 estimate, not a validated edge. Tennis prop lines
 no longer carry confidence tiers: the old tier record lost at every tier, so
 it is kept as history, and each line is now graded forward by P(over) slice

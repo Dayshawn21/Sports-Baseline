@@ -6,7 +6,6 @@ import { fmtSigned, fmtLocalStart, fmtTournament } from '~/utils/format'
 import { fmtAmerican } from '~/utils/odds'
 import { propMatchPath } from '~/utils/tennisMatchView'
 import { countPart, dayClockLocal } from '~/utils/slatePeriod'
-import type { SlateGapLink } from '~/components/shared/SlateGaps'
 
 type Pair = [number, number]
 
@@ -225,46 +224,36 @@ export function modelLeanCell(row: SlateRow): ModelLeanCell {
   return { text: NO_LEAN, ev: null, link: null }
 }
 
-export interface TennisLeanDigestItem {
-  matchKey: string
-  analysisPath: string
-  lean: string
-  what: string
-  when: string
+const shownPct = (probability: number) => Number((probability * 100).toFixed(1))
+
+/** Model minus market for the top-listed player, in points, from the percentages the row prints; null when either is missing. */
+export function modelGap(row: SlateRow): number | null {
+  if (!row.model || !row.market) return null
+  return Number((shownPct(row.model[0]) - shownPct(row.market[0])).toFixed(1))
 }
 
-/** The next matches to start that carry a model lean, in start order: no ranking. */
-export function leanDigest(rows: SlateRow[], now: number, limit: number): TennisLeanDigestItem[] {
-  return rows
-    .flatMap((row) => {
-      const analysisPath = matchAnalysisPath(row.match)
-      const start = Date.parse(row.startUtc ?? '')
-      if (!row.primaryPick || analysisPath == null || !Number.isFinite(start) || start <= now) return []
-      return [{ row, analysisPath, start }]
-    })
-    .sort((a, b) => a.start - b.start)
-    .slice(0, limit)
-    .map(({ row, analysisPath }) => ({
-      matchKey: row.key,
-      analysisPath,
-      lean: row.primaryPick?.pick ?? NO_LEAN,
-      what: row.players[1] ? `${row.players[0]} vs ${row.players[1]}` : row.players[0],
-      when: `${fmtTournament(row.tournament)} · ${fmtLocalStart(row.startUtc, now)}`,
-    }))
+export interface GapCell { text: string, hasGap: boolean, matchesMarket: boolean }
+
+/** Always gray: no check has shown a tennis gap is worth a bet. */
+export function gapCell(row: SlateRow): GapCell {
+  const gap = modelGap(row)
+  if (gap === null) return { text: NO_LEAN, hasGap: false, matchesMarket: false }
+  return { text: fmtSigned(gap, 1, ' pts'), hasGap: gap !== 0, matchesMarket: gap === 0 }
 }
-/** A lean in the gray reference line: the lean leads, the match and its start follow muted. */
-export function leanLink(item: TennisLeanDigestItem): SlateGapLink {
-  return {
-    key: item.matchKey,
-    to: item.analysisPath,
-    playerName: item.lean,
-    market: `${item.what} · ${item.when}`,
-    ariaLabel: `${item.lean}, ${item.what}, ${item.when}, open match analysis`,
-  }
+
+export function gapRows(rows: SlateRow[]): SlateRow[] {
+  return rows.filter(row => gapCell(row).hasGap)
+}
+
+/** "2 model-market gaps"; empty when no match has both numbers to compare. */
+export function gapCountPart(rows: SlateRow[]): string {
+  if (rows.every(row => modelGap(row) === null)) return ''
+  const count = gapRows(rows).length
+  return count === 0 ? 'no model-market gaps' : countPart(count, 'model-market gap')
 }
 
 /**
- * Under "No tennis picks": "12 matches to start · next Tue 9:00 AM CT". Slate rows carry no live or final
+ * On the no-picks banner: "12 matches to start · next Tue 9:00 AM CT". Slate rows carry no live or final
  * state, so a match counts only until its start; "left" would claim matches still in play were done.
  */
 export function tennisRemainingLine(rows: readonly SlateRow[], now: number): string {
