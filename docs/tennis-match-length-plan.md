@@ -98,7 +98,7 @@ Each ends with its own review.
    holds from 0.60 to 0.86.
 2. **Done 2026-12-31. Fit on 2022.** Add the read-only fit command with counts, cross-validation and the selection rule.
    *Done when* the table and the chosen candidate are recorded and committed.
-3. **Test on 2021, once.** Needs its own yes in chat. The report file is reserved before any 2021 score is
+3. **Built 2026-12-31, not run. Test on 2021, once.** Needs its own yes in chat. The report file is reserved before any 2021 score is
    used, as the WTA check does. *Done when* pass or fail is recorded.
 4. **Check the solver on prices.** Rerun only the hold solve on the 523 matches' prices, without results,
    and report clamped shares beside 18% (ATP) and 82% (WTA). Also try best-of-5 prices, where step 2 found
@@ -178,3 +178,19 @@ The amended condition asks for no clear loss of accuracy and a smaller match-len
 correction is for. Conditions 2 and 3 are unchanged, and condition 3 still sets the absolute limits. **This
 is a looser test, chosen after seeing 2022.** It was committed before any 2021 match length was read, and a
 pass should be reported with that said.
+
+## Step 3: the test is built, not run
+
+`python -m app.backtest.tennis_match_length_check`. At most 4,355 priced 2021 matches remain after the two
+WTA Slams are removed, before unfinished scores are dropped. That count includes unfinished matches, which
+the 4,108 above did not.
+
+- **Rehearsal on 2022:** the same steps give back step 2's numbers and pass. C was fitted there, so this
+  shows the code works, not that the correction does.
+- **How often the amended rule passes**, 300 simulated seasons the size of 2022 each, with matches drawn
+  independently: 94% if C is exactly right, 2% if today's setting is exactly right. Resampling 2022's real
+  tournaments, where C is a little off, gives 67%. Condition 3, the absolute bias limits, causes most of
+  those failures.
+- **Dropped scores are not hiding long matches.** 686 of 4,551 priced 2022 matches were left out, mostly
+  because the stored score stops a game or more early. Against the complete 2022 results from TennisMyLife,
+  the kept matches average 0.07 (ATP) and 0.04 (WTA) fewer games.
