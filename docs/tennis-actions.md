@@ -11,7 +11,7 @@ remote verification. It does not reduce API usage or change provider limits.
 | Tennis Game Odds | `tennis-odds.yml` | Every four hours at :10 | Run directly; next 14 hours |
 | Tennis Total Games | `tennis-totals.yml` | Daily 12:45 | Run directly; next 24 hours |
 | Tennis PrizePicks Prop Lines | `tennis-prop-lines.yml` | Daily 13:00 and 19:45; the 19:45 run then snapshots projections | Run directly |
-| Tennis Predictions and Shadow Freeze | `tennis-predictions.yml` | Daily 13:30; shadow freeze also after each successful Tennis Game Odds run, once that day's candidate ELO is cached | `predictions` or `tennis-elo-comparison` |
+| Tennis Predictions and Shadow Freeze | `tennis-predictions.yml` | Daily 13:30; forecasts also after each successful Tennis Game Odds run, and the shadow freeze too once that day's candidate ELO is cached | `predictions` or `tennis-elo-comparison` |
 | Tennis Box Scores and Candidate ELO | `tennis-box-scores.yml` | Daily 11:00 | `tennismylife` or `tennis-elo` |
 | Tennis Player Stats | `tennis-player-stats.yml` | Daily 10:00 | Run directly |
 | Tennis Prop Adoption | `tennis-prop-adoption.yml` | None (manual, 48g) | `version`, `dry_run` (default true) |
@@ -47,6 +47,10 @@ Since 66a, each prediction with a market price also writes a `shrink-v1`
 shadow row to `prediction_shadows` in the same transaction. The shadow is
 never served, and it needs migration `0054`.
 After both succeed, its dependent job freezes the ELO shadow comparison.
+After an odds update, forecasts are saved again without prop snapshots, so the
+last forecast before a match can include its odds. Before this, 296 of the 1,592
+matches finished from 2026-11-01 to 2026-12-19 were graded on a forecast without
+odds although a price was stored before the start.
 Choosing `tennis-elo-comparison` runs only that dependent operation, even though
 the prediction job is skipped. Prediction or snapshot failure blocks the
 automatic dependent operation; cancellation blocks it too.

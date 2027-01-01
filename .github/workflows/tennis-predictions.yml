@@ -4,8 +4,9 @@ on:
   # GitHub pauses schedules after 60 days without a commit. Times are UTC.
   schedule:
     - cron: "30 13 * * *"
-  # Cron starts here run hours late, so the shadow freeze also follows each odds
-  # refresh: the evening one prices tomorrow's early matches before they start.
+  # Cron starts here run hours late, so forecasts and the shadow freeze also follow
+  # each odds refresh: the evening one prices tomorrow's early matches before they
+  # start. Grading reads the last forecast saved before the start.
   workflow_run:
     workflows: ["Tennis Game Odds"]
     types: [completed]
@@ -33,6 +34,7 @@ jobs:
     if: |
       github.event_name == 'workflow_dispatch' && github.event.inputs.job == 'predictions'
       || (github.event_name == 'schedule' && github.event.schedule == '30 13 * * *')
+      || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
 
     steps:
       - uses: actions/checkout@v7
@@ -55,7 +57,9 @@ jobs:
           python -m app.ingest.predictions
 
       # After predictions, so the props page's win probabilities are today's.
+      # A line is stored once, so odds updates must not freeze it earlier.
       - name: Snapshot PrizePicks projections
+        if: github.event_name != 'workflow_run'
         run: |
           cd api
           python -m app.ingest.prop_snapshots
