@@ -37,7 +37,7 @@ def _cells(result: FeedResult) -> list[str]:
 
 def headline(results: list[FeedResult], now: datetime) -> str:
     counts = Counter(result.status for result in results)
-    parts = ", ".join(f"{counts[s]} {s}" for s in ("stale", "missing", "fresh", "inactive") if counts[s])
+    parts = ", ".join(f"{counts[s]} {s}" for s in ("stale", "missing", "known lost", "fresh", "inactive") if counts[s])
     return f"Data freshness at {now.astimezone(UTC):%Y-%m-%d %H:%M} UTC: {parts}"
 
 

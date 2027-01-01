@@ -7,11 +7,20 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.data_freshness import FeedObservation, preseason_key
+from app.core.odds_providers import ODDS_API_IO
 from app.repositories.tennis_elo import SOURCE
 
 
 def _team(table: str, column: str, sport: str) -> str:
     return f"SELECT max({column}) FROM {table} WHERE sport = '{sport}'"
+
+
+def _tennis_book(book: str) -> str:
+    return f"SELECT max(fetched_at) FROM match_odds WHERE book = '{book}'"
+
+
+def _team_book(sport: str, book: str) -> str:
+    return f"{_team('sport_game_odds', 'fetched_at', sport)} AND provider = '{ODDS_API_IO}' AND book = '{book}'"
 
 
 def _report(prefix: str) -> str:
@@ -24,6 +33,8 @@ def _report(prefix: str) -> str:
 FEED_QUERIES: dict[str, str] = {
     "tennis matches": "SELECT max(updated_at) FROM matches",
     "tennis odds": "SELECT max(fetched_at) FROM match_odds",
+    "tennis draftkings book": _tennis_book("draftkings"),
+    "tennis fanduel book": _tennis_book("fanduel"),
     "tennis prop lines": "SELECT max(fetched_at) FROM props",
     "tennis predictions": "SELECT max(generated_at) FROM predictions",
     "tennis challenger elo": f"""
@@ -37,11 +48,15 @@ FEED_QUERIES: dict[str, str] = {
     "nba ranking snapshot": _report("nba_model_ranking"),
     "nhl games": _team("sport_games", "updated_at", "nhl"),
     "nhl odds": _team("sport_game_odds", "fetched_at", "nhl"),
+    "nhl draftkings book": _team_book("nhl", "draftkings"),
+    "nhl fanduel book": _team_book("nhl", "fanduel"),
     "nhl prop lines": _team("sport_prop_lines", "fetched_at", "nhl"),
     "nhl context": "SELECT max(fetched_at) FROM nhl_context_snapshots",
     "nhl ranking snapshot": _report("nhl_model_ranking"),
     "nfl games": _team("sport_games", "updated_at", "nfl"),
     "nfl odds": _team("sport_game_odds", "fetched_at", "nfl"),
+    "nfl draftkings book": _team_book("nfl", "draftkings"),
+    "nfl fanduel book": _team_book("nfl", "fanduel"),
     "nfl prop lines": _team("sport_prop_lines", "fetched_at", "nfl"),
     "nfl slate snapshot": _report("nfl_slate_home_"),
     "nfl ranking snapshot": _report("nfl_model_ranking_"),

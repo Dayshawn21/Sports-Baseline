@@ -499,8 +499,8 @@ per command; read this file before running, scheduling or changing one.
     and `--score` now refuses. A new rating ships as a new version under its
     own pre-registration, never as a retune of `soccer-rating-v1`.
 - Data freshness check (73): `python -m app.ingest.data_freshness [--markdown]`.
-  Reads the newest write time of 24 feeds (tennis, NBA, NHL, NFL and soccer games,
-  odds, prop lines, injuries and context, tennis ELO, and the stored report snapshots)
+  Reads the newest write time of 29 feeds (tennis, NBA, NHL, NFL and soccer games,
+  odds, each requested Odds-API.io book, prop lines, injuries and context, tennis ELO, and the stored report snapshots)
   inside a `SET TRANSACTION READ ONLY` session and compares each with its
   allowed age in `FEEDS` (`app/core/data_freshness.py`). It writes nothing and
   spends no API quota.
@@ -521,6 +521,13 @@ per command; read this file before running, scheduling or changing one.
     every NBA feed except odds, whose job skips them. An empty PrizePicks tennis
     board on a busier slate still alerts (it happened 2026-12-07 and 12-08), so
     read the prop run's `Total props` before treating that alert as an outage.
+  - **Books:** each book the tennis, NFL and NHL Odds-API.io jobs request has its
+    own row with a 36 h limit, because a lost book leaves the sport's odds feed
+    fresh. Tennis books need 12 matches in the past 24 h, NFL a game in the next
+    72 h and NHL one in the next 12 h. A test fails when a requested book has no
+    row. A book marked `known_lost` (DraftKings, gone since 2026-12-08) is listed
+    as `known lost` without failing; drop the mark if it returns, or the row when
+    the jobs stop requesting it.
   - **Schedule:** `data-freshness.yml` runs at 14:00 UTC daily, with backup
     slots at 18:07 and 22:07 because GitHub skips many scheduled runs, and
     writes the `--markdown` table to the run summary. The failed run's email is the alert.

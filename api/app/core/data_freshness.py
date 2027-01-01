@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
 
-FeedStatus = Literal["fresh", "stale", "missing", "inactive"]
+FeedStatus = Literal["fresh", "stale", "missing", "inactive", "known lost"]
 FAILING_STATUSES: frozenset[FeedStatus] = frozenset({"stale", "missing"})
 
 
@@ -35,6 +35,8 @@ class FeedRule:
     max_age: timedelta
     activity: ActivityWindow = DEFAULT_ACTIVITY
     counts_preseason: bool = True
+    # Reported already and waiting on a decision, so it is listed without failing every day.
+    known_lost: bool = False
 
 
 def preseason_key(sport: str) -> str:
@@ -57,6 +59,24 @@ NHL_ODDS_ACTIVITY = ActivityWindow(_hours(0), _hours(20))
 # range for at least 64 hours: 64 - 40. It skips preseason games, so they are not counted.
 NBA_ODDS_ACTIVITY = ActivityWindow(_hours(0), _hours(24))
 
+# A book that vanishes leaves its sport's odds feed fresh, so each requested Odds-API.io book
+# is judged too. Replayed on 2026-10-30 to 2027-01-01, 36 hours caught DraftKings two days
+# after its last price and never flagged FanDuel.
+BOOK_MAX_AGE = _hours(36)
+# NFL stores odds 14 days out and plays weekly, so only the season's end leaves no game ahead.
+NFL_BOOK_ACTIVITY = ActivityWindow(_hours(0), _hours(72))
+# 48 - 36, as for NHL_ODDS_ACTIVITY.
+NHL_BOOK_ACTIVITY = ActivityWindow(_hours(0), _hours(12))
+
+
+def _book_rules(sport: str, activity: ActivityWindow) -> tuple[FeedRule, ...]:
+    return (
+        # Gone from Odds-API.io since 2026-12-08 (docs/tennis-second-book-plan.md).
+        FeedRule(f"{sport} draftkings book", sport, BOOK_MAX_AGE, activity, known_lost=True),
+        FeedRule(f"{sport} fanduel book", sport, BOOK_MAX_AGE, activity),
+    )
+
+
 # Each allowed age is 1.25 x the longest gap between writes from 2026-11-17 to 12-01
 # (GitHub starts schedules late and skips some), rounded up to an even hour.
 # Upsert-only feeds keep just their latest time, so their gaps come from the
@@ -65,6 +85,7 @@ NBA_ODDS_ACTIVITY = ActivityWindow(_hours(0), _hours(24))
 FEEDS: tuple[FeedRule, ...] = (
     FeedRule("tennis matches", "tennis", _hours(34)),
     FeedRule("tennis odds", "tennis", _hours(24), TENNIS_SLATE_ACTIVITY),
+    *_book_rules("tennis", TENNIS_PROPS_ACTIVITY),
     FeedRule("tennis prop lines", "tennis", _hours(32), TENNIS_PROPS_ACTIVITY),
     FeedRule("tennis predictions", "tennis", _hours(40), TENNIS_SLATE_ACTIVITY),
     # Men's Challenger ratings are dated by day, not hour, and GitHub starts the daily run hours
@@ -77,11 +98,13 @@ FEEDS: tuple[FeedRule, ...] = (
     FeedRule("nba ranking snapshot", "nba", _hours(36)),
     FeedRule("nhl games", "nhl", _hours(36)),
     FeedRule("nhl odds", "nhl", _hours(28), NHL_ODDS_ACTIVITY),
+    *_book_rules("nhl", NHL_BOOK_ACTIVITY),
     FeedRule("nhl prop lines", "nhl", _hours(34)),
     FeedRule("nhl context", "nhl", _hours(24)),
     FeedRule("nhl ranking snapshot", "nhl", _hours(36)),
     FeedRule("nfl games", "nfl", _hours(34)),
     FeedRule("nfl odds", "nfl", _hours(20)),
+    *_book_rules("nfl", NFL_BOOK_ACTIVITY),
     FeedRule("nfl prop lines", "nfl", _hours(88)),
     FeedRule("nfl slate snapshot", "nfl", _hours(34)),
     FeedRule("nfl ranking snapshot", "nfl", timedelta(days=9)),
@@ -129,9 +152,11 @@ def _counted_starts(rule: FeedRule, game_starts: Mapping[str, Sequence[datetime]
 def _status(rule: FeedRule, age: timedelta | None, active: bool) -> FeedStatus:
     if not active:
         return "inactive"
-    if age is None:
-        return "missing"
-    return "stale" if age > rule.max_age else "fresh"
+    if age is not None and age <= rule.max_age:
+        return "fresh"
+    if rule.known_lost:
+        return "known lost"
+    return "missing" if age is None else "stale"
 
 
 def evaluate(
