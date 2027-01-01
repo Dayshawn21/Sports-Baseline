@@ -208,6 +208,11 @@ per command; read this file before running, scheduling or changing one.
   weight (`docs/tennis-elo-weight-study-plan.md`). Offline. The default prints counts
   and checks the 2022 weights; `--fit` runs once, needs a separate yes, and no
   weight it finds may be served. It never opens the 2026 file.
+- ELO price check, stage 1: `python -m app.backtest.tennis_elo_price_check [--fit]
+  [--data-dir DIR]`. Asks whether ELO adds anything to Pinnacle's opening price on
+  2023-2025, choosing matches by that price (`docs/tennis-elo-price-check-plan.md`).
+  Offline. The default prints counts; `--fit` runs once, needs a separate yes, and no
+  weight it finds may be served.
 - Match length fit: `python -m app.backtest.tennis_match_length --fit
   [--data-dir DIR]`. No database or network: it reads the stored 2022
   Valuebetennis and TennisMyLife files (about 3 minutes) and never opens 2021,
