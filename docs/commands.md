@@ -36,7 +36,8 @@ per command; read this file before running, scheduling or changing one.
   (`docs/tennis-second-book-plan.md`). Without `--spend` it sends nothing and
   prints the slate size and saved days. `--spend` sends 4 Odds-API.io requests,
   5 on the first day, and needs a separate yes each day. It refuses a slate with
-  under 40 Challenger matches, a repeat day and a third day. Counts are saved to
+  under 40 Challenger matches, a window that overlaps the first, a third day,
+  and a second run at once. Run both days from the same checkout. Counts are saved to
   `api/data/tennis-second-book/`; the account's book selection never changes
 - Tennis market inventory: `python -m app.ingest.odds_api --inventory-only
   [--inventory-within-hours 6] [--min-requests-remaining 20]

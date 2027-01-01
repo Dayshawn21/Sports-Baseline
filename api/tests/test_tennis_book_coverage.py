@@ -1,23 +1,25 @@
-from datetime import date
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from app.core.tennis_book_coverage import CANDIDATES, DayCoverage, choose_book, count_day, filter_ignored
 
-DAY_1, DAY_2 = date(2027, 1, 10), date(2027, 1, 11)
+DAY = timedelta(days=1)
+DAY_1 = datetime(2027, 1, 10, 15, tzinfo=timezone.utc)
+DAY_2 = DAY_1 + DAY
 
 
-def _day(day: date = DAY_1, stored: int = 100, **added: int) -> DayCoverage:
-    return DayCoverage(day=day, stored=stored, baseline=60, added={"BetMGM": 0, "Caesars": 0, "BetRivers": 0, **added})
+def _day(start: datetime = DAY_1, stored: int = 100, **added: int) -> DayCoverage:
+    return DayCoverage(start, start + DAY, stored, 60, {"BetMGM": 0, "Caesars": 0, "BetRivers": 0, **added})
 
 
 def test_a_candidate_is_credited_only_with_matches_fanduel_lacks():
-    day = count_day(DAY_1, 10, {"FanDuel": {1, 2, 3}, "BetMGM": {2, 3, 4, 5}, "Caesars": {1}, "BetRivers": set()})
-    assert day == DayCoverage(DAY_1, 10, 3, {"BetMGM": 2, "Caesars": 0, "BetRivers": 0})
+    day = count_day(DAY_1, DAY_2, 10, {"FanDuel": {1, 2, 3}, "BetMGM": {2, 3, 4, 5}, "Caesars": {1}, "BetRivers": set()})
+    assert day == DayCoverage(DAY_1, DAY_2, 10, 3, {"BetMGM": 2, "Caesars": 0, "BetRivers": 0})
 
 
 def test_a_refused_candidate_is_absent_not_zero():
-    assert "Caesars" not in count_day(DAY_1, 10, {"FanDuel": {1}, "BetMGM": {2}}).added
+    assert "Caesars" not in count_day(DAY_1, DAY_2, 10, {"FanDuel": {1}, "BetMGM": {2}}).added
 
 
 @pytest.mark.parametrize(("added", "chosen"), [(4, None), (5, "Caesars")])
@@ -35,14 +37,22 @@ def test_the_largest_gain_wins_and_a_tie_goes_to_betmgm():
 
 
 def test_a_candidate_refused_on_either_day_cannot_be_chosen():
-    second = DayCoverage(DAY_2, 100, 60, {"BetMGM": 0, "BetRivers": 0})
+    second = DayCoverage(DAY_2, DAY_2 + DAY, 100, 60, {"BetMGM": 0, "BetRivers": 0})
     assert choose_book([_day(Caesars=50), second]) is None
 
 
-@pytest.mark.parametrize("days", [[], [_day()], [_day(), _day()], [_day(), _day(DAY_2), _day(date(2027, 1, 12))]])
-def test_a_choice_needs_exactly_two_different_days(days):
-    with pytest.raises(ValueError, match="two different days"):
+@pytest.mark.parametrize("days", [
+    [], [_day()], [_day(), _day()], [_day(), _day(DAY_2), _day(DAY_2 + DAY)],
+    [_day(datetime(2027, 1, 10, 23, 50, tzinfo=timezone.utc)), _day(datetime(2027, 1, 11, 0, 10, tzinfo=timezone.utc))],
+])
+def test_a_choice_needs_exactly_two_windows_that_do_not_overlap(days):
+    with pytest.raises(ValueError, match="do not overlap"):
         choose_book(days)
+
+
+def test_no_choice_when_no_candidate_was_counted_on_both_days():
+    with pytest.raises(ValueError, match="inconclusive"):
+        choose_book([DayCoverage(DAY_1, DAY_2, 100, 60, {"BetMGM": 9}), DayCoverage(DAY_2, DAY_2 + DAY, 100, 60, {"Caesars": 9})])
 
 
 def test_identical_lists_mean_the_filter_was_ignored():

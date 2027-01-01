@@ -37,14 +37,15 @@ covers the whole slate, and the docs describe no effect on the account's book se
 
 | Field | Fixed before the test |
 |---|---|
-| Requests | One each for FanDuel and the three candidates, on two different days, plus one read of `GET /bookmakers/selected`: **9 in total** |
-| When | Days with at least 40 stored Challenger matches starting in the next 24 hours |
+| Requests | One each for FanDuel and the three candidates, in two separate 24-hour windows, plus one read of `GET /bookmakers/selected`: **9 in total** |
+| When | At least 40 stored Challenger matches start in the window. The second window starts after the first ends, so the days do not share a window. Both times are saved |
 | Matches | All stored singles starting in the next 24 hours, linked with the matcher the odds job already uses |
 | Measure | Matches the candidate prices that FanDuel does not, per 100 stored matches, pooled over both days |
 | Choose | The candidate that adds the most, if it adds **5 or more per 100**. A tie goes to BetMGM, then Caesars |
 | Otherwise | Stay on FanDuel and remove DraftKings from the requests and docs |
-| Stop early | If the filter returns an error for a candidate, drop it. If FanDuel's own list comes back empty, or every book returns the same events, stop: the filter does not work as documented |
-| Quota | Stop if 40 or fewer requests would be left, the floor NFL and NHL already use. A stopped day saves nothing, and running it again needs a new yes |
+| Not evaluated | A candidate that is refused or lists no events at all is dropped, since the docs do not say how the filter treats an unselected book. If none is left, the test is **inconclusive**, which is not a reason to stay on FanDuel |
+| Stop early | If FanDuel's own list comes back empty, or every book returns the same events, stop: the filter does not work as documented |
+| Quota | Before every request after the first, stop if it would leave fewer than 40, the floor NFL and NHL already use. A refused request counts. The book-selection read is skipped rather than losing a finished day. A stopped day saves nothing, and running it again needs a new yes |
 
 The test writes nothing to the database and reads no match result. It counts listed events, not
 prices, so step 2 checks that real prices arrive.
@@ -84,6 +85,8 @@ choice independent of the outcome.
 
 ## Limits
 
+- A match postponed by a day could still appear in both windows.
+- The saved days and the run lock live in one checkout, so run both days from the same one.
 - Two days is a small sample. It can find a book that clearly helps, not rank close ones.
 - The request limit is uncertain. The docs give existing free keys 100 an hour and 500 a day, while
   our notes say 100 a day from 2027-01-05. Plan for 100 a day.
