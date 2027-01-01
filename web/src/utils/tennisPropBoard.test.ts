@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AdoptedPick, MatchBestPicks, MatchPrediction, PropLine } from '~/types/tennis'
 import type { TennisBoardLine } from '~/utils/tennisPropBoard'
-import { buildTennisPropBoard, compareLines, DEFAULT_TENNIS_CONTEXT_FILTER, lineTypeApplies, parseTennisContextFilter, tennisContextMatches, withTennisContextFilter, filterTennisBoardCategories, tennisBoardPath, tennisPlayerOptions, enrichTennisPropLines, isTennisRateable, lineNumber, marketLabel, marketTitle, moneylineBoardRows, payoutTier, signalSummary, sourceLabel, trustLabel, winASetBoardRows, winASetStrength } from '~/utils/tennisPropBoard'
+import { buildTennisPropBoard, compareLines, DEFAULT_TENNIS_CONTEXT_FILTER, lineTypeApplies, parseTennisContextFilter, tennisContextMatches, withTennisContextFilter, filterTennisBoardCategories, tennisBoardPath, tennisPlayerOptions, enrichTennisPropLines, isTennisRateable, lineNumber, marketLabel, marketTitle, moneylineBoardRows, payoutTier, signalSummary, sourceLabel, trustLabel, winASetBoardRows, winASetStrength, isAdopted, withoutStartedPicks } from '~/utils/tennisPropBoard'
 
 const prediction: MatchPrediction = {
   matchId: 10, startUtc: '2026-09-21T16:00:00Z', p1Name: 'Aryna Sabalenka', p2Name: 'Coco Gauff', tour: 'WTA', surface: 'Hard', tournament: 'Beijing', round: 'R32',
@@ -370,5 +370,31 @@ describe('tennis context filters (64a)', () => {
     expect(written.toString()).toBe('player=Coco+Gauff&market=aces&bo=5&line=demon')
     expect(parseTennisContextFilter(written)).toEqual(filter({ bestOf: '5', lineType: 'demon' }))
     expect(start.get('surface')).toBe('grass')
+  })
+})
+
+describe('withoutStartedPicks', () => {
+  const NOW = Date.parse('2027-01-01T18:00:00Z')
+  const starting = (id: number, seconds: number) =>
+    prop(id, { adoptedPick: adopted(.05), startTime: new Date(NOW + seconds * 1000).toISOString() })
+
+  it('keeps a pick until its match starts, then leaves the line as a reference', () => {
+    const before = [starting(1, 1), starting(2, 3600)]
+    expect(withoutStartedPicks(before, NOW)).toBe(before)
+
+    const after = withoutStartedPicks(before, NOW + 1000)
+    expect(after.map(isAdopted)).toEqual([false, true])
+    expect(after[0]).toEqual({ ...before[0], adoptedPick: null })
+    expect(after[1]).toBe(before[1])
+  })
+
+  it('drops a pick whose start is missing or unreadable', () => {
+    const lines = [prop(1, { adoptedPick: adopted(.05), startTime: null }), prop(2, { adoptedPick: adopted(.05), startTime: 'soon' })]
+    expect(withoutStartedPicks(lines, NOW).map(isAdopted)).toEqual([false, false])
+  })
+
+  it('returns the same list when no line is a pick', () => {
+    const lines = [prop(1, { startTime: '2026-01-01T00:00:00Z' })]
+    expect(withoutStartedPicks(lines, NOW)).toBe(lines)
   })
 })
