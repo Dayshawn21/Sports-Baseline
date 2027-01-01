@@ -4,9 +4,11 @@ LightGBM imports scikit-learn whenever it is installed, about 49 MB of the
 512 MB instance, and nothing on the request path uses it. These tests keep it
 that way: a request-path import fails here instead of on the next deploy.
 """
+import ast
 import re
 import subprocess
 import sys
+from importlib.metadata import packages_distributions
 from pathlib import Path
 
 API_DIR = Path(__file__).resolve().parents[1]
@@ -59,3 +61,54 @@ def test_the_app_and_its_models_load_without_lightgbm():
     )
 
     assert result.returncode == 0, result.stderr[-2000:]
+
+
+def _module_file(name: str) -> Path | None:
+    base = API_DIR.joinpath(*name.split("."))
+    return next((f for f in (base.with_suffix(".py"), base / "__init__.py") if f.is_file()), None)
+
+
+def _imports(path: Path) -> set[str]:
+    """Every absolute name a file imports, including inside functions, which run on a request."""
+    names: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            assert node.level == 0, f"{path} uses a relative import, which this walk does not follow"
+            names |= {str(node.module)} | {f"{node.module}.{alias.name}" for alias in node.names}
+    return names
+
+
+def _third_party_imports() -> dict[str, str]:
+    """Each outside package the API can import, with one app module that imports it."""
+    found: dict[str, str] = {}
+    seen: set[str] = set()
+    queue = ["app.main"]
+    while queue:
+        module = queue.pop()
+        path = _module_file(module)
+        if module in seen or path is None:
+            continue
+        seen.add(module)
+        for name in _imports(path):
+            top = name.split(".")[0]
+            if top == "app":
+                queue.append(name)
+            elif top not in sys.stdlib_module_names:
+                found.setdefault(top, module)
+    assert len(seen) > 100, "the walk from app.main stopped early"
+    return found
+
+
+def test_every_package_the_api_imports_is_listed_for_the_hosted_install():
+    """SciPy once reached Render only because LightGBM depends on it."""
+    hosted = {re.sub(r"[-_.]+", "-", name) for name in _packages(API_DIR / "requirements-api.txt")}
+    owners = packages_distributions()
+
+    undeclared = {
+        package: module for package, module in _third_party_imports().items()
+        if not {re.sub(r"[-_.]+", "-", d).lower() for d in owners.get(package, [package])} & hosted
+    }
+
+    assert undeclared == {}
