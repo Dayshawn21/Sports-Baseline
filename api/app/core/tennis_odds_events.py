@@ -6,6 +6,8 @@ import unicodedata
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+from app.core.tennis_names import normalize_name
+
 # The same window prop linking uses: a real start can drift from the scheduled one,
 # but the same two players rarely meet twice within half a day.
 MAX_START_GAP = timedelta(hours=12)
@@ -29,6 +31,15 @@ def odds_event_tour(league_name: str) -> Optional[str]:
     if circuit == "Challenger":
         return "CHALLENGER"
     return None
+
+
+def is_bettable_singles(league_name: str) -> bool:
+    """Whether a league's events are singles matches that we store and books price.
+
+    United Cup singles belong to both tours, so odds_event_tour cannot name one. The
+    same circuit also lists the country ties and the doubles.
+    """
+    return league_name == "United Cup - United Cup, Singles" or odds_event_tour(league_name) is not None
 
 
 def tour_level_circuit(league_name: str) -> str | None:
@@ -100,6 +111,14 @@ def _names_player(db_name: str, api_name: str) -> bool:
 names_player = _names_player
 
 
+def _names_event_player(db_name: str, api_name: str) -> bool:
+    """_names_player, also trying the event's name under its confirmed stored spelling."""
+    if _names_player(db_name, api_name):
+        return True
+    surname, comma, given = api_name.partition(",")
+    return _names_player(db_name, normalize_name(f"{given} {surname}" if comma else api_name))
+
+
 def match_event(
     p1_name: str,
     p2_name: str,
@@ -117,8 +136,8 @@ def match_event(
     if match_start is not None and event_start is not None:
         if abs(event_start - match_start) > MAX_START_GAP:
             return None
-    straight = _names_player(p1_name, home) and _names_player(p2_name, away)
-    reversed_ = _names_player(p1_name, away) and _names_player(p2_name, home)
+    straight = _names_event_player(p1_name, home) and _names_event_player(p2_name, away)
+    reversed_ = _names_event_player(p1_name, away) and _names_event_player(p2_name, home)
     if straight == reversed_:
         return None
     return straight

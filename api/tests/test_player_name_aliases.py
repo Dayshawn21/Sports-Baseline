@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.repositories.players import KNOWN_NAME_NORM_ALIASES, normalize_name
+from app.core.tennis_names import KNOWN_NAME_NORM_ALIASES, normalize_name
 
 # Each spelling was stored for the same completed match as its canonical name.
 CONFIRMED_SPELLINGS = [

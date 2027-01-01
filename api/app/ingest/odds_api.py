@@ -35,7 +35,7 @@ import httpx
 
 from app.core.bookmakers import bookmaker_scope_param
 from app.core.odds_api_io_quota import can_request, remaining_requests
-from app.core.tennis_odds_events import event_start, match_event, near_start_events, odds_event_tour
+from app.core.tennis_odds_events import event_start, is_bettable_singles, match_event, near_start_events
 from app.ingest.log_config import configure_ingest_logging
 
 logger = logging.getLogger("odds_api_ingest")
@@ -524,6 +524,18 @@ def _event_id(event: dict) -> int | None:
         return None
 
 
+def _not_started(event: dict) -> bool:
+    """Judged by the feed's status, since a delayed match keeps pre-match prices past its listed start."""
+    return event.get("status", "pending") == "pending"
+
+
+def _pre_match_singles(events: list[dict]) -> list[dict]:
+    return [
+        event for event in events
+        if _not_started(event) and is_bettable_singles((event.get("league") or {}).get("name") or "")
+    ]
+
+
 def _inventory_event_ids(events: list[dict]) -> list[int]:
     event_ids: list[int] = []
     for event in events:
@@ -646,6 +658,8 @@ async def _fetch_matched_odds(
 ) -> tuple[dict[int, dict], bool]:
     """Event odds by id, and whether a 402/403 stopped the batches.
 
+    An event that went live since the events fetch is dropped: its prices are in-play.
+
     `rate_limit` is the quota the previous call (the events fetch) left; the floor
     is checked before each batch, so a run that starts at the floor sends none.
     """
@@ -665,7 +679,8 @@ async def _fetch_matched_odds(
                 return odds_by_id, True
         else:
             for ev in results:
-                odds_by_id[int(ev["id"])] = ev
+                if _not_started(ev):
+                    odds_by_id[int(ev["id"])] = ev
         if sleep_sec > 0:
             await asyncio.sleep(sleep_sec)
     return odds_by_id, False
@@ -731,11 +746,8 @@ async def run(hours_ahead: int = 8, sleep_sec: float = 0.1, limit: int = 300,
             api_events, events_rate_limit = await _fetch_events(client, api_key)
             logger.info("Odds-API events: %d", len(api_events))
 
-            singles_events = [
-                ev for ev in api_events
-                if odds_event_tour(((ev.get("league") or {}).get("name")) or "") is not None
-            ]
-            logger.info("Tour singles events: %d", len(singles_events))
+            singles_events = _pre_match_singles(api_events)
+            logger.info("Tour singles events not started: %d", len(singles_events))
 
             # Match DB rows to API events
             matched: list[dict] = []
