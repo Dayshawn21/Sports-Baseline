@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.data_freshness import preseason_key
 from app.core.game_odds import GameMarket
-from app.core.odds_providers import PINNODDS, THE_ODDS_API_US
+from app.core.odds_providers import ODDS_API_IO, PINNODDS, THE_ODDS_API_US
 from app.core.prop_predictions import PropPredictionRow
 from app.repositories import data_freshness, nba, nhl, report_snapshots, soccer_slate, sport_game_odds, sport_props
 from tests.postgres.seed import DAY, START, add_game, add_team, before_start, count
@@ -44,6 +44,16 @@ async def test_freshness_keeps_preseason_starts_apart(db: AsyncSession) -> None:
     assert await data_freshness.game_starts(db, START, timedelta(hours=2)) == {
         preseason_key("nba"): [START], "nba": [START + timedelta(hours=1)], "nhl": [START],
     }
+
+
+async def test_a_books_freshness_ignores_other_books_and_providers(db: AsyncSession) -> None:
+    game_id = await _game(db, "nhl", NOW + timedelta(hours=1))
+    for provider, book in ((THE_ODDS_API_US, "draftkings"), (ODDS_API_IO, "fanduel")):
+        await sport_game_odds.insert_snapshot(db, "nhl", game_id, provider, book, SPREAD, game_types=["REG"])
+
+    names = ["nhl draftkings book", "nhl fanduel book", "nfl fanduel book"]
+    newest = {seen.name: seen.newest for seen in await data_freshness.newest_writes(db, names)}
+    assert [newest[name] is not None for name in names] == [False, True, False]
 
 
 async def test_the_game_index_never_crosses_sports(db: AsyncSession) -> None:

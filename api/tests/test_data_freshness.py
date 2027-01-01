@@ -251,6 +251,57 @@ def test_soccer_odds_feed_reads_soccer_rows_within_three_missed_runs():
     assert "'soccer'" in FEED_QUERIES["soccer odds"]
 
 
+def test_every_requested_book_is_watched_in_each_sport():
+    from app.config import Settings
+    from app.core.bookmakers import stored_book_keys
+    from app.services.nfl.odds_source import NflOddsIoSource
+    from app.services.nhl.odds_source import NhlOddsSource
+
+    requested = {
+        "tennis": stored_book_keys(Settings.model_fields["live_odds_bookmakers"].default),
+        "nfl": list(NflOddsIoSource.bookmakers.values()),
+        "nhl": list(NhlOddsSource.bookmakers.values()),
+    }
+    watched = {(rule.sport, rule.name.split()[1]) for rule in FEEDS if rule.name.endswith(" book")}
+    assert watched == {(sport, book) for sport, books in requested.items() for book in books}
+
+
+@pytest.mark.parametrize(("sport", "starts"), [
+    ("tennis", [NOW - timedelta(hours=3)] * 12), ("nfl", [NOW + timedelta(hours=50)]), ("nhl", [NOW + timedelta(hours=9)]),
+])
+def test_one_silent_book_alerts_while_the_sports_odds_stay_fresh(sport, starts):
+    games = {sport: starts}
+    assert _one(_feed(f"{sport} odds"), NOW - timedelta(hours=1), games).status == "fresh"
+    assert _one(_feed(f"{sport} fanduel book"), NOW - timedelta(hours=37), games).status == "stale"
+    assert _one(_feed(f"{sport} fanduel book"), NOW - timedelta(hours=36), games).status == "fresh"
+
+
+def test_a_book_already_known_to_be_lost_is_listed_but_does_not_fail():
+    games = {"nfl": [NOW + timedelta(hours=50)]}
+    gone = _one(_feed("nfl draftkings book"), NOW - timedelta(days=20), games)
+    never = _one(_feed("nfl draftkings book"), None, games)
+    assert (gone.status, never.status) == ("known lost", "known lost")
+    assert not has_failures([gone, never])
+    assert _one(_feed("nfl draftkings book"), NOW, games).status == "fresh"
+
+
+def test_nfl_books_are_not_judged_once_the_last_game_has_been_played():
+    last_game = {"nfl": [NOW - timedelta(hours=40)]}
+    assert _one(_feed("nfl fanduel book"), NOW - timedelta(hours=41), last_game).status == "inactive"
+
+
+def test_tennis_books_are_not_judged_on_a_thin_slate():
+    few = {"tennis": [NOW - timedelta(hours=3)] * 11}
+    assert _one(_feed("tennis fanduel book"), NOW - timedelta(days=3), few).status == "inactive"
+
+
+def test_the_headline_counts_known_lost_books():
+    from app.ingest.data_freshness import headline
+
+    lost = _one(_feed("nfl draftkings book"), None, {"nfl": [NOW + timedelta(hours=50)]})
+    assert headline([lost], NOW).endswith("UTC: 1 known lost")
+
+
 def test_format_age():
     from app.ingest.data_freshness import format_age
 
