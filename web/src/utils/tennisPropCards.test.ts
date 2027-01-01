@@ -85,6 +85,13 @@ describe('propCard', () => {
     expect(pickClass('side', card)).toBe('side is-validated')
   })
 
+  it("gives an adopted under its own hit rate, while hitPct stays the board's P(over)", () => {
+    const adoptedPick = { side: 'under' as const, probability: 0.64, breakEven: 0.577, margin: 0.063, rule: 'tennis-props-check-v1', projectionVersion: 'props-v3' }
+    const card = propCard(row({ pOver: 0.36, pUnder: 0.64, adoptedPick }))
+    expect(card).toMatchObject({ pickLabel: 'UNDER', sideHitPct: 64, hitPct: 36 })
+    expect(propCard(row())).toMatchObject({ sideHitPct: 66, hitPct: 66 })
+  })
+
   it('exposes no tier even from a row that still carries one', () => {
     const card = propCard(row({ confidence: 'LEAN' }))
     expect(Object.values(card)).not.toContain('LEAN')

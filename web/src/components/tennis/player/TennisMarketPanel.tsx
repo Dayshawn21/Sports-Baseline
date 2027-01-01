@@ -24,7 +24,7 @@ function linesRow({ row, review }: LineRow, selectedId: string | null): PlayerLi
     trailing: [
       { content: card.projectionText },
       { content: card.pickLabel, className: pickClass('tennis-prop-evidence__pick', card) },
-      { content: card.hitPct == null ? '--' : `${card.hitPct.toFixed(0)}%` },
+      { content: card.sideHitPct == null ? '--' : `${card.sideHitPct.toFixed(0)}%` },
       {
         content: <>{card.evText}{card.marginText && <small className="tennis-prop-evidence__margin">{card.marginText}</small>}</>,
         className: 'tennis-prop-evidence__ev',

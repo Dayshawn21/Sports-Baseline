@@ -20,6 +20,8 @@ export interface TennisPropCardModel {
   gapText: string | null
   /** P(over), push excluded, on a PrizePicks line; the model's probability on a moneyline or Win a Set row. */
   hitPct: number | null
+  /** The adopted side's own probability; hitPct when nothing is adopted. On PrizePicks lines hitPct is always P(over). */
+  sideHitPct: number | null
   breakEvenPct: number | null
   breakEvenLabel: string | null
   evText: string
@@ -87,6 +89,7 @@ export function propCard(row: TennisBoardLine): TennisPropCardModel {
   const tier = payoutTier(row)
   const direction = row.recommendation?.toUpperCase() ?? '--'
   const breakEven = clampPct(row.breakEvenPct)
+  const hitPct = tier != null ? decisionOverPct(row) : row.hitProbability == null ? null : clampPct(row.hitProbability * 100)
   const matchFinished = !row.matchup && row.dataQualityFlags?.some(flag => flag === 'match_finished' || flag === 'match_link_invalid')
   const matchMeta = matchFinished ? 'Match finished' : row.matchup ?? [row.tour, row.surface].filter(Boolean).join(' · ')
   return {
@@ -103,7 +106,8 @@ export function propCard(row: TennisBoardLine): TennisPropCardModel {
     unit: priced ? null : marketLabel(row.statType).toLowerCase(),
     projectionText: row.statAvg == null ? '--' : priced ? `${row.statAvg.toFixed(1)}%` : row.statAvg.toFixed(1),
     gapText: gapText(row, priced),
-    hitPct: tier != null ? decisionOverPct(row) : row.hitProbability == null ? null : clampPct(row.hitProbability * 100),
+    hitPct,
+    sideHitPct: row.adoptedPick ? clampPct(row.adoptedPick.probability * 100) : hitPct,
     breakEvenPct: breakEven,
     breakEvenLabel: breakEvenLabel(row, breakEven),
     evText: row.evPct == null ? '--' : fmtSigned(row.evPct, 1, '%'),
