@@ -2,6 +2,7 @@ import type { MatchDetail } from '~/types/tennis'
 import { fmtAmerican, fmtPct } from '~/utils/odds'
 import { fmtLocalStart } from '~/utils/format'
 import { heroSide, isFinished, sideView } from '~/utils/tennisMatch'
+import { explainForecast } from '~/utils/tennisForecastExplanation'
 import { tennisForecastStatus } from '~/utils/tennisMatchBrief'
 
 function lastName(name: string): string {
@@ -24,12 +25,14 @@ export default function MatchHero({ detail }: { detail: MatchDetail }) {
   const modelSub = detail.predictionSource === 'stored'
     ? `pre-match · ${fmtLocalStart(detail.predictionGeneratedAt)}`
     : 'ensemble'
+  const gap = explainForecast(detail)?.gap
 
   return (
     <div className="tennis-match-hero">
       <div className="tennis-match-tile">
         <div className="tennis-match-tile__label">{lastName(view.name)} to win · {source}</div>
         <div className="tennis-match-tile__value">{fmtPct(view.modelProb)}</div>
+        {gap && <div className="tennis-match-tile__gap">{gap.text}</div>}
         <div className="tennis-match-tile__sub">{modelSub}</div>
       </div>
       <div className="tennis-match-tile">

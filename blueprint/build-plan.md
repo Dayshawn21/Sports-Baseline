@@ -70,6 +70,7 @@ works, not because the loop produced them.
 - [ ] 76. **Tennis logistic model** - replace LightGBM for ATP and WTA matches with no price, on 75's verdict
   - [x] 76a. **Tennis no-price logistic model** - fit and serve 75's logistic recipe under a new version, check that served and training inputs match, and restart the two experiments that pin the old version Completed 2026-12-26: serves `ensemble-v3+logit-v1`; ATP and WTA picks with a price and all Challenger output are unchanged; ELO experiment v5 is re-pinned but stays off until this is live
   - [ ] 76b. **Remove LightGBM** - drop the package, the old model files, the training code and the 75 arms that need it, after 76a has run live without a rollback
+- [x] 78. **Match forecast explanation** - the tennis match page shows the gap between the forecast and the market, which inputs were used, why ELO was left out, and plain-language warnings, from data already in the match response; display only, with no model, pick or API change
 
 ## Sports expansion
 

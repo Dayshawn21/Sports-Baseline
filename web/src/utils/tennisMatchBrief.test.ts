@@ -177,7 +177,16 @@ describe('tennisBriefFacts', () => {
 describe('tennisBriefCaveat', () => {
   it('names why the market stood alone', () => {
     expect(tennisBriefCaveat(detail({ prediction: marketOnly }), 'market'))
-      .toBe('The model added nothing to the book price because ELO was flagged unreliable for this match.')
+      .toBe('The model added nothing to the book price. ELO was left out because a player had too few rated matches.')
+    expect(tennisBriefCaveat(detail({ prediction: { ...marketOnly, p1EloProb: 0.7 } }), 'market'))
+      .toBe('The model added nothing to the book price. ELO was left out because it differed from the market by 15 points or more.')
+  })
+
+  it('reports stale odds on a market-only forecast as well', () => {
+    const stale = { ...marketOnly, qualityFlags: ['elo_unreliable', 'stale_odds'] }
+    expect(tennisBriefCaveat(detail({ prediction: stale }), 'market')).toBe(
+      'The model added nothing to the book price. ELO was left out because a player had too few rated matches. '
+      + 'The odds were more than 6 hours old when this forecast was made.')
   })
 
   it('separates a finished match without a stored forecast from an upcoming one', () => {
@@ -186,7 +195,8 @@ describe('tennisBriefCaveat', () => {
   })
 
   it('flags stale odds, then thin samples, on a model forecast', () => {
-    expect(tennisBriefCaveat(detail({ prediction: { ...prediction, qualityFlags: ['stale_odds'] } }), 'model')).toContain('stale')
+    expect(tennisBriefCaveat(detail({ prediction: { ...prediction, qualityFlags: ['stale_odds'] } }), 'model'))
+      .toBe('The odds were more than 6 hours old when this forecast was made.')
     const thin = detail({ research: { ...research, players: [{ ...research.players[0], surfaceStats: stats({ thinSample: true }) }, research.players[1]] } })
     expect(tennisBriefCaveat(thin, 'model')).toBe('Jakub Mensik has a thin 52-week hard sample.')
   })
