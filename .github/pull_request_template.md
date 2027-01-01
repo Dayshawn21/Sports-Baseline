@@ -60,7 +60,7 @@
 
 - **Areas needing independent review:**
 - **Risks or open questions:**
-- **Requested reviewers (Codex, Gemini or both):**
+- **Suggested reviewers (Codex, Gemini or both; the owner requests them in chat):**
 
 ## Explicit owner approvals
 
