@@ -103,6 +103,8 @@ class ClosingLineCase:
     p2_close_decimal: float | None
     # Both ELO and the close exist and the live gate would not drop ELO (26d fits on these).
     elo_reliable: bool = False
+    # The shorter of the two players' histories before the match date.
+    prior_matches: int = 0
 
 
 def _devig_decimal(p1: float | None, p2: float | None) -> tuple[float, float] | None:
@@ -168,6 +170,7 @@ def build_cases(matches: list[VbtMatch]) -> list[ClosingLineCase]:
             blend_prob=blended.p1_win_prob if blended else None,
             p1_close_decimal=p1_close, p2_close_decimal=p2_close,
             elo_reliable=elo_prob is not None and market_prob is not None and not unreliable,
+            prior_matches=prior,
         ))
     return cases
 

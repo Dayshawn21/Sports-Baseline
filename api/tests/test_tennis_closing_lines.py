@@ -270,3 +270,11 @@ def test_elo_is_unreliable_at_a_15_point_gap_to_the_close():
 def test_elo_is_unreliable_without_a_close():
     rows = _history() + [_match(1, 1, 2, 1, TARGET_DAY, close=None)]
     assert not _target(build_cases(rows), 1, 2).elo_reliable
+
+
+def test_prior_matches_is_the_shorter_history_before_the_match():
+    first = [_match(d, 1, 3, 1, date(2022, 1, d)) for d in (1, 2, 3)]
+    target = _match(4, 1, 2, 1, date(2022, 1, 4))
+    earlier = _match(5, 2, 4, 2, date(2022, 1, 2))
+    case = next(c for c in build_cases([*first, earlier, target]) if c.match_date == date(2022, 1, 4))
+    assert case.prior_matches == 1

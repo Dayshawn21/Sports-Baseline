@@ -203,6 +203,11 @@ per command; read this file before running, scheduling or changing one.
   a winner, for the locked matches only. Commit that file: its presence refuses
   a second run. Never delete it to retry a run that failed. A new served WTA
   version ends the check with no verdict.
+- ELO weight study: `python -m app.backtest.tennis_elo_weight_study [--fit]
+  [--data-dir DIR]`. Refits 26d's blend on 2023-2025 to explain ELO's negative
+  weight (`docs/tennis-elo-weight-study-plan.md`). Offline. The default prints counts
+  and checks the 2022 weights; `--fit` runs once, needs a separate yes, and no
+  weight it finds may be served. It never opens the 2026 file.
 - Match length fit: `python -m app.backtest.tennis_match_length --fit
   [--data-dir DIR]`. No database or network: it reads the stored 2022
   Valuebetennis and TennisMyLife files (about 3 minutes) and never opens 2021,

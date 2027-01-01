@@ -47,7 +47,7 @@ class FitResult:
     elo_se: float
 
 
-def _newton_logistic(x: np.ndarray, y: np.ndarray, tol: float = 1e-10, max_iter: int = 50) -> tuple[np.ndarray, np.ndarray]:
+def newton_logistic(x: np.ndarray, y: np.ndarray, tol: float = 1e-10, max_iter: int = 50) -> tuple[np.ndarray, np.ndarray]:
     """Unpenalized, intercept-free logistic regression: (coefficients, information matrix X'WX)."""
     beta = np.zeros(x.shape[1])
     for _ in range(max_iter):
@@ -70,7 +70,7 @@ def fit_group(cases: Iterable[ClosingLineCase]) -> FitResult:
         raise ValueError(f"too few reliable development cases to fit ({len(rows)})")
     x = np.array([[logit(c.market_prob), logit(c.elo_prob)] for c in rows])  # type: ignore[arg-type]
     y = np.array([c.p1_won for c in rows], dtype=float)
-    beta, information = _newton_logistic(x, y)
+    beta, information = newton_logistic(x, y)
     se = np.sqrt(np.diag(np.linalg.inv(information)))
     return FitResult(len(rows), BlendCoefficients(float(beta[0]), float(beta[1])), float(se[0]), float(se[1]))
 
