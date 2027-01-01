@@ -1,7 +1,7 @@
 # Why does ELO get a negative weight? Read-only study plan
 
-**Status:** D1 to D3 accepted 2026-12-31. Step 1 is built; the study has not been run. This changes no
-forecast, pick or page.
+**Status:** D1 to D3 accepted 2026-12-31. Run once on 2026-12-31: **no group shows a clear
+ELO weight, and WTA's -0.42 did not hold up.** This changes no forecast, pick or page.
 
 ## The question
 
@@ -124,9 +124,50 @@ Each step stops for review.
    fitting code. By default it prints counts and checks the 2022 weights; `--fit` runs the study and refuses a second run. *Done when* tests show it
    recovers known weights, never uses a 2022 or 2026 row in the study fits, applies each label at
    its boundary, and reproduces the 2022 weights.
-2. **Commit the rule, then run `--fit` once. Needs your yes.** *Done when* the output and labels are
+2. **Commit the rule, then run `--fit` once** (done 2026-12-31, from commit `8706f00c`). *Done when* the output and labels are
    recorded here, whatever they say.
-3. **Write up what it means** and recommend at most one next step.
+3. **Write up what it means** and recommend at most one next step (done, see Result).
+
+## Result (2026-12-31, run once from commit `8706f00c`)
+
+| Group | Matches | `b`, 2023 to 2025 | Interval | Label | Excludes the 2022 weight? |
+|---|---:|---:|---|---|---|
+| ATP | 4,241 | +0.041 +/- 0.092 | -0.181 to +0.263 | no clear weight | No (-0.078) |
+| WTA | 4,041 | -0.128 +/- 0.097 | -0.361 to +0.106 | no clear weight | **Yes (-0.423)** |
+| Challenger | 24,452 | +0.005 +/- 0.046 | -0.105 to +0.114 | no clear weight | No (+0.083) |
+
+"No clear weight" is not proof of zero. WTA's could still be a smaller negative number.
+
+What the supporting results say about each reason:
+
+| # | Reason | Reading |
+|---|---|---|
+| R1 | Chance | **Fits WTA.** The 2022 size did not repeat |
+| R2 | Overlap | **Fits.** `a` falls as `b` rises from season to season, and the error bars are wide |
+| R3 | Price not steep enough | A market-only slope forecasts as well: using ELO as well changed log loss by +0.0002 (ATP), -0.0002 (WTA) and 0.0000 (Challenger), all within about one standard error |
+| R4 | 15-point rule | **Not the cause.** Without it `b` is -0.005, -0.062 and +0.003 |
+| R5 | The close already contains ELO | `b` is clearly higher against the open: by 0.206, 0.184 and 0.170, each at least 4.8 standard errors. See the warning below |
+| R6 | Young ratings | A hint for WTA only: -0.313 +/- 0.141 with shorter histories and +0.048 +/- 0.139 with longer ones. The gap is about 1.8 standard errors, so not shown |
+
+**Warning on R5, noticed after the run.** The matches were chosen by the served rule, which keeps
+those where ELO is within 15 points of the **close**. That favors matches where the price moved toward
+ELO, so it can raise ELO's weight against the open by itself. The size of this result cannot be
+trusted. The direction agrees with 26c, where prices moved toward ELO by 0.46 points on average. A
+follow-up must choose matches by the earlier price.
+
+**What it means**
+
+- The served WTA weight is probably an accident of 2022. That supports the question the WTA
+  market-only check asks, and does not answer it. That check continues unchanged.
+- Against Pinnacle's close, ELO adds nothing we can detect in any group.
+- The app reads earlier sportsbook prices, not the close. Whether ELO helps there is open. The
+  served formula has not been shown to beat those prices either (26d and the own-ELO check).
+
+**Recommended next step:** plan a check of ELO against the prices the app actually read, choosing
+matches by that price. Start with counts only, to see whether enough are stored.
+
+The full report is `api/data/tennis-elo-weight-study/report.txt` (SHA-256 starts `7cd59f2b`). Its
+presence refuses a second run.
 
 ## Decisions (all accepted as recommended, 2026-12-31)
 
