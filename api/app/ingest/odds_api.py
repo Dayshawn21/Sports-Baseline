@@ -491,8 +491,14 @@ BOOK_CONFIGS = (
 # API helpers
 # =============================================================================
 
-async def _fetch_events(client: httpx.AsyncClient, api_key: str) -> tuple[list[dict], RateLimitState]:
-    r = await client.get(f"{BASE_URL}/events", params={"sport": "tennis", "apiKey": api_key}, timeout=30)
+async def _fetch_events(
+    client: httpx.AsyncClient, api_key: str, bookmaker: str | None = None
+) -> tuple[list[dict], RateLimitState]:
+    """Every tennis event, or only those one book prices."""
+    params = {"sport": "tennis", "apiKey": api_key}
+    if bookmaker is not None:
+        params["bookmaker"] = bookmaker
+    r = await client.get(f"{BASE_URL}/events", params=params, timeout=30)
     r.raise_for_status()
     rate_limit = _rate_limit_state(r.headers)
     _log_rate_limit_state("events", rate_limit)
