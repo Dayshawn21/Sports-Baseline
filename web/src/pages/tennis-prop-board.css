@@ -59,15 +59,14 @@
 }
 
 .tennis-prop-evidence__pick {
-  color: var(--positive);
+  color: var(--text-muted);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
 }
 
-.tennis-prop-evidence__pick.is-negative { color: var(--negative); }
-.tennis-prop-evidence__pick.is-none { color: var(--text-muted); }
 /* Green only on a line 48e's forward check adopted (48g). */
+.tennis-prop-evidence__pick.is-validated { color: var(--positive); }
 .tennis-prop-evidence__margin { color: var(--positive); font-weight: 700; }
 
 .tennis-prop-evidence__ev {
