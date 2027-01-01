@@ -18,6 +18,8 @@ export interface ForecastExplanation {
   /** Forecast minus market for `side`, in percentage points. */
   gap: { points: number; text: string } | null
   sentences: string[]
+  /** Why ELO had no part in the forecast; null when it was used or the weights were not stored. */
+  eloLeftOut: string | null
   inputs: ForecastInput[]
   details: {
     formula: string | null
@@ -30,6 +32,7 @@ export interface ForecastExplanation {
 
 /** From this version, priced weights are log-odds coefficients; before it they are shares. */
 const FIRST_LOG_ODDS_VERSION = 3
+export const STALE_ODDS_WARNING = 'The odds were more than 6 hours old when this forecast was made.'
 /** Mirrors ELO_MAX_MARKET_GAP in the API's ensemble. */
 const ELO_MAX_MARKET_GAP = 0.15
 
@@ -68,17 +71,18 @@ function comparison(forecast: number, market: number, points: number): string {
   return `Market ${fmtPct(market)}. Lineform ${fmtPct(forecast)}, ${change}.`
 }
 
-function eloLeftOutReason(p: MatchPrediction, major: number | null): string {
+function eloLeftOutText(p: MatchPrediction, major: number | null): string {
+  const because = (reason: string) => `ELO was left out because ${reason}.`
   if (major != null && major >= FIRST_LOG_ODDS_VERSION) {
-    if (p.p1EloProb == null) return 'no usable ELO rating was available for both players'
-    if (p.qualityFlags.includes('elo_fallback_used')) return 'only a fallback ELO rating was available'
+    if (p.p1EloProb == null) return because('no usable ELO rating was available for both players')
+    if (p.qualityFlags.includes('elo_fallback_used')) return because('only a fallback ELO rating was available')
     if (p.qualityFlags.includes('elo_unreliable')) {
       return p.p1MarketProb != null && Math.abs(p.p1EloProb - p.p1MarketProb) >= ELO_MAX_MARKET_GAP
-        ? 'it differed from the market by 15 points or more'
-        : 'a player had too few rated matches'
+        ? because('it differed from the market by 15 points or more')
+        : because('a player had too few rated matches')
     }
   }
-  return 'it was not used for this forecast'
+  return 'ELO was not used for this forecast.'
 }
 
 function formulaText(p: MatchPrediction, major: number | null, ml: string): string | null {
@@ -98,7 +102,7 @@ function formulaText(p: MatchPrediction, major: number | null, ml: string): stri
 
 function warningTexts(flags: string[], mlUsed: boolean): string[] {
   const out: string[] = []
-  if (flags.includes('stale_odds')) out.push('The odds were more than 6 hours old when this forecast was made.')
+  if (flags.includes('stale_odds')) out.push(STALE_ODDS_WARNING)
   if (flags.includes('high_overround')) out.push("The bookmaker's margin was unusually high, so the market estimate is less precise.")
   if (mlUsed && flags.includes('ml_features_partial')) out.push('Some inputs to the statistical model were missing.')
   return out
@@ -116,16 +120,17 @@ interface Served {
   forecast: number
   probs: Record<InputKey, number | null>
   points: number | null
+  eloLeftOut: string | null
 }
 
-function inputSentences({ prediction: p, tour, major, ml, forecast, probs, points }: Served): string[] {
+function inputSentences({ prediction: p, tour, major, ml, forecast, probs, points, eloLeftOut }: Served): string[] {
   const intro = probs.market == null || points == null
     ? 'No market price was available.'
     : comparison(forecast, probs.market, points)
   if (Object.keys(p.ensembleWeights).length === 0) return [`${intro} The inputs used were not recorded.`]
 
   const eloUsed = isUsed(p, 'elo')
-  const leftOut = eloUsed ? [] : [`ELO was left out because ${eloLeftOutReason(p, major)}.`]
+  const leftOut = eloLeftOut ? [eloLeftOut] : []
   if (probs.market != null && !eloUsed && !isUsed(p, 'ml')) {
     return [`Lineform followed the market at ${fmtPct(probs.market)}.`, ...leftOut]
   }
@@ -171,11 +176,13 @@ export function explainForecast(detail: MatchDetail): ForecastExplanation | null
   const probs = { elo: forSide(p.p1EloProb), ml: forSide(p.p1MlProb), market: forSide(p.p1MarketProb) }
   const points = probs.market == null ? null : gapPoints(forecast, probs.market)
   const recorded = Object.keys(p.ensembleWeights).length > 0
+  const eloLeftOut = recorded && !isUsed(p, 'elo') ? eloLeftOutText(p, major) : null
 
   return {
     side,
     gap: points == null ? null : { points, text: gapText(points) },
-    sentences: inputSentences({ prediction: p, tour: detail.tour, major, ml, forecast, probs, points }),
+    sentences: inputSentences({ prediction: p, tour: detail.tour, major, ml, forecast, probs, points, eloLeftOut }),
+    eloLeftOut,
     inputs: (['elo', 'ml', 'market'] as const)
       .map(key => ({ key, prob: probs[key], used: recorded ? isUsed(p, key) : null })),
     details: {

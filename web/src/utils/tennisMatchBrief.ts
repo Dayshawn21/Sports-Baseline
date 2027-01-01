@@ -3,6 +3,7 @@ import type { MatchDetail } from '~/types/tennis'
 import { fmtSurface } from '~/utils/format'
 import { bookLabel } from '~/utils/matchOdds'
 import { fmtPct } from '~/utils/odds'
+import { explainForecast, STALE_ODDS_WARNING } from '~/utils/tennisForecastExplanation'
 import { isFinished, matchContext, type Side } from '~/utils/tennisMatch'
 import { researchDate, researchPair, researchTimestamp, ratingsSources } from '~/utils/tennisResearch'
 
@@ -112,12 +113,6 @@ export function tennisBriefFacts(detail: MatchDetail): BriefFact[] {
   return facts.slice(0, 2)
 }
 
-const ELO_LEFT_OUT: Record<string, string> = {
-  elo_missing: 'no ELO rating was available',
-  elo_unreliable: 'ELO was flagged unreliable for this match',
-  elo_fallback_used: 'only a fallback ELO rating was available',
-}
-
 function thinSampleName(detail: MatchDetail): string | null {
   const [a, b] = researchPair(detail, false)
   if (a?.thinSample) return detail.p1.name
@@ -126,17 +121,17 @@ function thinSampleName(detail: MatchDetail): string | null {
 }
 
 export function tennisBriefCaveat(detail: MatchDetail, status: ForecastStatus): string {
-  const flags = detail.prediction?.qualityFlags ?? []
+  const stale = detail.prediction?.qualityFlags.includes('stale_odds') ? STALE_ODDS_WARNING : null
   if (status === 'none') {
     return isFinished(detail)
       ? 'No pre-match forecast was stored for this match, so there is nothing to grade.'
       : 'No forecast yet: a player may be missing the data the model needs.'
   }
   if (status === 'market') {
-    const reason = flags.map(flag => ELO_LEFT_OUT[flag]).find(Boolean)
-    return `The model added nothing to the book price${reason ? ` because ${reason}` : ''}.`
+    return ['The model added nothing to the book price.', explainForecast(detail)?.eloLeftOut, stale]
+      .filter(Boolean).join(' ')
   }
-  if (flags.includes('stale_odds')) return 'Book odds were stale when this forecast was made.'
+  if (stale) return stale
   const thin = thinSampleName(detail)
   if (thin && detail.surface) return `${thin} has a thin 52-week ${fmtSurface(detail.surface).toLowerCase()} sample.`
   return 'A probability, not a certainty. The Track Record shows how these forecasts have graded.'

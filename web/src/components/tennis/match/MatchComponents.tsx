@@ -4,11 +4,25 @@ import type { MatchDetail } from '~/types/tennis'
 import { getDisplayFlagLabel, getDisplayFlags } from '~/components/tennis/qualityFlags'
 import { useAdminView } from '~/hooks/useAdmin'
 import { fmtPct } from '~/utils/odds'
-import { explainForecast, usageLabel } from '~/utils/tennisForecastExplanation'
+import { explainForecast, usageLabel, type ForecastExplanation } from '~/utils/tennisForecastExplanation'
 import { componentRows, heroSide, sideView } from '~/utils/tennisMatch'
 
 function lastName(name: string): string {
   return name.split(/\s+/).filter(Boolean).pop() ?? name
+}
+
+function CalculationDetails({ details }: { details: ForecastExplanation['details'] }) {
+  const rows = [
+    ['Formula', details.formula], ['ELO source', details.eloSource],
+    ['Model version', details.modelVersion], ['Forecast time', details.time],
+  ].filter(([, value]) => value != null)
+  if (rows.length === 0) return null
+  return (
+    <details className="tennis-match-calc">
+      <summary>How it was calculated</summary>
+      <dl>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    </details>
+  )
 }
 
 export default function MatchComponents({ detail }: { detail: MatchDetail }) {
@@ -26,6 +40,7 @@ export default function MatchComponents({ detail }: { detail: MatchDetail }) {
     <section aria-labelledby="tennis-match-components">
       <h2 id="tennis-match-components" className="tennis-match-section">Where the number comes from</h2>
       {explanation && <p className="tennis-match-explain">{explanation.sentences.join(' ')}</p>}
+      {explanation?.warnings.map(warning => <p key={warning} className="tennis-match-explain is-warning"><strong>Note</strong> {warning}</p>)}
       <div className="tennis-match-card tennis-match-components">
         <div className="tennis-match-comp is-head">
           <span>Input</span>
@@ -53,6 +68,7 @@ export default function MatchComponents({ detail }: { detail: MatchDetail }) {
           </div>
         )}
       </div>
+      {explanation && <CalculationDetails details={explanation.details} />}
     </section>
   )
 }

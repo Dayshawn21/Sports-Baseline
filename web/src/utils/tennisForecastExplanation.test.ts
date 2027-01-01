@@ -116,8 +116,8 @@ describe('a forecast that followed the market', () => {
   })
 
   it('claims no reason it cannot support', () => {
-    expect(sentence(0.6, [])).toContain('because it was not used for this forecast.')
-    expect(sentence(0.5, ['elo_unreliable'], { modelVersion: 'ensemble-v2+lgbm-v6' })).toContain('because it was not used for this forecast.')
+    expect(sentence(0.6, [])).toContain('ELO was not used for this forecast.')
+    expect(sentence(0.5, ['elo_unreliable'], { modelVersion: 'ensemble-v2+lgbm-v6' })).toContain('ELO was not used for this forecast.')
   })
 
   it('treats a zero ELO weight as not used and reports no gap from the market', () => {

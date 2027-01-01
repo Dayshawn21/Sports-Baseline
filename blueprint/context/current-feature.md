@@ -76,11 +76,11 @@ is the user's choice after each step.
 - [x] **2. Gap, sentences and input table.** Use it in `MatchHero` and `MatchComponents`.
       **Done when:** matches 88494 (ELO used) and 109569 (market only), plus one unpriced match, show
       the right text at desktop width and at 375 px with no clipped headings or sideways scroll.
-- [ ] **3. Calculation details and warnings.** Add the expandable section and the warnings, and have
+- [x] **3. Calculation details and warnings.** Add the expandable section and the warnings, and have
       the brief's caveat use the same reasons.
       **Done when:** the section opens by keyboard, a stale market-only forecast shows both facts,
       and a visitor sees no raw flag names.
-- [ ] **4. Final check.** Run Verify and compare the live API values with the page for each case.
+- [x] **4. Final check.** Run Verify and compare the live API values with the page for each case.
       **Done when:** Verify passes, and the diff has no changes under `api/`.
 
 ## Files / areas
@@ -127,7 +127,7 @@ Decide from the stored weights, never from which probabilities happen to be pres
 | `elo_unreliable`, stored ELO and market 15 or more points apart | "it differed from the market by 15 points or more" |
 | `elo_unreliable`, smaller gap | "a player had too few rated matches" |
 | `elo_unreliable`, no market price | "a player had too few rated matches" |
-| Anything else | "it was not used for this forecast" |
+| Anything else | No reason is claimed: "ELO was not used for this forecast." |
 
 Check them in this order, using unrounded probabilities for the 15-point test. These reasons
 apply from `ensemble-v3`; older versions use the last row.
