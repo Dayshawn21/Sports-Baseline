@@ -6,6 +6,7 @@ import pytest
 
 from app.core.tennis_odds_events import (
     event_start,
+    is_bettable_singles,
     match_event,
     names_player,
     near_start_events,
@@ -40,7 +41,37 @@ class TestLeagueFilter:
         assert odds_event_tour(league) is None
 
 
+class TestBettableSingles:
+    @pytest.mark.parametrize("league", [
+        "ATP - Chengdu, China",
+        "WTA - Brisbane, Australia, Qualifying",
+        "Challenger - Canberra, Australia",
+        "United Cup - United Cup, Singles",
+    ])
+    def test_tour_and_united_cup_singles_are_kept(self, league):
+        assert is_bettable_singles(league) is True
+
+    # The country ties and doubles the feed lists beside the United Cup singles.
+    @pytest.mark.parametrize("league", [
+        "United Cup - United Cup, Group A",
+        "United Cup - United Cup, Doubles",
+        "Exhibition - Laver Cup, Singles Matches",
+        "Tennis - ITF Men Bali - R16",
+        "",
+    ])
+    def test_ties_doubles_and_other_circuits_are_rejected(self, league):
+        assert is_bettable_singles(league) is False
+
+
 class TestMatchEvent:
+    def test_a_confirmed_spelling_of_a_surname_matches(self):
+        ours = ("Noma Noha Akugue", "Anastasiya Soboleva")
+        assert match_event(*ours, "Sobolieva, Anastasiia", "Noha Akugue, Noma") is False
+        assert match_event(*ours, "Noma Noha Akugue", "Anastasiia Sobolieva") is True
+
+    def test_a_similar_surname_that_is_not_confirmed_is_refused(self):
+        assert match_event("Noma Noha Akugue", "Anastasiya Soboleva", "Noha Akugue, Noma", "Sobolova, Anna") is None
+
     def test_a_straight_pairing_matches_with_home_as_p1(self):
         assert match_event("Jannik Sinner", "Carlos Alcaraz", "Jannik Sinner", "Carlos Alcaraz") is True
 

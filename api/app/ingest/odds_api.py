@@ -35,7 +35,7 @@ import httpx
 
 from app.core.bookmakers import bookmaker_scope_param
 from app.core.odds_api_io_quota import can_request, remaining_requests
-from app.core.tennis_odds_events import event_start, match_event, near_start_events, odds_event_tour
+from app.core.tennis_odds_events import event_start, is_bettable_singles, match_event, near_start_events
 from app.ingest.log_config import configure_ingest_logging
 
 logger = logging.getLogger("odds_api_ingest")
@@ -733,7 +733,7 @@ async def run(hours_ahead: int = 8, sleep_sec: float = 0.1, limit: int = 300,
 
             singles_events = [
                 ev for ev in api_events
-                if odds_event_tour(((ev.get("league") or {}).get("name")) or "") is not None
+                if is_bettable_singles(((ev.get("league") or {}).get("name")) or "")
             ]
             logger.info("Tour singles events: %d", len(singles_events))
 

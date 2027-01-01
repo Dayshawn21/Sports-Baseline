@@ -9,7 +9,8 @@ per command; read this file before running, scheduling or changing one.
   - A `Skipped livetennis:...` warning means the feed may have named the wrong real
     player, so nothing was stored. The rules and the reviewed names are in
     `app/core/tennis_identity.py`. If the id clash is only a new spelling, add it to
-    `KNOWN_NAME_NORM_ALIASES`.
+    `KNOWN_NAME_NORM_ALIASES` in `app/core/tennis_names.py`, which odds matching
+    reads too.
 - Odds: `python -m app.ingest.odds_api --hours-ahead 4` (Odds-API.io DraftKings
   and FanDuel; both send tennis moneylines only on the free plan, checked on
   2026-10-27 and 2026-10-28, and DraftKings never stored a tennis total. No

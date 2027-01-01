@@ -916,7 +916,7 @@ def _report_unmatched(unmatched: list[tuple[str, str]], known_names: list[str]) 
     logger.info("=" * 70)
     logger.info("UNMATCHED PLAYERS (%d) — would be INSERTED as new rows", len(unmatched))
     logger.info("A close match below usually means a spelling variant, not a new player.")
-    logger.info("Fix by adding to KNOWN_NAME_NORM_ALIASES in app/repositories/players.py")
+    logger.info("Fix by adding to KNOWN_NAME_NORM_ALIASES in app/core/tennis_names.py")
     logger.info("or seeding a player_aliases row.")
     logger.info("=" * 70)
     for name, tour in sorted(set(unmatched)):
