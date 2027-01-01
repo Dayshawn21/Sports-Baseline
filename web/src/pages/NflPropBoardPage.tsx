@@ -5,7 +5,6 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { NflLineOnlyTable } from '~/components/nfl/NflLineOnlyProps'
 import { NflMarketPills, NflPropBoardFilters, NflPropBoardHead } from '~/components/nfl/NflPropBoardControls'
 import { NflPropTable } from '~/components/nfl/NflPropTable'
-import { NflSlateDigest } from '~/components/nfl/NflSlateDigest'
 import BoardLegend from '~/components/shared/BoardLegend'
 import BoardRecordStrip from '~/components/shared/BoardRecordStrip'
 import ErrorState from '~/components/shared/ErrorState'
@@ -17,7 +16,6 @@ import { rankingBoardRecord, recordStatus } from '~/utils/boardRecord'
 import { TZ_LABEL } from '~/utils/format'
 import { formatKickoffDay, marketLabel } from '~/utils/nflLabels'
 import { buildNflPropBoard, filterNflBoardCategories, filterNflPropBoardGames } from '~/utils/nflPropBoard'
-import { slateDigest } from '~/utils/nflSlate'
 import { isTargetsReference } from '~/utils/nflTargets'
 import { boardViewSearch, parseBoardView, type NflBoardView } from '~/utils/nflViewParams'
 import { availableNflPropGames, filterNflWeekLineOnly, nflBoardPlayerOptions, nflWeekLineOnlyCategories } from '~/utils/nflWeekLineOnly'
@@ -44,8 +42,6 @@ export default function NflPropBoardPage() {
   const filteredGames = useMemo(() => filterNflPropBoardGames(slate.data?.games ?? [], selectedGameIds), [slate.data, selectedGameIds])
   const categories = useMemo(() => buildNflPropBoard(filteredGames, position), [filteredGames, position])
   const otherCategories = useMemo(() => nflWeekLineOnlyCategories(lineOnly.data?.games ?? [], position, selectedGameIds), [lineOnly.data, position, selectedGameIds])
-  // The slate's own digest: the whole week as of now, ignoring the board's filters.
-  const digest = useMemo(() => slateDigest(buildNflPropBoard(slate.data?.games ?? [], 'all', new Date())), [slate.data])
   // The whole week's full-game lines, unfiltered, so a saved line is compared with what is posted, not what is shown.
   const watchBoard = useMemo(() => boardLines(buildNflPropBoard(slate.data?.games ?? [], 'all')
     .flatMap(category => [...category.rateable, ...category.other]).flatMap(line => {
@@ -83,7 +79,6 @@ export default function NflPropBoardPage() {
       onSeason={value => update({ season: value, week: activeWeek, games: [], market: null, players: [], team: ALL, show: ROW_STEP })}
       onWeek={value => update({ season: activeSeason, week: value, games: [], market: null, players: [], team: ALL, show: ROW_STEP })} />
     <BoardRecordStrip record={record} />
-    <NflSlateDigest items={digest} />
     <NflMarketPills categories={pills} selected={selectedMarket} onSelect={value => update({ market: value, show: ROW_STEP })} />
     <NflPropBoardFilters position={position} gameFilter={gameFilter} games={availableGames} showAll={showAll} showLineToggle={!otherCategory} players={players} playerNames={playerNames} team={team} teams={teams}
       onPosition={value => update({ position: value, market: null, show: ROW_STEP })} onGames={value => update({ games: value, team: teamAfterGames(team, value, availableGames) })} onShowAll={value => update({ showAll: value })}

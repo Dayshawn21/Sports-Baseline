@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { gameMarketChips, type MarketCount } from '~/utils/gameMarket'
 import './prop-rows.css'
 
@@ -8,14 +9,24 @@ export interface MarketChip {
   count: number
 }
 
-/** The board's market choice as pills: white when selected, scrolling sideways on a phone. */
+/** The board's market choice as pills: white when selected, in one row that scrolls sideways. */
 export function MarketChips({ chips, selected, onSelect, label = 'Prop categories' }: {
   chips: MarketChip[]
   selected: string | null
   onSelect: (value: string) => void
   label?: string
 }) {
-  return <nav className="market-chips" aria-label={label}>
+  const nav = useRef<HTMLElement>(null)
+  // A linked market can sit past the edge of the row.
+  useEffect(() => {
+    const row = nav.current
+    const chip = row?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!row || !chip) return
+    const box = row.getBoundingClientRect()
+    const at = chip.getBoundingClientRect()
+    if (at.left < box.left || at.right > box.right - 32) row.scrollLeft += at.left - box.left - (box.width - at.width) / 2
+  }, [selected, chips.length])
+  return <nav ref={nav} className="market-chips" aria-label={label}>
     {chips.map(chip => <button key={chip.value} type="button"
       className={[chip.value === selected && 'is-selected', chip.count === 0 && 'is-empty'].filter(Boolean).join(' ')}
       aria-pressed={chip.value === selected} onClick={() => onSelect(chip.value)}>

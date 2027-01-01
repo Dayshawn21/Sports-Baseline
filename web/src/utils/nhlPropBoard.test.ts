@@ -35,6 +35,14 @@ describe('nhlPropBoard', () => {
     expect(groups[0].rows.map(item => item.row.playerName)).toEqual(['Amy', 'Bo', 'Zoe', 'Zed'])
   })
 
+  it('puts players with a standard line ahead of ladder-only players, even in a later game', () => {
+    const [group] = nhlPropBoard([
+      game(1, [line({ playerId: 1, playerName: 'Amy', oddsType: 'demon' })]),
+      game(2, [line({ playerId: 2, playerName: 'Zoe' })], '2026-10-25T02:00:00Z'),
+    ], NOW_MS)
+    expect(group.rows.map(item => item.row.playerName)).toEqual(['Zoe', 'Amy'])
+  })
+
   it('keeps one player in two games as two rows', () => {
     const groups = nhlPropBoard([game(1, [line()]), game(2, [line()], '2026-10-25T02:00:00Z')], NOW_MS)
     expect(groups[0].rows.map(item => item.key)).toEqual(['1:shots_on_goal:1', '2:shots_on_goal:1'])

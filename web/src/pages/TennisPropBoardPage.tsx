@@ -54,13 +54,18 @@ export default function TennisPropBoardPage() {
   const shownMarket = visibleMarket(chosen?.market ?? null, filtered.map(item => ({ market: item.market, count: item.rateable.length + item.other.length })), filtering)
   const category = filtered.find(item => item.market === shownMarket) ?? null
   const noMatches = filtering && filtered.every(item => item.rateable.length + item.other.length === 0)
-  const loading = prizePicks.isLoading || draftKings.isLoading || predictions.isLoading || bestPicks.isLoading
+  const othersLoading = draftKings.isLoading || predictions.isLoading || bestPicks.isLoading
+  // PrizePicks lines show as soon as they land; with none to show, the board waits for the rest.
+  const loading = prizePicks.isLoading || (categories.length === 0 && othersLoading)
   const allFailed = prizePicks.isError && draftKings.isError
   const propTiers = useModelPropTiers()
   const record = tennisBoardRecord(propTiers.data, recordStatus(propTiers))
 
   const filterKey = withTennisContextFilter(new URLSearchParams(), effectiveFilter).toString()
   useEffect(() => { setMarket(null) }, [source, filterKey])
+  // Markets that arrive later sort in around the open one; holding it keeps the rows being read in place.
+  const openMarket = loading ? null : chosen?.market ?? null
+  if (othersLoading && market === null && openMarket !== null) setMarket(openMarket)
   if (loading) return <div className="page-shell tennis-prop-board"><div className="page-container is-wide">
     <TableSkeleton label="Loading current tennis prop board..." columns={7} rows={5} rowHeight={108} stackedRowHeight={250} variant="board" />
   </div></div>
@@ -70,6 +75,7 @@ export default function TennisPropBoardPage() {
     <PropBoardHead />
     <BoardRecordStrip record={record} />
     {(prizePicks.isError || draftKings.isError || predictions.isError || bestPicks.isError) && <div className="tennis-prop-notice" role="status">Some data could not be loaded. Available current lines are still shown.</div>}
+    {othersLoading && <div className="tennis-prop-notice" role="status">Still loading matchups and other sources. Lines loaded so far are shown.</div>}
     {category && <MarketPills categories={filtered} selected={category.market} onSelect={setMarket} />}
     <PropBoardFilters source={source} filter={filter} players={players} playerNames={playerNames} onSource={setSource}
       onFilter={value => setParams(withTennisContextFilter(params, value), { replace: true })}
