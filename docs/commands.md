@@ -32,6 +32,13 @@ per command; read this file before running, scheduling or changing one.
     at about 28 requests a day and leaves 72 for tennis, enough for six of its
     busiest runs (11 each), at the cost of fewer line-movement snapshots. It
     needs its own yes.
+- Second-book test: `python -m app.ingest.tennis_book_check [--spend]`
+  (`docs/tennis-second-book-plan.md`). Without `--spend` it sends nothing and
+  prints the slate size and saved days. `--spend` sends 4 Odds-API.io requests,
+  5 on the first day, and needs a separate yes each day. It refuses a slate with
+  under 40 Challenger matches, a window that overlaps the first, a third day,
+  and a second run at once. Run both days from the same checkout. Counts are saved to
+  `api/data/tennis-second-book/`; the account's book selection never changes
 - Tennis market inventory: `python -m app.ingest.odds_api --inventory-only
   [--inventory-within-hours 6] [--min-requests-remaining 20]
   [--inventory-output PATH]` (16c, 48d1; read-only, writes Markdown only.
