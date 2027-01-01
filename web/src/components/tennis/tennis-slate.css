@@ -38,6 +38,34 @@
 .tennis-digest__ev { color: var(--text-secondary); }
 .tennis-digest__foot { display: flex; align-items: center; gap: var(--space-2); margin-top: 6px; }
 
+/* ── No-picks banner ── */
+
+.tennis-slate-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  margin-top: 22px;
+  padding: var(--space-4) 20px;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius);
+  background: var(--bg-card);
+}
+
+.tennis-slate-banner__title { margin: 0; color: var(--text-primary); font: 600 18px/1.3 var(--font-display); }
+.tennis-slate-banner__status { margin: 2px 0 0; color: var(--text-secondary); font-size: 13px; }
+
+.tennis-slate-banner__caveat {
+  padding: 3px 10px;
+  border: 1px solid var(--border-card);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font: 600 11px var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 /* ── Match table ── */
 
 .tennis-slate-table {
@@ -84,6 +112,20 @@
   color: var(--text-primary);
 }
 
+.tennis-slate-gaps-toggle {
+  padding: 5px 12px;
+  border: 1px solid var(--border-card);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-secondary);
+  font: 600 12px var(--font-body);
+  cursor: pointer;
+}
+
+.tennis-slate-gaps-toggle:hover { color: var(--text-primary); }
+.tennis-slate-gaps-toggle:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+.tennis-slate-gaps-toggle[aria-pressed='true'] { border-color: var(--text-primary); background: var(--text-primary); color: var(--bg-app); }
+
 .tennis-slate-table__scroll {
   overflow-x: auto;
 }
@@ -105,7 +147,7 @@
 }
 
 .tennis-slate-table th:nth-child(-n+2),
-.tennis-slate-table th:nth-child(7),
+.tennis-slate-table th:nth-child(8),
 .tennis-slate-table th:nth-child(10) {
   text-align: left;
 }
@@ -216,6 +258,22 @@ a.tennis-slate-table__toggle:hover { color: inherit; }
   text-overflow: ellipsis;
 }
 
+.tennis-slate-table__pick small { display: block; color: var(--text-muted); font-size: 11px; }
+
+/* The heading clears the pill's padding and border, so it sits over the numbers. */
+.tennis-slate-table th:nth-child(6) { padding-right: calc(var(--space-3) + 9px); }
+
+/* The pill alone marks a gap: gray, because no check has validated one. */
+.tennis-slate-table__gap span {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--text-muted);
+}
+
+.tennis-slate-table__gap .has-gap { border-color: var(--border-card); background: var(--bg-raised); color: var(--text-primary); }
+
 /* Only a priced best bet carries this. */
 .tennis-slate-table__pick .tennis-slate-table__lean-ev {
   color: var(--text-secondary);
@@ -244,6 +302,11 @@ a.tennis-slate-table__toggle:hover { color: inherit; }
   }
 }
 
+/* The Gap column takes the room the lean had here, so the lean wraps instead of leaving the card. */
+@media (min-width: 769px) and (max-width: 1352px) {
+  .tennis-slate-table td.tennis-slate-table__pick { min-width: 120px; white-space: normal; }
+}
+
 .tennis-slate-table__empty {
   padding: var(--space-5) var(--space-4);
   color: var(--text-secondary);
@@ -251,7 +314,8 @@ a.tennis-slate-table__toggle:hover { color: inherit; }
 
 @media (max-width: 768px) {
   .unified-notices:empty { display: none; }
-  .unified-tennis-page .slate-digest, .unified-tennis-page .slate-no-picks { margin-bottom: var(--space-3); }
+  .unified-tennis-page .slate-digest, .unified-tennis-page .tennis-slate-banner { margin-bottom: var(--space-3); }
+  .tennis-slate-banner { margin-top: 14px; padding: var(--space-3) var(--space-4); }
 
   /* Rows, not cards: the match list drops its box, and the tour tabs hold one row. */
   .unified-tennis-page .tennis-slate-table { margin-top: 16px; }
@@ -288,11 +352,13 @@ a.tennis-slate-table__toggle:hover { color: inherit; }
     padding: 0 14px;
   }
 
+  .tennis-slate-gaps-toggle { min-height: 44px; padding-inline: 14px; }
+
   .tennis-slate-table__empty { padding-inline: 0; }
 
-  /* Table rows become two lines: time and players, then the model lean. */
+  /* Table rows become two lines: time, players and gap, then the model lean. */
   .tennis-slate-table thead,
-  .tennis-slate-table__row > td:not(.tennis-slate-table__time):not(.tennis-slate-table__players):not(.tennis-slate-table__pick) {
+  .tennis-slate-table__row > td:not(.tennis-slate-table__time):not(.tennis-slate-table__players):not(.tennis-slate-table__gap):not(.tennis-slate-table__pick) {
     display: none;
   }
 
@@ -311,9 +377,9 @@ a.tennis-slate-table__toggle:hover { color: inherit; }
   .tennis-slate-table__row {
     display: grid;
     grid-template-areas:
-      "time players"
-      "pick pick";
-    grid-template-columns: 92px minmax(0, 1fr);
+      "time players gap"
+      "pick pick pick";
+    grid-template-columns: 92px minmax(0, 1fr) auto;
     column-gap: var(--space-3);
     padding: var(--space-2) 0;
     border-bottom: 1px solid var(--border-subtle);
@@ -331,6 +397,7 @@ a.tennis-slate-table__toggle:hover { color: inherit; }
   }
 
   .tennis-slate-table td.tennis-slate-table__time { grid-area: time; }
-  .tennis-slate-table td.tennis-slate-table__players { grid-area: players; }
+  .tennis-slate-table td.tennis-slate-table__players { grid-area: players; white-space: normal; }
+  .tennis-slate-table td.tennis-slate-table__gap { grid-area: gap; align-self: center; }
   .tennis-slate-table td.tennis-slate-table__pick { grid-area: pick; max-width: none; padding-top: var(--space-1); }
 }

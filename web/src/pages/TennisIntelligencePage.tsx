@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTennisToday } from '~/hooks/useTennisToday'
 import { useBestPicks } from '~/hooks/useBestPicks'
 import { useAdminView } from '~/hooks/useAdmin'
+import { useNow } from '~/hooks/useNow'
 import { useDKProps, usePrizePicksProps } from '~/hooks/useProps'
 import { usePhoneLayout } from '~/hooks/usePhoneLayout'
 import TableSkeleton from '~/components/shared/TableSkeleton'
@@ -16,7 +17,7 @@ import { useRegisterSlateCommand, useSlateCommand } from '~/components/shared/Sl
 import type { PropsHealth, UnifiedSort } from '~/utils/unifiedTennis'
 import { assessPropsHealth, composeUnifiedMatches } from '~/utils/unifiedTennis'
 import type { TourTab } from '~/utils/tennisSlate'
-import { featuredPicks, isGroupedSort, leanDigest, slateRows, tennisDigest, tennisRemainingLine } from '~/utils/tennisSlate'
+import { featuredPicks, gapCountPart, isGroupedSort, slateRows, tennisDigest, tennisRemainingLine } from '~/utils/tennisSlate'
 import { localDayKey } from '~/utils/format'
 import { parseSlateDate, slateDateLabel } from '~/utils/slateDates'
 import { tennisLegend } from '~/utils/slateLegend'
@@ -79,6 +80,7 @@ export default function TennisIntelligencePage() {
   const date = parseSlateDate(searchParams.get('date')) ?? undefined
   // No date (or an invalid one) loads local today and tomorrow, then opens on one of them.
   const today = localDayKey(Date.now())
+  const now = useNow()
   const candidateDays = date ? undefined : [today, tennisDateNeighbors(today).next]
   const adminView = useAdminView()
   const [chosenSource, setSource] = useState<PropSource>('prizepicks')
@@ -117,8 +119,10 @@ export default function TennisIntelligencePage() {
 
   const digest = useMemo(() => tennisDigest(featuredPicks(matches, 4)), [matches])
   const rows = useMemo(() => slateRows(matches), [matches])
-  const leans = useMemo(() => leanDigest(rows, Date.now(), 4), [rows])
-  const remaining = useMemo(() => tennisRemainingLine(rows, Date.now()), [rows])
+  const status = useMemo(
+    () => [tennisRemainingLine(rows, now), gapCountPart(rows)].filter(Boolean).join(' · '),
+    [rows, now],
+  )
 
   // Predictions and Best Picks are the primary sources; gating on props too
   // would let a fast props failure render the empty state mid-load.
@@ -197,7 +201,7 @@ export default function TennisIntelligencePage() {
             flight would show prop-linked matches as "Prediction unavailable"
             and then reshuffle them once predictions land. */}
         {primaryLoading ? (
-          <TableSkeleton label="Loading tennis slate..." columns={adminView ? 9 : 8} />
+          <TableSkeleton label="Loading tennis slate..." columns={adminView ? 10 : 9} />
         ) : matches.length === 0 ? (
           <div className="nfl-empty">
             No tennis matches on {slateDateLabel(day)}.{' '}
@@ -206,7 +210,7 @@ export default function TennisIntelligencePage() {
           </div>
         ) : (
           <>
-          <TennisSlateDigest priced={digest} leans={leans} remaining={remaining} />
+          <TennisSlateDigest priced={digest} status={status} />
           {!phone && <SlateLegend parts={legendParts} pick={legend.pick} />}
           <TennisSlateTable
             rows={filteredRows}
