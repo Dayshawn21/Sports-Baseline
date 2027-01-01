@@ -302,8 +302,9 @@ per command; read this file before running, scheduling or changing one.
   [--version props-v3] [--as-of YYYY-MM-DD] [--dry-run]`. Runs the 48e check
   the same way and stores only the adopted slice keys and counts (no hit
   rates) in `report_snapshots` as `tennis_prop_adoption:<version>`, season 0.
-  `/tennis/props/prizepicks` reads the row for the version the board shows
-  (`PROJECTION_VERSION`, `props-v3`) and ranks and colors only lines whose
+  `/tennis/props/prizepicks` and `/tennis/props/board` (one shared build) read
+  the row for the version the board shows
+  (`PROJECTION_VERSION`, `props-v3`) and rank and color only lines whose
   slice it adopts; a missing, malformed or other-version row means nothing is
   adopted and the board stays gray (never a 503). Every run, dry run included,
   reads settled outcomes, so the first one needs a separate yes in chat. Runs

@@ -13,9 +13,10 @@ from app.schemas.props import (
     PropsResponse,
     RecentSummarySchema,
     RecentValueSchema,
+    TennisPropBoardResponse,
     TennisPropReasonsResponse,
 )
-from app.services.tennis.prop_board_cache import cached_dk_json, cached_prizepicks_json
+from app.services.tennis.prop_board_cache import cached_dk_json, cached_prizepicks_json, cached_prop_board_json
 from app.services.tennis.prop_enrichment import audit_summary, enrich_props
 from app.services.tennis.prop_reasons import build_prop_reasons
 
@@ -38,6 +39,14 @@ async def get_prizepicks_props_audit(db: AsyncSession = Depends(get_db)):
     except Exception as e:
         logger.exception("PrizePicks audit failed")
         raise HTTPException(status_code=500, detail="The PrizePicks audit is temporarily unavailable.") from e
+
+
+@router.get("/board", response_model=TennisPropBoardResponse)
+async def get_prop_board(db: AsyncSession = Depends(get_db)) -> Response:
+    body = await cached_prop_board_json(db, datetime.now(UTC))
+    if body is None:
+        raise HTTPException(status_code=503, detail="The tennis prop board is temporarily unavailable.")
+    return Response(content=body, media_type="application/json")
 
 
 @router.get("/prizepicks", response_model=PropsResponse)

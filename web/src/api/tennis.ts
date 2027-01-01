@@ -1,5 +1,5 @@
 import client from './client'
-import type { BankrollBuilderResponse, BestPicksResponse, MatchDetail, MatchOddsHistory, MatchOddsMarket, MatchRecentFormResponse, ModelPredictionsResponse, ModelPrizePicksLinesResponse, ModelPropTiersResponse, PlayerDetail, PlayerMatches, PlayerProps, PlayerServeReturn, ProjectionHistory, PredictionsResponse, PropsAuditResponse, PropsResponse, TennisPropReasonsResponse } from '~/types/tennis'
+import type { BankrollBuilderResponse, BestPicksResponse, MatchDetail, MatchOddsHistory, MatchOddsMarket, MatchRecentFormResponse, ModelPredictionsResponse, ModelPrizePicksLinesResponse, ModelPropTiersResponse, PlayerDetail, PlayerMatches, PlayerProps, PlayerServeReturn, ProjectionHistory, PredictionsResponse, PropsAuditResponse, PropsResponse, TennisPropBoardResponse, TennisPropReasonsResponse } from '~/types/tennis'
 
 export async function fetchPredictionsToday(params?: {
   date?: string
@@ -8,6 +8,11 @@ export async function fetchPredictionsToday(params?: {
   const { data } = await client.get<PredictionsResponse>('/tennis/predictions/today', {
     params: params ? { match_date: params.date, tour: params.tour } : undefined,
   })
+  return data
+}
+
+export async function fetchTennisPropBoard(): Promise<TennisPropBoardResponse> {
+  const { data } = await client.get<TennisPropBoardResponse>('/tennis/props/board')
   return data
 }
 

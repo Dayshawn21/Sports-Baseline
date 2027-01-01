@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.pool import get_db
 from app.main import app
 from app.schemas.nfl import NflLineOnlyBoardResponse
-from app.schemas.props import AdoptedPick, PropLine, PropsResponse
+from app.schemas.props import AdoptedPick, PropLine, PropsResponse, TennisBoardMatch
 from app.services.nfl import line_only_cache
 from app.services.serial_build_cache import SerialBuildCache
 from app.services.tennis import prop_board_cache
@@ -32,6 +32,13 @@ def _line(line_id: int, start: datetime, pick: AdoptedPick | None) -> PropLine:
     )
 
 
+def _match(match_id: int) -> TennisBoardMatch:
+    return TennisBoardMatch(
+        match_id=match_id, p1_id=1, p1_name="Ana One", p2_id=2, p2_name="Bea Two", tour="ATP", tour_label="ATP",
+        tournament="Brisbane", surface="hard", best_of=3, start_utc=START,
+    )
+
+
 class _Clock:
     def __init__(self) -> None:
         self.now = 0.0
@@ -43,12 +50,17 @@ class _Clock:
 @pytest.fixture
 def clock(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Clock]:
     clock = _Clock()
-    monkeypatch.setattr(prop_board_cache, "_BOARDS", SerialBuildCache(60, 10, 2, clock))
+    monkeypatch.setattr(prop_board_cache, "_BOARDS", SerialBuildCache(60, 10, 1, clock))
+    monkeypatch.setattr(prop_board_cache, "_DK", SerialBuildCache(60, 10, 1, clock))
     monkeypatch.setattr(line_only_cache, "_BOARDS", SerialBuildCache(60, 10, 2, clock))
 
     async def session() -> None:
         return None
 
+    async def matches(_: AsyncSession, match_ids: set[int]) -> list[TennisBoardMatch]:
+        return [_match(match_id) for match_id in sorted(match_ids)]
+
+    monkeypatch.setattr(prop_board_cache, "board_matches", matches)
     app.dependency_overrides[get_db] = session
     yield clock
     app.dependency_overrides.pop(get_db)
@@ -113,7 +125,30 @@ def test_a_cached_pick_ends_when_its_match_starts(clock: _Clock, monkeypatch: py
     assert picks_at(NOW) == {1: True, 2: True, 3: False}
     assert picks_at(START) == {1: False, 2: True, 3: False}
     assert picks_at(START + timedelta(seconds=5)) == {1: False, 2: True, 3: False}
+    board = json.loads(asyncio.run(prop_board_cache.cached_prop_board_json(DB, START)) or b"")
+    assert {line["id"]: line["adoptedPick"] is not None for line in board["props"]} == {1: False, 2: True, 3: False}
     assert built == [NOW]
+
+
+def test_the_board_page_gets_lines_and_matches_from_the_prizepicks_build(
+    clock: _Clock, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    built: list[str] = []
+    unlinked = _line(4, START, None).model_copy(update={"match_id": None})
+
+    async def build(_: AsyncSession, now: datetime) -> PropsResponse:
+        built.append("prizepicks")
+        return PropsResponse(source="prizepicks", count=3, props=[_line(7, START, None), _line(7, START, None), unlinked])
+
+    monkeypatch.setattr(prop_board_cache, "build_prizepicks_board", build)
+    client = TestClient(app)
+    lines = client.get("/tennis/props/prizepicks").json()
+    res = client.get("/tennis/props/board")
+
+    assert res.json() == {"props": lines["props"], "matches": [_match(7).model_dump(mode="json", by_alias=True)]}
+    assert "matches" not in lines
+    assert res.headers["cache-control"] == "no-store"
+    assert built == ["prizepicks"]
 
 
 def test_the_two_books_do_not_share_a_board(clock: _Clock, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -144,7 +179,7 @@ def test_each_nfl_week_has_its_own_board(clock: _Clock, monkeypatch: pytest.Monk
 
 
 @pytest.mark.parametrize("path, status", [
-    ("/tennis/props/prizepicks", 500), ("/tennis/props/dk", 503), ("/nfl/line-only-props?season=2026&week=17", 503),
+    ("/tennis/props/prizepicks", 500), ("/tennis/props/board", 503), ("/tennis/props/dk", 503), ("/nfl/line-only-props?season=2026&week=17", 503),
 ])
 def test_a_failed_build_is_an_error_not_an_empty_board(
     clock: _Clock, monkeypatch: pytest.MonkeyPatch, path: str, status: int,

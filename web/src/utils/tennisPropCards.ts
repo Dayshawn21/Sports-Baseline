@@ -84,6 +84,10 @@ export function pickClass(base: string, card: Pick<TennisPropCardModel, 'adopted
 }
 
 /** What one prop card shows, in the same strings the board table showed. */
+export function playerInitials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '--'
+}
+
 export function propCard(row: TennisBoardLine): TennisPropCardModel {
   const priced = isMoneyline(row) || isWinASet(row)
   const tier = payoutTier(row)

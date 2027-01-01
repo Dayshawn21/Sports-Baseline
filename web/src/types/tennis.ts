@@ -250,6 +250,26 @@ export interface PropsResponse {
   props: PropLine[]
 }
 
+/** The match a board line belongs to. */
+export interface TennisBoardMatch {
+  matchId: number
+  p1Id: number
+  p1Name: string
+  p2Id: number
+  p2Name: string
+  tour: string
+  tourLabel: string
+  tournament: string | null
+  surface: string | null
+  bestOf: number
+  startUtc: string | null
+}
+
+export interface TennisPropBoardResponse {
+  props: PropLine[]
+  matches: TennisBoardMatch[]
+}
+
 export interface PropReason {
   key: string
   text: string

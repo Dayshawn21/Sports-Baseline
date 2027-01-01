@@ -1,11 +1,9 @@
-import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
 import { PropRowDivider, PropRowList, PropRowsBlock, type PropColumn, type PropRowModel } from '~/components/props/PropRows'
 import { TennisPropReasons } from '~/components/tennis/TennisPropReasons'
 import { startMsOf } from '~/components/watchlist/attachWatch'
 import type { TennisBoardCategory, TennisBoardLine } from '~/utils/tennisPropBoard'
-import { pickClass, propCard, type TennisPropCardModel } from '~/utils/tennisPropCards'
-import { propMatchPath } from '~/utils/tennisMatchView'
+import { pickClass, playerInitials, propCard } from '~/utils/tennisPropCards'
 import { hasReasons } from '~/utils/tennisPropReasons'
 import { tourTone } from '~/utils/tennisSlate'
 import { dayClockLocal } from '~/utils/slatePeriod'
@@ -32,10 +30,6 @@ const COLUMNS: PropColumn[] = [
 ]
 const TEMPLATE = '160px 56px 56px 176px 64px 100px'
 
-function initials(name: string): string {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '--'
-}
-
 /** A tennis row is one line already, so its draft is that line, with its source; a payout type the store does not know is not saved. */
 function watchDraft(row: TennisBoardLine, playerName: string, label: string, path: string | null): WatchDraft | null {
   const payout = row.oddsType ?? 'standard'
@@ -48,19 +42,7 @@ function watchDraft(row: TennisBoardLine, playerName: string, label: string, pat
   }
 }
 
-/** The match, linked where the page is not already that match's, then the tournament and start. */
-function rowMeta(row: TennisBoardLine, card: TennisPropCardModel, matchPath: string | null): ReactNode {
-  const startMs = startMsOf(row.startTime)
-  const start = startMs === null ? card.startText : dayClockLocal(startMs)
-  if (matchPath === null || !row.matchup) return `${card.meta || 'Match unavailable'} · ${start}`
-  // The row already names the player, so the link names only the opponent.
-  const ownName = `${row.playerName} vs `
-  const match = row.matchup.startsWith(ownName) ? `vs ${row.matchup.slice(ownName.length)}` : row.matchup
-  return <><Link to={matchPath}>{match}</Link>{row.tournament && ` · ${row.tournament}`}{` · ${start}`}</>
-}
-
 interface RowInput {
-  matchPath: string | null
   item: TennisPropTableRow
   path: string | null
   from: string
@@ -72,8 +54,9 @@ interface RowInput {
  * One row per line, in the board's order (48g): adopted lines first, by margin. Only an adopted line shows
  * a side in green with the VALIDATED tag; every other side, EV and trust label stays gray.
  */
-function rowModel({ item: { row, rated }, path, matchPath, from, label, reasons }: RowInput): PropRowModel {
+function rowModel({ item: { row, rated }, path, from, label, reasons }: RowInput): PropRowModel {
   const card = propCard(row)
+  const startMs = startMsOf(row.startTime)
   const tone = tourTone(card.tour, card.tour)
   const market = row.statType.replaceAll('_', ' ')
   const payout = card.payoutTier ? ` · ${card.payoutTier}` : ''
@@ -82,8 +65,8 @@ function rowModel({ item: { row, rated }, path, matchPath, from, label, reasons 
     playerName: card.playerName,
     to: path,
     linkState: { from },
-    badge: initials(card.playerName),
-    meta: rowMeta(row, card, matchPath),
+    badge: playerInitials(card.playerName),
+    meta: `${card.meta || 'Match unavailable'} · ${startMs === null ? card.startText : dayClockLocal(startMs)}`,
     tags: tone && <span className={`tennis-tour-tag is-${tone}`}>{card.tour}</span>,
     validated: card.adopted,
     dim: !rated,
@@ -123,14 +106,12 @@ interface Props {
   other: TennisPropTableRow[]
   /** Where a row opens; null leaves it unlinked. */
   pathFor: (row: TennisBoardLine) => string | null
-  /** Links each row's match; a match page leaves it off. */
-  linkMatch?: boolean
   /** The page the rows are on, so the player page can link back. */
   from: string
 }
 
 /** One market's tennis lines in board order: rated lines, then lines for review. */
-export function TennisPropTable({ category, rateable, other, pathFor, linkMatch = false, from, tableId = 'tennis-prop-lines' }: Props) {
+export function TennisPropTable({ category, rateable, other, pathFor, from, tableId = 'tennis-prop-lines' }: Props) {
   // Open panels belong to one market, so switching markets closes them.
   const [open, setOpen] = useState<{ market: string, keys: ReadonlySet<string> }>({ market: category.market, keys: new Set() })
   const openKeys = open.market === category.market ? open.keys : new Set<string>()
@@ -144,7 +125,7 @@ export function TennisPropTable({ category, rateable, other, pathFor, linkMatch 
     const reasons = hasReasons(item.row)
       ? { open: openKeys.has(key), panelId: `${tableId}-reasons-${item.row.id}`, onToggle: () => toggle(key) }
       : null
-    return rowModel({ item, path: pathFor(item.row), matchPath: linkMatch ? propMatchPath(item.row) : null, from, label: category.label, reasons })
+    return rowModel({ item, path: pathFor(item.row), from, label: category.label, reasons })
   }
   return <div id={tableId} className="tennis-prop-rows">
     <PropRowList label={`${category.label} lines`} columns={COLUMNS} template={TEMPLATE} rows={rateable.map(model)} watchable>

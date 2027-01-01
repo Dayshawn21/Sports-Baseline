@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MatchPrediction, PlayerMatchLogRow } from '~/types/tennis'
 import type { TennisBoardCategory, TennisBoardLine } from '~/utils/tennisPropBoard'
-import { tennisBoardPath } from '~/utils/tennisPropBoard'
 import { recentStatBars } from '~/utils/tennisPropCards'
 import { formShortNote, formWindowOptions, opponentShortName, tennisFormSample, tennisFormTitle, formWindowSample, isPlayerLine, logRowToRecent, matchOptions, parseTennisFormWindow, playerMarketTabs, playerPageOrigin, propPlayerId, propPlayerPath, resolveFormWindow, tennisMarketHero, tennisTabSearch } from '~/utils/tennisPlayerProps'
 
@@ -177,14 +176,14 @@ describe('playerPageOrigin', () => {
     expect(playerPageOrigin({ from: '/tennis/match/91823?tab=props&source=prizepicks&market=aces' })).toEqual({ path: '/tennis/match/91823?tab=props&source=prizepicks&market=aces', label: 'Match props' })
   })
 
-  it('keeps a board selection built by tennisBoardPath', () => {
-    const path = tennisBoardPath(['Novak Đoković', 'Coco <b>'])
+  it('keeps a board address with its market, filters and length', () => {
+    const path = `/tennis/props?${new URLSearchParams([['player', 'Novak Đoković'], ['player', 'Coco <b>'], ['market', 'aces'], ['game', '10'], ['tour', 'wta_125'], ['surface', 'hard'], ['bo', '5'], ['show', 'all']])}`
 
-    expect(path).toBe('/tennis/props?player=Novak+%C4%90okovi%C4%87&player=Coco+%3Cb%3E')
+    expect(path).toContain('player=Novak+%C4%90okovi%C4%87&player=Coco+%3Cb%3E&market=aces')
     expect(playerPageOrigin({ from: path })).toEqual({ path, label: 'Tennis props' })
   })
 
-  it('ignores a board address with anything but encoded players', () => {
+  it('ignores a board address with an unencoded value or an unknown key', () => {
     expect(playerPageOrigin({ from: '/tennis/props?player=<script>' })).toBeNull()
     expect(playerPageOrigin({ from: '/tennis/props?q=gojo' })).toBeNull()
     expect(playerPageOrigin({ from: '/tennis/props?x=1' })).toBeNull()

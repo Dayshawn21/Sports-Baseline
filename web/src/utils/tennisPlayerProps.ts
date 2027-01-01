@@ -157,7 +157,7 @@ export function propPlayerPath(line: LinkedLine, matches: PlayerMatchSides[]): s
 }
 
 const ORIGINS: Array<[RegExp, string]> = [
-  [/^\/tennis\/props(\?player=[\w%+.*-]+(&player=[\w%+.*-]+)*)?$/, 'Tennis props'],
+  [/^\/tennis\/props(\?(player|game|market|tour|surface|bo|show)=[\w%+.*-]+(&(player|game|market|tour|surface|bo|show)=[\w%+.*-]+)*)?$/, 'Tennis props'],
   [/^\/tennis\/match\/\d+\?tab=props(&[a-z]+=[A-Za-z0-9_]+)*$/, 'Match props'],
 ]
 
