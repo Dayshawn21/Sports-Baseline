@@ -517,14 +517,20 @@ per command; read this file before running, scheduling or changing one.
     unstarted games about two days ahead, so a league break leaves nothing to
     write. The window is the job's reach minus the allowed age, so after a break
     the job gets that full age to write first. An outage during a break
-    therefore alerts on the day games resume, not during it. NBA preseason games count for
+    therefore alerts on the day games resume, not during it. NFL odds need a
+    game in the next 132 h: their jobs store only regular-season games, so the
+    feed goes quiet at the last Week 18 kickoff instead of alerting through the
+    playoffs. Every Week 18 game is stored for Sunday until the league sets the
+    times, and a shorter window would miss an outage early that week. An outage
+    in the season's last day may go unreported. The other NFL feeds keep the
+    72 h window, because their jobs still write after the last game. NBA preseason games count for
     every NBA feed except odds, whose job skips them. An empty PrizePicks tennis
     board on a busier slate still alerts (it happened 2026-12-07 and 12-08), so
     read the prop run's `Total props` before treating that alert as an outage.
   - **Books:** each book the tennis, NFL and NHL Odds-API.io jobs request has its
     own row with a 36 h limit, because a lost book leaves the sport's odds feed
     fresh. Tennis books need 12 matches in the past 24 h, NFL a game in the next
-    72 h and NHL one in the next 12 h. A test fails when a requested book has no
+    132 h and NHL one in the next 12 h. A test fails when a requested book has no
     row. A book marked `known_lost` (DraftKings, gone since 2026-12-08) is listed
     as `known lost` without failing; drop the mark if it returns, or the row when
     the jobs stop requesting it.

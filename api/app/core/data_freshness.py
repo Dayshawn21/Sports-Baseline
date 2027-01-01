@@ -58,13 +58,15 @@ NHL_ODDS_ACTIVITY = ActivityWindow(_hours(0), _hours(20))
 # NBA reads Eastern game dates through UTC today + 2, so a tip at 16:00 UTC or later is in
 # range for at least 64 hours: 64 - 40. It skips preseason games, so they are not counted.
 NBA_ODDS_ACTIVITY = ActivityWindow(_hours(0), _hours(24))
+# NFL odds cover only regular-season games, so they stop at the season's last kickoff. The jobs reach
+# at least 7 days: 168 - 36, the longer of the two limits it serves (each book, and all odds). A 72-hour
+# window would go quiet for two days before Week 18, whose games are all stored for Sunday at first.
+NFL_ODDS_ACTIVITY = ActivityWindow(_hours(0), _hours(132))
 
 # A book that vanishes leaves its sport's odds feed fresh, so each requested Odds-API.io book
 # is judged too. Replayed on 2026-10-30 to 2027-01-01, 36 hours caught DraftKings two days
 # after its last price and never flagged FanDuel.
 BOOK_MAX_AGE = _hours(36)
-# NFL stores odds 14 days out and plays weekly, so only the season's end leaves no game ahead.
-NFL_BOOK_ACTIVITY = ActivityWindow(_hours(0), _hours(72))
 # 48 - 36, as for NHL_ODDS_ACTIVITY.
 NHL_BOOK_ACTIVITY = ActivityWindow(_hours(0), _hours(12))
 
@@ -103,8 +105,8 @@ FEEDS: tuple[FeedRule, ...] = (
     FeedRule("nhl context", "nhl", _hours(24)),
     FeedRule("nhl ranking snapshot", "nhl", _hours(36)),
     FeedRule("nfl games", "nfl", _hours(34)),
-    FeedRule("nfl odds", "nfl", _hours(20)),
-    *_book_rules("nfl", NFL_BOOK_ACTIVITY),
+    FeedRule("nfl odds", "nfl", _hours(20), NFL_ODDS_ACTIVITY),
+    *_book_rules("nfl", NFL_ODDS_ACTIVITY),
     FeedRule("nfl prop lines", "nfl", _hours(88)),
     FeedRule("nfl slate snapshot", "nfl", _hours(34)),
     FeedRule("nfl ranking snapshot", "nfl", timedelta(days=9)),
