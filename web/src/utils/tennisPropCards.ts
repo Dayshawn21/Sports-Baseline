@@ -11,7 +11,6 @@ export interface TennisPropCardModel {
   tour: string | null
   payoutTier: 'standard' | 'goblin' | 'demon' | null
   flags: string[]
-  isUnder: boolean
   pickLabel: string
   valueLabel: 'Line' | 'Odds' | 'Market'
   valueText: string
@@ -83,6 +82,11 @@ function prizePicksSideLabel(row: TennisBoardLine, tier: TennisPropCardModel['pa
   return tier === 'goblin' || tier === 'demon' ? 'Over only' : 'Over / under'
 }
 
+/** The side label's class on every tennis prop table: its base color is gray, and only an adopted line turns green. */
+export function pickClass(base: string, card: Pick<TennisPropCardModel, 'adopted'>): string {
+  return card.adopted ? `${base} is-validated` : base
+}
+
 /** What one prop card shows, in the same strings the board table showed. */
 export function propCard(row: TennisBoardLine): TennisPropCardModel {
   const priced = isMoneyline(row) || isWinASet(row)
@@ -99,7 +103,6 @@ export function propCard(row: TennisBoardLine): TennisPropCardModel {
     tour: row.tour,
     payoutTier: tier,
     flags: row.dataQualityFlags ?? [],
-    isUnder: tier == null && row.recommendation === 'UNDER',
     pickLabel: isWinASet(row) ? row.confidence ?? 'MODEL' : tier != null ? prizePicksSideLabel(row, tier) : direction,
     valueLabel: isMoneyline(row) ? 'Odds' : isWinASet(row) ? 'Market' : 'Line',
     valueText: valueText(row),

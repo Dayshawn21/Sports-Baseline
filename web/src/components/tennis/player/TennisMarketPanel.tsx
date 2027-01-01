@@ -7,16 +7,9 @@ import { PlayerProjectionHero } from '~/components/shared/PlayerProjectionHero'
 import { propMatchPath } from '~/utils/tennisMatchView'
 import { tennisMarketHero } from '~/utils/tennisPlayerProps'
 import { marketTitle, payoutTier, signalSummary, type TennisBoardLine } from '~/utils/tennisPropBoard'
-import { propCard } from '~/utils/tennisPropCards'
+import { pickClass, propCard } from '~/utils/tennisPropCards'
 
 interface LineRow { row: TennisBoardLine, review: boolean }
-
-/** The side cell keeps the board's colors: gray unless a line was adopted, and an unadopted under never reads as a pick. */
-function sideClass(row: TennisBoardLine): string {
-  const card = propCard(row)
-  if (card.adopted) return ''
-  return card.pickLabel === '--' || card.payoutTier ? ' is-none' : card.isUnder ? ' is-negative' : ''
-}
 
 function linesRow({ row, review }: LineRow, selectedId: string | null): PlayerLinesRow {
   const card = propCard(row)
@@ -30,7 +23,7 @@ function linesRow({ row, review }: LineRow, selectedId: string | null): PlayerLi
     selected: String(row.id) === selectedId,
     trailing: [
       { content: card.projectionText },
-      { content: card.pickLabel, className: `tennis-prop-evidence__pick${sideClass(row)}` },
+      { content: card.pickLabel, className: pickClass('tennis-prop-evidence__pick', card) },
       { content: card.hitPct == null ? '--' : `${card.hitPct.toFixed(0)}%` },
       {
         content: <>{card.evText}{card.marginText && <small className="tennis-prop-evidence__margin">{card.marginText}</small>}</>,
@@ -68,7 +61,7 @@ export function TennisMarketPanel({ market, rated, review, selectedId, form }: P
   const hero = tennisMarketHero(lines.map(line => line.row))
   const first = lines[0]?.row ?? null
   const matchPath = first ? propMatchPath(first) : null
-  // Moneyline and sportsbook rows can still carry a colored side, so the caption only claims what is true of PrizePicks lines.
+  // Sportsbook and Win a Set rows name a side or strength without being adopted, so the caption only claims what is true of PrizePicks lines.
   const prizePicksOnly = lines.length > 0 && lines.every(({ row }) => payoutTier(row) != null)
   return <section className="nfl-player-card nfl-player-prop" aria-label={marketTitle(market)}>
     <div className="nfl-player-card__head">

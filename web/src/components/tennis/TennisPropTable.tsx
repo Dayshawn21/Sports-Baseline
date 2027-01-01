@@ -4,7 +4,7 @@ import { PropRowDivider, PropRowList, PropRowsBlock, type PropColumn, type PropR
 import { TennisPropReasons } from '~/components/tennis/TennisPropReasons'
 import { startMsOf } from '~/components/watchlist/attachWatch'
 import type { TennisBoardCategory, TennisBoardLine } from '~/utils/tennisPropBoard'
-import { propCard, type TennisPropCardModel } from '~/utils/tennisPropCards'
+import { pickClass, propCard, type TennisPropCardModel } from '~/utils/tennisPropCards'
 import { propMatchPath } from '~/utils/tennisMatchView'
 import { hasReasons } from '~/utils/tennisPropReasons'
 import { tourTone } from '~/utils/tennisSlate'
@@ -90,7 +90,7 @@ function rowModel({ item: { row, rated }, path, matchPath, from, label, reasons 
     watch: watchDraft(row, card.playerName, label, path),
     cells: {
       line: <span className="prop-line">
-        <span className={`tennis-pick${card.adopted ? ' is-validated' : ''}`}>{card.pickLabel}</span>
+        <span className={pickClass('tennis-pick', card)}>{card.pickLabel}</span>
         <b>{card.valueText}</b>
         <small>{card.valueLabel} · {card.source}{payout}</small>
       </span>,
