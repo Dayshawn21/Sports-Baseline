@@ -100,7 +100,7 @@ export function propCard(row: TennisBoardLine): TennisPropCardModel {
     tour: row.tour,
     payoutTier: tier,
     flags: row.dataQualityFlags ?? [],
-    pickLabel: isWinASet(row) ? row.confidence ?? 'MODEL' : tier != null ? prizePicksSideLabel(row, tier) : direction,
+    pickLabel: isWinASet(row) ? 'Model' : tier != null ? prizePicksSideLabel(row, tier) : direction,
     valueLabel: isMoneyline(row) ? 'Odds' : isWinASet(row) ? 'Market' : 'Line',
     valueText: valueText(row),
     unit: priced ? null : marketLabel(row.statType).toLowerCase(),

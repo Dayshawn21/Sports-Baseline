@@ -3,7 +3,7 @@ import { fmtSigned, tourColor } from '~/utils/format'
 import { fmtAmerican, fmtPct } from '~/utils/odds'
 import type { SuggestedParlay } from '~/types/tennis'
 import './parlays.css'
-import { BetTypeBadge, ConfidenceBadge, StatPill, TIER_STYLE } from '~/components/tennis/parlays/ParlayBadges'
+import { BetTypeBadge, StatPill, TIER_STYLE } from '~/components/tennis/parlays/ParlayBadges'
 
 export function ParlayCard({ parlay }: { parlay: SuggestedParlay }) {
   const conf = TIER_STYLE
@@ -36,7 +36,6 @@ export function ParlayCard({ parlay }: { parlay: SuggestedParlay }) {
           }}>
             VALUE PARLAY
           </span>
-          <ConfidenceBadge confidence={parlay.confidence} />
         </div>
         <span style={{
           fontFamily: 'var(--font-num)',

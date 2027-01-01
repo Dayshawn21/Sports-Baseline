@@ -3,7 +3,7 @@ import { fmtSigned, fmtLocalTime, fmtTournament, tourColor } from '~/utils/forma
 import { fmtAmerican, fmtPct } from '~/utils/odds'
 import type { BankrollPick } from '~/types/tennis'
 import './parlays.css'
-import { BetTypeBadge, ConfidenceBadge, TIER_STYLE } from '~/components/tennis/parlays/ParlayBadges'
+import { BetTypeBadge, TIER_STYLE } from '~/components/tennis/parlays/ParlayBadges'
 
 export function SinglePickCard({ pick, rank }: { pick: BankrollPick; rank: number }) {
   const conf = TIER_STYLE
@@ -45,7 +45,6 @@ export function SinglePickCard({ pick, rank }: { pick: BankrollPick; rank: numbe
           }}>
             {pick.pickLabel}
           </span>
-          <ConfidenceBadge confidence={pick.confidence} />
         </div>
 
         <div style={{
