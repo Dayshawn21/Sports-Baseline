@@ -73,7 +73,7 @@ is the user's choice after each step.
 - [x] **1. Explanation logic, tests first.** Add a pure function that turns a `MatchDetail` into the
       gap, sentences, input rows, calculation details and warnings below.
       **Done when:** the new tests fail before the code and pass after it, and the page is unchanged.
-- [ ] **2. Gap, sentences and input table.** Use it in `MatchHero` and `MatchComponents`.
+- [x] **2. Gap, sentences and input table.** Use it in `MatchHero` and `MatchComponents`.
       **Done when:** matches 88494 (ELO used) and 109569 (market only), plus one unpriced match, show
       the right text at desktop width and at 375 px with no clipped headings or sideways scroll.
 - [ ] **3. Calculation details and warnings.** Add the expandable section and the warnings, and have

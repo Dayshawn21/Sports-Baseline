@@ -80,6 +80,12 @@
 }
 .tennis-match-tile__value.is-muted { color: var(--text-secondary); }
 .tennis-match-tile__value.is-play { color: var(--positive); }
+.tennis-match-tile__gap {
+  margin-top: var(--space-2);
+  font-family: var(--font-num);
+  font-size: 14px;
+  color: var(--text-secondary);
+}
 .tennis-match-tile__sub {
   margin-top: var(--space-2);
   font-family: var(--font-num);
@@ -99,10 +105,11 @@
   border-radius: var(--radius);
 }
 
+.tennis-match-explain { max-width: 70ch; margin: 0 0 var(--space-3); font-size: 14px; line-height: 1.5; color: var(--text-secondary); text-wrap: pretty; }
 .tennis-match-components { padding: var(--space-3) var(--space-5) var(--space-4); }
 .tennis-match-comp {
   display: grid;
-  grid-template-columns: 110px minmax(0, 1fr) 150px 56px;
+  grid-template-columns: 110px minmax(0, 1fr) 110px 88px;
   align-items: center;
   gap: var(--space-3);
   padding: 9px 0;
@@ -120,12 +127,15 @@
   text-transform: uppercase;
   color: var(--text-muted);
 }
-.tennis-match-comp.is-head span:nth-child(n + 3),
+.tennis-match-comp.is-head span:nth-child(2) { grid-column: span 2; }
+.tennis-match-comp.is-head span:nth-child(3),
 .tennis-match-comp__num { text-align: right; }
 .tennis-match-comp__num { font-family: var(--font-num); }
 .tennis-match-comp__num em { font-family: var(--font-body); font-style: normal; font-size: 12px; color: var(--text-muted); }
 .tennis-match-comp__num.is-dim { color: var(--text-secondary); }
 .tennis-match-comp.is-ensemble { font-weight: 600; }
+.tennis-match-comp.is-unused { color: var(--text-secondary); }
+.tennis-match-comp.is-unused .tennis-match-comp__fill { opacity: 0.45; }
 .tennis-match-comp__track { position: relative; height: 8px; border-radius: 999px; background: var(--bg-raised); }
 .tennis-match-comp__fill { position: absolute; inset: 0 auto 0 0; width: var(--p); border-radius: 999px; background: var(--chart-low); }
 .tennis-match-comp.is-ensemble .tennis-match-comp__fill { background: var(--text-primary); }
@@ -334,8 +344,7 @@
   .tennis-match-hero { grid-template-columns: minmax(0, 1fr); }
   .tennis-match-tile__value { font-size: 40px; }
   .tennis-match-components { padding: var(--space-3) var(--space-4); }
-  .tennis-match-comp { grid-template-columns: 76px minmax(0, 1fr) 88px 52px; gap: var(--space-2); font-size: 12px; }
-  .tennis-match-comp.is-head span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tennis-match-comp { grid-template-columns: 76px minmax(0, 1fr) 72px 60px; gap: var(--space-2); font-size: 12px; }
   .tennis-match-table th,
   .tennis-match-table td { padding-left: var(--space-2); }
   .tennis-match-table td:nth-child(2) { white-space: normal; }

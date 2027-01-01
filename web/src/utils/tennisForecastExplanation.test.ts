@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MatchDetail, MatchPrediction } from '~/types/tennis'
-import { explainForecast } from '~/utils/tennisForecastExplanation'
+import { explainForecast, usageLabel } from '~/utils/tennisForecastExplanation'
 
 const WTA = { market: 1.460511, elo: -0.422608 }
 const NEGATIVE = 'ELO has a negative weight in this formula, so a higher ELO estimate lowers the forecast.'
@@ -178,6 +178,17 @@ describe('older and incomplete forecasts', () => {
   it('returns nothing without a forecast', () => {
     expect(explainForecast(match(null))).toBeNull()
     expect(explainForecast(match({ p1WinProb: null, p2WinProb: null }))).toBeNull()
+  })
+})
+
+describe('usageLabel', () => {
+  it('says whether an input was used', () => {
+    expect(['elo', 'ml', 'market'].map(key => usageLabel(explain(), key as 'elo' | 'ml' | 'market'))).toEqual(['Used', 'Not used', 'Used'])
+  })
+
+  it('makes no claim when the weights were not stored or there is no forecast', () => {
+    expect(usageLabel(explain({ ensembleWeights: {} }), 'elo')).toBeNull()
+    expect(usageLabel(null, 'elo')).toBeNull()
   })
 })
 

@@ -187,3 +187,9 @@ export function explainForecast(detail: MatchDetail): ForecastExplanation | null
     warnings: warningTexts(p.qualityFlags, isUsed(p, 'ml')),
   }
 }
+
+/** Null when the forecast was stored without its weights, so the page makes no claim. */
+export function usageLabel(explanation: ForecastExplanation | null, key: InputKey): 'Used' | 'Not used' | null {
+  const used = explanation?.inputs.find(input => input.key === key)?.used
+  return used == null ? null : used ? 'Used' : 'Not used'
+}

@@ -35,12 +35,14 @@ function complement(p: number | null | undefined): number | null {
 export function sideView(detail: MatchDetail, side: Side): SideView {
   const p = detail.prediction
   const isP1 = side === 'p1'
+  const marketProb = isP1 ? p?.p1MarketProb ?? null : complement(p?.p1MarketProb)
   return {
     side,
     name: detail[side].name,
     modelProb: (isP1 ? p?.p1WinProb : p?.p2WinProb) ?? null,
-    marketProb: isP1 ? p?.p1MarketProb ?? null : complement(p?.p1MarketProb),
-    odds: (isP1 ? p?.p1OddsAmerican : p?.p2OddsAmerican) ?? null,
+    marketProb,
+    // A price can be stored beside a forecast that never used it.
+    odds: marketProb == null ? null : (isP1 ? p?.p1OddsAmerican : p?.p2OddsAmerican) ?? null,
   }
 }
 
@@ -94,7 +96,6 @@ export interface ComponentRow {
   key: 'elo' | 'ml' | 'market' | 'ensemble'
   label: string
   prob: number | null
-  weight: number | null
   /** Why prob is missing, shown in its place; never rendered as 0%. */
   missingNote: string | null
 }
@@ -104,27 +105,15 @@ function forSide(p1Prob: number | null | undefined, side: Side): number | null {
   return side === 'p1' ? p1Prob : 1 - p1Prob
 }
 
-/**
- * ensemble-v3 (26d) stores log-odds coefficients, not shares that sum to 1. A live
- * prediction is always v3, which takes the hand-set shares without a market price.
- */
-export function weightColumnLabel(detail: MatchDetail): 'Coef' | 'Weight' {
-  if (detail.predictionSource === 'live') return detail.prediction?.p1MarketProb != null ? 'Coef' : 'Weight'
-  const major = Number(/^ensemble-v(\d+)/.exec(detail.modelVersion ?? '')?.[1] ?? 0)
-  return major >= 3 ? 'Coef' : 'Weight'
-}
-
 /** ELO, ML, market and the blend, each as the given side's win probability. */
 export function componentRows(detail: MatchDetail, side: Side): ComponentRow[] {
   const p = detail.prediction
-  const weights = p?.ensembleWeights ?? {}
   const mlUntrained = p?.qualityFlags.includes('ml_not_trained_for_tour') ?? false
   const eloLabel = detail.surface ? `ELO (${detail.surface.toLowerCase()})` : 'ELO'
   const row = (key: ComponentRow['key'], label: string, prob: number | null, untrainedNote?: string): ComponentRow => ({
     key,
     label,
     prob,
-    weight: key === 'ensemble' ? null : weights[key] ?? null,
     missingNote: prob != null ? null : untrainedNote ?? 'no data',
   })
   return [

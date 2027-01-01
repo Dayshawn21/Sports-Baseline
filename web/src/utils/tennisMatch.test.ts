@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BestPick, MatchDetail, MatchPrediction } from '~/types/tennis'
-import { componentRows, fmtBreakPoints, heroSide, isFinished, meetingsNote, matchContext, parseMatchId, playerBadge, playerMeta, sideView, weightColumnLabel } from '~/utils/tennisMatch'
+import { componentRows, fmtBreakPoints, heroSide, isFinished, meetingsNote, matchContext, parseMatchId, playerBadge, playerMeta, sideView } from '~/utils/tennisMatch'
 
 const prediction: MatchPrediction = {
   matchId: 5, startUtc: null, p1Name: 'Jakub Mensik', p2Name: 'Ben Shelton', tour: 'ATP', tourLabel: 'ATP',
@@ -124,15 +124,22 @@ describe('fmtBreakPoints', () => {
   })
 })
 
+describe('sideView', () => {
+  it('hides a book price that the forecast had no market probability for', () => {
+    expect(sideView(detail(), 'p1')).toMatchObject({ marketProb: 0.456, odds: 122 })
+    expect(sideView(detail({ prediction: { ...prediction, p1MarketProb: null } }), 'p1')).toMatchObject({ marketProb: null, odds: null })
+  })
+})
+
 describe('componentRows', () => {
-  it('reads every component for the given side with its weight', () => {
+  it('reads every component for the given side', () => {
     const rows = componentRows(detail({ modelVersion: 'ensemble-v2+lgbm-v6', prediction: { ...prediction, ensembleWeights: { elo: 0.35, ml: 0.4, market: 0.25 } } }), 'p1')
 
-    expect(rows.map((r) => [r.key, r.label, r.prob, r.weight, r.missingNote])).toEqual([
-      ['elo', 'ELO (hard)', 0.463, 0.35, null],
-      ['ml', 'LightGBM', 0.618, 0.4, null],
-      ['market', 'Market', 0.456, 0.25, null],
-      ['ensemble', 'Ensemble', 0.524, null, null],
+    expect(rows.map((r) => [r.key, r.label, r.prob, r.missingNote])).toEqual([
+      ['elo', 'ELO (hard)', 0.463, null],
+      ['ml', 'LightGBM', 0.618, null],
+      ['market', 'Market', 0.456, null],
+      ['ensemble', 'Ensemble', 0.524, null],
     ])
   })
 
@@ -157,7 +164,7 @@ describe('componentRows', () => {
       prediction: { ...prediction, p1MlProb: null, ensembleWeights: { elo: 0.8, market: 0.2 }, qualityFlags: ['ml_missing', 'ml_not_trained_for_tour'] },
     }), 'p1')
 
-    expect(rows[1]).toMatchObject({ prob: null, weight: null, missingNote: 'not trained for this tour' })
+    expect(rows[1]).toMatchObject({ prob: null, missingNote: 'not trained for this tour' })
   })
 
   it('marks any other missing component as no data, never 0%', () => {
@@ -165,25 +172,5 @@ describe('componentRows', () => {
 
     expect(rows[0]).toMatchObject({ label: 'ELO', prob: null, missingNote: 'no data' })
     expect(rows[2]).toMatchObject({ prob: null, missingNote: 'no data' })
-  })
-})
-
-describe('weightColumnLabel', () => {
-  it('reads Coef for a stored ensemble-v3 prediction', () => {
-    expect(weightColumnLabel(detail({ predictionSource: 'stored', modelVersion: 'ensemble-v3+lgbm-v6' }))).toBe('Coef')
-  })
-
-  it('reads Weight for a stored v1 or v2 prediction', () => {
-    expect(weightColumnLabel(detail({ predictionSource: 'stored', modelVersion: 'ensemble-v2+lgbm-v6' }))).toBe('Weight')
-    expect(weightColumnLabel(detail({ predictionSource: 'stored', modelVersion: 'ensemble-v1+lgbm-v5' }))).toBe('Weight')
-  })
-
-  it('reads Coef for a live prediction with a market price, which is always v3', () => {
-    expect(weightColumnLabel(detail({ predictionSource: 'live', modelVersion: null }))).toBe('Coef')
-  })
-
-  it('reads Weight for a live prediction without a market price, which takes the hand-set blend', () => {
-    expect(weightColumnLabel(detail({ prediction: { ...prediction, p1MarketProb: null } }))).toBe('Weight')
-    expect(weightColumnLabel(detail({ modelVersion: 'ensemble-v3+logit-v1', prediction: { ...prediction, p1MarketProb: null } }))).toBe('Weight')
   })
 })
