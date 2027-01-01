@@ -72,7 +72,7 @@ export default function ModelVerdictCards({ modelVersion }: { modelVersion?: str
         return {
           value: 'Retired',
           valueClass: 'is-dim',
-          say: <>Retired 2026-10-28; {data.projectionVersion} record: {record}.</>,
+          say: <>Retired 2026-10-28. Final record: {record}.</>,
         }
       }} />
     </section>

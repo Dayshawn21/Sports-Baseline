@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import MatchCard from '~/components/tennis/match/MatchCard'
 import type { MatchDetail, MatchResearchStats } from '~/types/tennis'
 import { fmtPct } from '~/utils/odds'
 import { fmtSurface } from '~/utils/format'
@@ -48,13 +49,11 @@ export default function MatchSurfaceContext({ detail }: { detail: MatchDetail })
   const stats = researchPair(detail, overall)
   const names = [detail.p1.name, detail.p2.name]
   const scope = overall ? 'All surfaces' : detail.surface ? fmtSurface(detail.surface) : 'Surface unknown'
-  return <section className="tennis-research" aria-label="Surface and serve comparisons">
-    <div className="tennis-research-heading"><h2>Surface &amp; serve comparison</h2>
-      <div className="tennis-research-scope" role="group" aria-label="Statistics scope">
-        <button type="button" aria-pressed={!overall} onClick={() => setOverall(false)}>{detail.surface ? fmtSurface(detail.surface) : 'Match surface'}</button>
-        <button type="button" aria-pressed={overall} onClick={() => setOverall(true)}>All surfaces</button>
-      </div>
-    </div>
+  const scopeSwitch = <div className="tennis-research-scope" role="group" aria-label="Statistics scope">
+    <button type="button" aria-pressed={!overall} onClick={() => setOverall(false)}>{detail.surface ? fmtSurface(detail.surface) : 'Match surface'}</button>
+    <button type="button" aria-pressed={overall} onClick={() => setOverall(true)}>All surfaces</button>
+  </div>
+  return <MatchCard title="Surface &amp; serve comparison" action={scopeSwitch}>
     <p className="tennis-research-note">{scope} · Last 52 weeks · TennisAbstract · Current rolling snapshot.</p>
     {detail.indoor && !overall && <p className="tennis-research-note">Includes indoor and outdoor matches on this surface.</p>}
     {isFinished(detail) && <p className="tennis-research-note">These are current statistics, not the stats available before this finished match.</p>}
@@ -63,7 +62,7 @@ export default function MatchSurfaceContext({ detail }: { detail: MatchDetail })
       <PlayerColumns detail={detail} /><tbody><Rates rows={SURFACE_ROWS} stats={stats} /></tbody>
     </table></div>
     <p className="tennis-research-note">Break points converted measures conversion of break-point chances, not return games won. A dash indicates unavailable data.</p>
-    <h3>Serve versus return</h3>
+    <h3 className="tennis-research-subhead">Serve versus return</h3>
     <p className="tennis-research-note">Read each player's serve numbers against the other player's return numbers. These historical rates describe the matchup; they are not a new projection.</p>
     <div className="tennis-research-table-wrap"><table className="tennis-research-table" aria-label={`${scope} serve and return statistics`}>
       <PlayerColumns detail={detail} />
@@ -73,5 +72,5 @@ export default function MatchSurfaceContext({ detail }: { detail: MatchDetail })
       </tbody>
     </table></div>
     <p className="tennis-research-note">First serves in is per service point; serve points won is per first- or second-serve point. Return points won is one minus the corresponding serve-points-won rate allowed to opponents. The same {scope.toLowerCase()} match samples apply to both tables; point-count denominators are unavailable.</p>
-  </section>
+  </MatchCard>
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import MatchCard from '~/components/tennis/match/MatchCard'
 import type { MatchDetail, MatchOddsMarket } from '~/types/tennis'
 import { useMatchOddsHistory } from '~/hooks/useMatchOddsHistory'
 import { fmtLocalStart } from '~/utils/format'
@@ -105,29 +106,23 @@ export default function MatchOddsChart({ detail }: { detail: MatchDetail }) {
     <Footer series={primary} model={model} market={market} scale={scale} />
   </>
 
+  const marketSwitch = <div className="tennis-match-seg" role="tablist" aria-label="Market">
+    {MARKETS.map(([value, label]) => (
+      <button key={value} type="button" role="tab" aria-selected={market === value} className={market === value ? 'is-on' : ''} onClick={() => setMarket(value)}>{label}</button>
+    ))}
+  </div>
+
   return (
-    <section aria-labelledby="tennis-match-odds">
-      <div className="tennis-match-chart-head">
-        <h2 id="tennis-match-odds" className="tennis-match-section">
-          {isMoneyline ? `Moneyline movement · ${lastName(view.name)} implied` : 'Total games line movement'}
-        </h2>
-        <div className="tennis-match-seg" role="tablist" aria-label="Market">
-          {MARKETS.map(([value, label]) => (
-            <button key={value} type="button" role="tab" aria-selected={market === value} className={market === value ? 'is-on' : ''} onClick={() => setMarket(value)}>{label}</button>
+    <MatchCard title={isMoneyline ? `Moneyline movement · ${lastName(view.name)} implied` : 'Total games line movement'} action={marketSwitch}>
+      {scale && (
+        <div className="tennis-match-legend">
+          {series.map((s, index) => (
+            <span key={s.book}><i style={{ background: colorFor(s.book, primary?.book, index) }} />{bookLabel(s.book)}</span>
           ))}
+          {model != null && <span><i className="is-dashed" />Model {fmtPct(model)}</span>}
         </div>
-      </div>
-      <div className="tennis-match-card tennis-match-chart">
-        {scale && (
-          <div className="tennis-match-legend">
-            {series.map((s, index) => (
-              <span key={s.book}><i style={{ background: colorFor(s.book, primary?.book, index) }} />{bookLabel(s.book)}</span>
-            ))}
-            {model != null && <span><i className="is-dashed" />Model {fmtPct(model)}</span>}
-          </div>
-        )}
-        {body}
-      </div>
-    </section>
+      )}
+      {body}
+    </MatchCard>
   )
 }

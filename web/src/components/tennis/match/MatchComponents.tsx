@@ -1,6 +1,7 @@
 import { Tooltip } from 'antd'
 import type { CSSProperties } from 'react'
 import type { MatchDetail } from '~/types/tennis'
+import MatchCard from '~/components/tennis/match/MatchCard'
 import { getDisplayFlagLabel, getDisplayFlags } from '~/components/tennis/qualityFlags'
 import { useAdminView } from '~/hooks/useAdmin'
 import { fmtPct } from '~/utils/odds'
@@ -37,11 +38,10 @@ export default function MatchComponents({ detail }: { detail: MatchDetail }) {
   const flags = adminView ? getDisplayFlags(prediction.qualityFlags) : []
 
   return (
-    <section aria-labelledby="tennis-match-components">
-      <h2 id="tennis-match-components" className="tennis-match-section">Where the number comes from</h2>
+    <MatchCard title="Where the number comes from">
       {explanation && <p className="tennis-match-explain">{explanation.sentences.join(' ')}</p>}
       {explanation?.warnings.map(warning => <p key={warning} className="tennis-match-explain is-warning"><strong>Note</strong> {warning}</p>)}
-      <div className="tennis-match-card tennis-match-components">
+      <div>
         <div className="tennis-match-comp is-head">
           <span>Input</span>
           <span>{lastName(sideView(detail, side).name)} win chance</span>
@@ -69,6 +69,6 @@ export default function MatchComponents({ detail }: { detail: MatchDetail }) {
         )}
       </div>
       {explanation && <CalculationDetails details={explanation.details} />}
-    </section>
+    </MatchCard>
   )
 }
