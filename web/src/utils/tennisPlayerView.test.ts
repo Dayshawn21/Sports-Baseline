@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { playerTabSearch, readPlayerTab } from '~/utils/tennisPlayerView'
+import { playerPropsState, playerTabSearch, readPlayerTab } from '~/utils/tennisPlayerView'
 
 const tab = (query: string) => readPlayerTab(new URLSearchParams(query))
 
@@ -29,5 +29,27 @@ describe('player page tab', () => {
     const previous = new URLSearchParams('market=aces&prop=9')
     expect(playerTabSearch(previous, 'record').toString()).toBe('market=aces&prop=9&tab=record')
     expect(previous.has('tab')).toBe(false)
+  })
+})
+
+describe('playerPropsState', () => {
+  const loaded = { isLoading: false, data: {} }
+  const failed = { isLoading: false, data: undefined }
+  const pending = { isLoading: true, data: undefined }
+
+  it('says no props are listed only when every source loaded', () => {
+    expect(playerPropsState(0, [loaded, loaded], [loaded, loaded])).toBe('empty')
+    expect(playerPropsState(0, [failed, loaded], [loaded, loaded])).toBe('incomplete')
+    expect(playerPropsState(0, [loaded, loaded], [failed, loaded])).toBe('incomplete')
+  })
+
+  it('shows the props that did load, unless no book loaded', () => {
+    expect(playerPropsState(2, [failed, loaded], [loaded, loaded])).toBe('ready')
+    expect(playerPropsState(1, [failed, failed], [loaded, loaded])).toBe('incomplete')
+  })
+
+  it('waits for every source', () => {
+    expect(playerPropsState(0, [loaded, pending], [loaded, loaded])).toBe('loading')
+    expect(playerPropsState(2, [loaded, loaded], [pending, loaded])).toBe('loading')
   })
 })

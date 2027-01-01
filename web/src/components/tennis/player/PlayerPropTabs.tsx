@@ -1,5 +1,6 @@
 import { useEffect, useMemo, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Button } from 'antd'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { GameLogBars } from '~/components/nfl/NflPropDetailSections'
 import { PlayerMarketTabs } from '~/components/shared/PlayerMarketTabs'
 import { SegmentSwitch, type SegmentOption } from '~/components/shared/SegmentSwitch'
@@ -12,7 +13,7 @@ import {
   FORM_PARAM, MARKET_PARAM, MATCH_PARAM, PROP_PARAM, formShortNote, formWindowOptions, formWindowSample, matchOptions, parseTennisFormWindow, playerMarketTabs, resolveFormWindow, tennisFormSample, tennisFormTitle, tennisTabSearch,
   type FormWindowOption, type PlayerMatchOption, type TennisFormWindow,
 } from '~/utils/tennisPlayerProps'
-import { playerTabSearch } from '~/utils/tennisPlayerView'
+import { playerPropsState, playerTabSearch } from '~/utils/tennisPlayerView'
 import { buildTennisPropBoard, lineNumber, marketLabel, marketTitle, moneylineBoardRows, winASetBoardRows, type TennisBoardLine } from '~/utils/tennisPropBoard'
 import { formBarLabel } from '~/utils/nflFormWindow'
 import { recentStatBars } from '~/utils/tennisPropCards'
@@ -81,14 +82,18 @@ function useBoardTabs(playerId: number, playerName: string) {
   return {
     tabs,
     predictions: matches ?? [],
-    loading: prizePicks.isLoading || draftKings.isLoading || predictions.isLoading || bestPicks.isLoading,
-    allFailed: prizePicks.isError && draftKings.isError,
+    state: playerPropsState(tabs.length, [prizePicks, draftKings], [predictions, bestPicks]),
+    retry: () => {
+      for (const query of [prizePicks, draftKings, predictions, bestPicks]) if (query.data === undefined) void query.refetch()
+    },
   }
 }
 
 export default function PlayerPropTabs({ playerId, playerName }: { playerId: number, playerName: string }) {
   const [params, setParams] = useSearchParams()
-  const { tabs, predictions, loading, allFailed } = useBoardTabs(playerId, playerName)
+  const { state: linkState } = useLocation()
+  const { tabs, predictions, state, retry } = useBoardTabs(playerId, playerName)
+  const loading = state === 'loading'
   const log = usePlayerMatches(playerId, FORM_LOG_LIMIT)
   const heading = <h2 className="nfl-player-section-title">Today's props</h2>
   const propId = params.get(PROP_PARAM)
@@ -103,11 +108,14 @@ export default function PlayerPropTabs({ playerId, playerName }: { playerId: num
     if (value === null) next.delete(key)
     else next.set(key, value)
     return next
-  }, { replace: true })
+  }, { replace: true, state: linkState })
 
   if (loading) return <section className="tennis-player-props">{heading}<div className="tennis-match-empty">Loading today's props...</div></section>
-  if (allFailed) return <section className="tennis-player-props">{heading}<div className="tennis-match-empty">Today's props could not be loaded.</div></section>
-  if (tabs.length === 0) return <section className="tennis-player-props">{heading}<div className="tennis-match-empty">No props listed for {playerName} right now.</div></section>
+  if (state === 'incomplete') return <section className="tennis-player-props">{heading}<div className="tennis-match-empty" role="status">
+    <p>Some of today's lines could not be loaded, so props for {playerName} may be missing.</p>
+    <Button size="small" onClick={retry}>Retry</Button>
+  </div></section>
+  if (state === 'empty') return <section className="tennis-player-props">{heading}<div className="tennis-match-empty">No props listed for {playerName} right now.</div></section>
 
   const tab = tabs.find(item => item.market === params.get(MARKET_PARAM)) ?? tabs[0]
   const matches = matchOptions([...tab.rated, ...tab.review], predictions, playerId, playerName)
@@ -120,7 +128,7 @@ export default function PlayerPropTabs({ playerId, playerName }: { playerId: num
   const firstLine = rated[0] ?? review[0] ?? null
 
   return <section className="tennis-player-props" aria-label={`${playerName} props`}>
-    <PlayerMarketTabs heading="Today's props" tabs={tabs.map(item => ({ key: item.market, label: marketTitle(item.market) }))}
+    <PlayerMarketTabs linkState={linkState} heading="Today's props" tabs={tabs.map(item => ({ key: item.market, label: marketTitle(item.market) }))}
       selectedIndex={tabs.indexOf(tab)} hrefFor={key => tennisTabSearch(playerTabSearch(params, 'props'), key, tabs[0].market)}>
     <TennisMarketPanel market={tab.market} rated={rated} review={review} selectedId={propId} form={<FormChart row={firstLine} log={log} window={window} option={option} controls={<>
         {matches.length > 1 && <SegmentSwitch label="Match" value={String(option?.matchId)} options={matches.map(item => ({ value: String(item.matchId), label: item.opponentName ? `vs ${item.opponentName}` : item.matchup ?? 'Match' }))} onChange={value => update(MATCH_PARAM, value === String(matches[0].matchId) ? null : value)} />}

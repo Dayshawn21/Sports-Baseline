@@ -1,5 +1,5 @@
 import { Select } from 'antd'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { ProjectionHistoryChart, type ProjectionHistoryChartPoint } from '~/components/shared/ProjectionHistoryChart'
 import { ProjectionHistorySection, type ProjectionHistoryView } from '~/components/shared/ProjectionHistorySection'
 import { SegmentSwitch } from '~/components/shared/SegmentSwitch'
@@ -32,6 +32,7 @@ function chartPoint(point: ProjectionHistoryPoint): ProjectionHistoryChartPoint 
 /** Past matches for one stat: result, line and the props-v3 projection frozen before the match (60a). */
 export default function PlayerProjectionHistory({ playerId, playerName }: { playerId: number, playerName: string }) {
   const [params, setParams] = useSearchParams()
+  const { state } = useLocation()
   const query = useProjectionHistory(playerId)
 
   const view = ({ points, unsettled, projectionVersion }: ProjectionHistory): ProjectionHistoryView => {
@@ -46,7 +47,7 @@ export default function PlayerProjectionHistory({ playerId, playerName }: { play
     const shown = filterHistory(points, filters)
     const update = (next: Partial<HistoryFilters>) => {
       const merged = { ...filters, ...next }
-      setParams(previous => new URLSearchParams(historySearch(playerTabSearch(previous, 'record'), merged, defaultStat)), { replace: true })
+      setParams(previous => new URLSearchParams(historySearch(playerTabSearch(previous, 'record'), merged, defaultStat)), { replace: true, state })
     }
     return {
       kind: 'chart',
