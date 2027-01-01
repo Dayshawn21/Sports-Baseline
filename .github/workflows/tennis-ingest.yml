@@ -4,6 +4,7 @@ on:
   # GitHub pauses schedules after 60 days without a commit. Times are UTC.
   schedule:
     - cron: "30 6 * * *"
+  workflow_call:
   workflow_dispatch:
 
 permissions:
