@@ -2,6 +2,8 @@
 import asyncio
 import json
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import cast
 
 import pytest
@@ -11,12 +13,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.pool import get_db
 from app.main import app
 from app.schemas.nfl import NflLineOnlyBoardResponse
-from app.schemas.props import PropsResponse
+from app.schemas.props import AdoptedPick, PropLine, PropsResponse
 from app.services.nfl import line_only_cache
 from app.services.serial_build_cache import SerialBuildCache
 from app.services.tennis import prop_board_cache
 
 DB = cast(AsyncSession, None)
+NOW = datetime(2027, 1, 1, 18, tzinfo=UTC)
+START = NOW + timedelta(seconds=1)
+PICK = AdoptedPick(side="over", probability=0.7, break_even=0.577, margin=0.123,
+                   rule="tennis-props-check-v1", projection_version="props-v3")
+
+
+def _line(line_id: int, start: datetime, pick: AdoptedPick | None) -> PropLine:
+    return PropLine(
+        id=line_id, player_id=line_id, match_id=line_id, source="prizepicks", stat_type="Aces", line=Decimal("6.5"),
+        odds_type="standard", fetched_at=NOW, start_time=start, adopted_pick=pick,
+    )
 
 
 class _Clock:
@@ -45,7 +58,7 @@ def _count_tennis(monkeypatch: pytest.MonkeyPatch, fail: bool = False) -> list[s
     built: list[str] = []
 
     def builder(source: str):
-        async def build(_: AsyncSession) -> PropsResponse:
+        async def build(_: AsyncSession, now: datetime) -> PropsResponse:
             built.append(source)
             await asyncio.sleep(0)
             if fail:
@@ -75,11 +88,32 @@ def test_a_burst_builds_the_tennis_board_once(clock: _Clock, monkeypatch: pytest
     built = _count_tennis(monkeypatch)
 
     async def burst() -> list[bytes | None]:
-        return await asyncio.gather(*(prop_board_cache.cached_prizepicks_json(DB) for _ in range(5)))
+        return await asyncio.gather(*(prop_board_cache.cached_prizepicks_json(DB, NOW) for _ in range(5)))
 
     bodies = asyncio.run(burst())
     assert built == ["prizepicks"]
     assert [json.loads(body or b"") for body in bodies] == [{"source": "prizepicks", "count": 0, "props": []}] * 5
+
+
+def test_a_cached_pick_ends_when_its_match_starts(clock: _Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    later = START + timedelta(hours=1)
+    lines = [_line(1, START, PICK), _line(2, later, PICK), _line(3, START, None)]
+    built: list[datetime] = []
+
+    async def build(_: AsyncSession, now: datetime) -> PropsResponse:
+        built.append(now)
+        return PropsResponse(source="prizepicks", count=3, props=lines)
+
+    monkeypatch.setattr(prop_board_cache, "build_prizepicks_board", build)
+
+    def picks_at(now: datetime) -> dict[int, bool]:
+        body = json.loads(asyncio.run(prop_board_cache.cached_prizepicks_json(DB, now)) or b"")
+        return {line["id"]: line["adoptedPick"] is not None for line in body["props"]}
+
+    assert picks_at(NOW) == {1: True, 2: True, 3: False}
+    assert picks_at(START) == {1: False, 2: True, 3: False}
+    assert picks_at(START + timedelta(seconds=5)) == {1: False, 2: True, 3: False}
+    assert built == [NOW]
 
 
 def test_the_two_books_do_not_share_a_board(clock: _Clock, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -94,7 +128,7 @@ def test_boards_rebuild_after_a_minute(clock: _Clock, monkeypatch: pytest.Monkey
     tennis, nfl = _count_tennis(monkeypatch), _count_nfl(monkeypatch)
     for now in (0.0, 59.0, 60.0):
         clock.now = now
-        asyncio.run(prop_board_cache.cached_dk_json(DB))
+        asyncio.run(prop_board_cache.cached_dk_json(DB, NOW))
         asyncio.run(line_only_cache.cached_week_line_only_json(DB, 2026, 17))
     assert tennis == ["draftkings"] * 2
     assert nfl == [(2026, 17)] * 2

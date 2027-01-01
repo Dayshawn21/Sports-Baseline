@@ -1,8 +1,11 @@
+import json
+import re
+
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from app.core.http_cache import PUBLIC_CACHE_CONTROL, cache_control_for
+from app.core.http_cache import PICK_CACHE_CONTROL, PUBLIC_CACHE_CONTROL, cache_control_for
 from app.main import app
 from app.routers import nfl as nfl_router
 
@@ -11,10 +14,37 @@ ORIGIN = {"Origin": "http://localhost:3001"}
 
 
 @pytest.mark.parametrize("path", [
-    "/tennis/props/prizepicks", "/tennis/predictions/today", "/nfl/slate", "/nba/props", "/nhl/games/1", "/soccer/slate",
+    "/tennis/predictions/today", "/nfl/slate", "/nba/props", "/nhl/slate", "/nhl/games/1", "/soccer/slate",
 ])
 def test_public_sport_reads_are_cacheable(path: str) -> None:
     assert cache_control_for("GET", path, 200, {}) == PUBLIC_CACHE_CONTROL
+
+
+def _schemas_in(schemas: dict[str, object], text: str, seen: set[str]) -> set[str]:
+    for name in re.findall(r"#/components/schemas/(\w+)", text):
+        if name not in seen:
+            seen.add(name)
+            _schemas_in(schemas, json.dumps(schemas[name]), seen)
+    return seen
+
+
+def _pick_routes() -> list[str]:
+    spec = app.openapi()
+    schemas = spec["components"]["schemas"]
+    picks = {name for name in schemas if re.search(r"(Adopted|Validated)Pick", name)}
+    return [
+        path for path, operations in spec["paths"].items()
+        if "get" in operations and picks & _schemas_in(schemas, json.dumps(operations["get"]["responses"]["200"]), set())
+    ]
+
+
+def test_every_route_that_can_carry_a_validated_pick_is_never_stored() -> None:
+    """A pick ends when its match starts, and an HTTP cache cannot know that."""
+    routes = _pick_routes()
+    assert {"/tennis/props/prizepicks", "/nhl/props/validated", "/nhl/players/{player_id}/props"} <= set(routes)
+    stored = [path for path in routes
+              if cache_control_for("GET", re.sub(r"{\w+}", "1", path), 200, {}) != PICK_CACHE_CONTROL]
+    assert stored == []
 
 
 @pytest.mark.parametrize("path", [

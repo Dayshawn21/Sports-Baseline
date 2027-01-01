@@ -42,7 +42,7 @@ async def get_prizepicks_props_audit(db: AsyncSession = Depends(get_db)):
 
 @router.get("/prizepicks", response_model=PropsResponse)
 async def get_prizepicks_props(db: AsyncSession = Depends(get_db)) -> Response:
-    body = await cached_prizepicks_json(db)
+    body = await cached_prizepicks_json(db, datetime.now(UTC))
     if body is None:
         raise HTTPException(status_code=500, detail="PrizePicks props are temporarily unavailable.")
     return Response(content=body, media_type="application/json")
@@ -74,7 +74,7 @@ async def get_prizepicks_prop_reasons(prop_id: int, db: AsyncSession = Depends(g
 
 @router.get("/dk", response_model=PropsResponse)
 async def get_dk_props(db: AsyncSession = Depends(get_db)) -> Response:
-    body = await cached_dk_json(db)
+    body = await cached_dk_json(db, datetime.now(UTC))
     if body is None:
         raise HTTPException(status_code=503, detail="DraftKings props are temporarily unavailable.")
     return Response(content=body, media_type="application/json")
