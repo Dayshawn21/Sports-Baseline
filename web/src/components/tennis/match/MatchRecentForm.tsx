@@ -1,3 +1,4 @@
+import MatchCard from '~/components/tennis/match/MatchCard'
 import type { MatchDetail, PlayerRecentForm } from '~/types/tennis'
 import { useMatchRecentForm } from '~/hooks/useMatchRecentForm'
 import { fmtBreakPoints } from '~/utils/tennisMatch'
@@ -15,7 +16,7 @@ function Score({ score }: { score: string }) {
 function FormCard({ name, form }: { name: string; form: PlayerRecentForm | undefined }) {
   const matches = form?.matches ?? []
   return (
-    <div className="tennis-match-card tennis-match-form">
+    <div className="tennis-match-form">
       <h3>{name}</h3>
       {matches.length === 0 ? (
         <p className="tennis-match-form__empty">No completed matches on record before this one.</p>
@@ -55,18 +56,17 @@ export default function MatchRecentForm({ detail }: { detail: MatchDetail }) {
   const byId = new Map((form.data?.players ?? []).map((p) => [p.playerId, p]))
 
   return (
-    <section aria-labelledby="tennis-match-form">
-      <h2 id="tennis-match-form" className="tennis-match-section">Recent form · last 5, box scores</h2>
+    <MatchCard title="Recent form" caveat="Last 5, box scores">
       {form.isLoading ? (
-        <div className="tennis-match-empty">Loading recent form...</div>
+        <p className="tennis-match-form__empty">Loading recent form...</p>
       ) : form.isError ? (
-        <div className="tennis-match-empty">Recent form could not be loaded.</div>
+        <p className="tennis-match-form__empty">Recent form could not be loaded.</p>
       ) : (
         <div className="tennis-match-form-grid">
           <FormCard name={detail.p1.name} form={byId.get(detail.p1.playerId)} />
           <FormCard name={detail.p2.name} form={byId.get(detail.p2.playerId)} />
         </div>
       )}
-    </section>
+    </MatchCard>
   )
 }

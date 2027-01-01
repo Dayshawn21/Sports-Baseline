@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import TechnicalDetails from '~/components/shared/TechnicalDetails'
 import type { PropRankingRecord, PropRankingSlice } from '~/types/propRanking'
 import { rankingPresentation, rankingSliceStatus, sliceLabel, sliceProgress } from '~/utils/nflTrackRecord'
 import { signalClass } from '~/utils/trackRecord'
@@ -34,8 +35,8 @@ function SliceCard({ slice, rule, referenceOnly }: {
   )
 }
 
-export default function NflRankingSlices({ data, referenceOnly = false }: {
-  data: PropRankingRecord<string | null>, referenceOnly?: boolean,
+export default function NflRankingSlices({ data, referenceOnly = false, planNote }: {
+  data: PropRankingRecord<string | null>, referenceOnly?: boolean, planNote?: string,
 }) {
   const { funnel, rule } = data
   const view = rankingPresentation(data, referenceOnly)
@@ -53,17 +54,24 @@ export default function NflRankingSlices({ data, referenceOnly = false }: {
       {view.slices.map((slice) => <SliceCard key={`${slice.oddsType}-${slice.side}`} slice={slice} rule={rule} referenceOnly={referenceOnly} />)}
     </div>
     <p className="nfl-model-note">
-      {data.frozenRows.toLocaleString()} frozen rows on completed games
-      {frozenWeeks.length > 0 && <>{referenceOnly ? ', coverage: ' : ', frozen on '}
-        {frozenWeeks.map((week) => `week ${week.week} (${week.frozen.toLocaleString()} of ${week.lines.toLocaleString()} ${referenceOnly ? 'eligible props frozen' : 'lines'})`).join(', ')}
-      </>}. {funnel.calls.toLocaleString()} settled calls, {funnel.withPOver.toLocaleString()} with a P(over),{' '}
+      {funnel.calls.toLocaleString()} settled calls, {funnel.withPOver.toLocaleString()} with a P(over),{' '}
       {funnel.picks} clear break-even by {Math.round(rule.minPickMargin * 100)} points, {funnel.bets} after one pick per bet.
     </p>
     {!referenceOnly && <p className="nfl-model-note">
       A slice adopts only when its fixed sample (the first whole weeks holding {rule.minPicks} picks over{' '}
-      {rule.minWeeks}+ weeks) hits break-even plus 2 standard errors. A reject is final for {data.modelVersion} and{' '}
-      {view.probabilityVersion}. Rates stay gray until then; the error bar is the binomial standard error after goblin and demon
+      {rule.minWeeks}+ weeks) hits break-even plus 2 standard errors. A reject is final for
+      this pair of model and P(over) versions. Rates stay gray until then; the error bar is the binomial standard error after goblin and demon
       ladders collapse to one pick per bet.
     </p>}
+    <TechnicalDetails>
+      {planNote && <p>{planNote}</p>}
+      <p>Model version {data.modelVersion}; P(over) version {view.probabilityVersion}.</p>
+      <p>
+        {data.frozenRows.toLocaleString()} frozen rows on completed games
+        {frozenWeeks.length > 0 && <>{referenceOnly ? ', coverage: ' : ', frozen on '}
+          {frozenWeeks.map((week) => `week ${week.week} (${week.frozen.toLocaleString()} of ${week.lines.toLocaleString()} ${referenceOnly ? 'eligible props frozen' : 'lines'})`).join(', ')}
+        </>}.
+      </p>
+    </TechnicalDetails>
   </>
 }

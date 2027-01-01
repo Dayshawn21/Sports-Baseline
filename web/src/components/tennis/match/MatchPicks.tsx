@@ -1,3 +1,4 @@
+import MatchCard from '~/components/tennis/match/MatchCard'
 import type { BestPick, MatchDetail } from '~/types/tennis'
 import { useMatchPicks } from '~/hooks/useMatchPicks'
 import { canLoadMatchPicks, matchPickGroups } from '~/utils/tennisMatchBoard'
@@ -21,13 +22,12 @@ function PickRows({ picks, bestBet }: { picks: BestPick[]; bestBet: boolean }) {
 export default function MatchPicks({ detail }: { detail: MatchDetail }) {
   const query = useMatchPicks(detail)
   const { bestBets, angles } = matchPickGroups(detail, query.data?.matches ?? [])
-  return <section className="tennis-match-card tennis-match-pick-section" aria-label="Match picks">
-    <h2>Match picks</h2>
+  return <MatchCard title="Match picks" caveat="Model estimates, not validated" className="tennis-match-pick-section">
     {isFinished(detail) ? <p>Current match picks are unavailable after the match ends. Analysis shows the stored pre-match prediction when available.</p>
       : !canLoadMatchPicks(detail) ? <p>Match picks are unavailable until a start time is known.</p>
       : query.isLoading ? <p role="status">Loading match picks...</p>
       : query.isError ? <p role="alert">Match picks could not be loaded. <button className="tennis-prop-text-action" onClick={() => void query.refetch()}>Retry match picks</button></p>
       : bestBets.length + angles.length === 0 ? <p>No match picks meet the current display rules. Available prop lines are listed below.</p>
-      : <><p className="tennis-match-picks__note">Model estimates, not validated picks.</p><PickRows picks={bestBets} bestBet /><PickRows picks={angles} bestBet={false} /></>}
-  </section>
+      : <>{bestBets.length > 0 && <PickRows picks={bestBets} bestBet />}{angles.length > 0 && <PickRows picks={angles} bestBet={false} />}</>}
+  </MatchCard>
 }

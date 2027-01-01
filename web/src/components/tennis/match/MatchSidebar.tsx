@@ -1,3 +1,4 @@
+import MatchCard from '~/components/tennis/match/MatchCard'
 import type { MatchDetail, PlayerFormStats } from '~/types/tennis'
 import { useMatchOddsHistory } from '~/hooks/useMatchOddsHistory'
 import { useMatchRecentForm } from '~/hooks/useMatchRecentForm'
@@ -40,8 +41,7 @@ function H2HCard({ detail }: { detail: MatchDetail }) {
   const { h2h } = detail
   const met = h2h.p1Wins + h2h.p2Wins > 0 || detail.meetings.length > 0
   return (
-    <div className="tennis-match-card tennis-match-aside">
-      <h3>Head to head</h3>
+    <MatchCard title="Head to head">
       {!met ? <p className="tennis-match-aside__empty">No previous meetings on record.</p> : (
         <>
           <div className="tennis-match-h2h">
@@ -55,7 +55,7 @@ function H2HCard({ detail }: { detail: MatchDetail }) {
           <Meetings detail={detail} />
         </>
       )}
-    </div>
+    </MatchCard>
   )
 }
 
@@ -67,8 +67,7 @@ function BooksCard({ detail }: { detail: MatchDetail }) {
   const books = [...new Set([...prices.map((r) => r.book), ...lines.keys()])]
   const byBook = new Map(prices.map((r) => [r.book, r]))
   return (
-    <div className="tennis-match-card tennis-match-aside">
-      <h3>{isFinished(detail) ? 'Closing prices' : 'Books now'}</h3>
+    <MatchCard title={isFinished(detail) ? 'Closing prices' : 'Books now'}>
       {moneyline.isLoading || totals.isLoading ? <p className="tennis-match-aside__empty">Loading prices...</p>
         : books.length === 0 ? <p className="tennis-match-aside__empty">No stored prices for this match.</p> : (
           <table className="tennis-match-table">
@@ -86,7 +85,7 @@ function BooksCard({ detail }: { detail: MatchDetail }) {
           </table>
         )}
       <p className="tennis-match-aside__note">Newest stored row per book, before the start.</p>
-    </div>
+    </MatchCard>
   )
 }
 
@@ -110,8 +109,7 @@ function ServeCard({ detail }: { detail: MatchDetail }) {
     return value == null ? '—' : fmtPct(value, decimals)
   }
   return (
-    <div className="tennis-match-card tennis-match-aside">
-      <h3>All-surface rates · 52 weeks</h3>
+    <MatchCard title="All-surface rates" caveat="52 weeks">
       {!p1 && !p2 ? <p className="tennis-match-aside__empty">No rolling serve or return stats for either player.</p> : (
         <>
           <div className="tennis-match-kv is-head"><span /><span>{lastName(detail.p1.name)} · {lastName(detail.p2.name)}</span></div>
@@ -120,7 +118,7 @@ function ServeCard({ detail }: { detail: MatchDetail }) {
           ))}
         </>
       )}
-    </div>
+    </MatchCard>
   )
 }
 

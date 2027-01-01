@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import TechnicalDetails from '~/components/shared/TechnicalDetails'
 import type { NflModelRanking } from '~/types/nfl'
 import { sliceProgress } from '~/utils/nflTrackRecord'
 import {
@@ -53,10 +54,15 @@ export default function NflVolumeRecord({ data }: { data: NflModelRanking }) {
       </dl>
     </section>
     <p className="nfl-model-note">
-      {data.frozenRows.toLocaleString()} frozen rows on completed games
-      {weeks.length > 0 && <>, {VOLUME_COVERAGE_LABEL}: {weeks.map((week) => `week ${week.week} (${week.frozen.toLocaleString()} of ${week.lines.toLocaleString()} eligible props frozen)`).join(', ')}</>}.
-      {' '}{data.funnel.calls.toLocaleString()} settled calls, {data.funnel.picks} clear break-even by {Math.round(data.rule.minPickMargin * 100)} points.
+      {data.funnel.calls.toLocaleString()} settled calls, {data.funnel.picks} clear break-even by {Math.round(data.rule.minPickMargin * 100)} points.
     </p>
     <p className="nfl-model-note">{VOLUME_LOG_LOSS_NOTE} {notFrozenNote(views)}</p>
+    <TechnicalDetails>
+      <p>Model version {data.modelVersion}.</p>
+      <p>
+        {data.frozenRows.toLocaleString()} frozen rows on completed games
+        {weeks.length > 0 && <>, {VOLUME_COVERAGE_LABEL}: {weeks.map((week) => `week ${week.week} (${week.frozen.toLocaleString()} of ${week.lines.toLocaleString()} eligible props frozen)`).join(', ')}</>}.
+      </p>
+    </TechnicalDetails>
   </>
 }

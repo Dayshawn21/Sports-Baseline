@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import TechnicalDetails from '~/components/shared/TechnicalDetails'
 import type { ModelPropTiersResponse, TrackTierRow } from '~/types/tennis'
 import { sampleProgress, signalClass } from '~/utils/trackRecord'
 import { fmtPct } from '~/utils/odds'
@@ -55,13 +56,15 @@ export default function ModelTierCards({ data }: { data: ModelPropTiersResponse 
       <p className="tennis-model-note">
         History only: tennis props carry no tier since 2026-10-28. Lines are now rated by P(over) against each
         payout&apos;s break-even, gray and unranked until a pre-registered forward check adopts a slice.{' '}
-        Graded from <code>prop_projection_snapshots</code> frozen before the start, {data.projectionVersion} standard
-        lines only, against the {fmtPct(data.breakEven)} per-leg break-even. The verdict sample is each tier&apos;s first
+        Graded from predictions saved before the start, standard lines only, against the {fmtPct(data.breakEven)} per-leg break-even. The verdict sample is each tier&apos;s first
         whole snapshot days, 3 or more days old, holding {data.verdictSample} decided picks; it passes only if its hit
-        rate minus 2 SE beats break-even, and a reject is final for {data.projectionVersion}. Rates stay gray until
+        rate minus 2 SE beats break-even, and a reject is final for that model version. Rates stay gray until
         then. {data.excluded.nonStandard.toLocaleString()} goblin and demon picks are not graded here, and{' '}
         {data.excluded.awaiting.toLocaleString()} standard picks are still waiting to settle.
       </p>
+      <TechnicalDetails>
+        <p>Projection version {data.projectionVersion}, stored in <code>prop_projection_snapshots</code>.</p>
+      </TechnicalDetails>
     </>
   )
 }

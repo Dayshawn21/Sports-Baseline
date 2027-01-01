@@ -1,3 +1,4 @@
+import TechnicalDetails from '~/components/shared/TechnicalDetails'
 import type { NflModelFit, NflModelPropLines } from '~/types/nfl'
 import { MARKET_LABELS } from '~/utils/nflLabels'
 import { fmtSigned } from '~/utils/format'
@@ -11,7 +12,7 @@ export function NflOverProbabilityFit({ data }: { data: NflModelFit }) {
     <section className="nfl-model-card">
       <div className="nfl-model-card__head">
         <span className="nfl-model-label">Fit on the {data.fitSeason} replay</span>
-        <span className="nfl-model-muted">cross-fitted by week parity · {data.projectionVersion}</span>
+        <span className="nfl-model-muted">cross-fitted by week parity</span>
       </div>
       <div className="nfl-model-card__body">
         {!data.served && (
@@ -47,8 +48,12 @@ export function NflOverProbabilityFit({ data }: { data: NflModelFit }) {
           A market shows only with {rule.minCases}+ cases, ECE &le; {rule.maxEce}, no bin of {rule.minBinPairs}+ pairs off
           by more than {rule.maxBinGap}, and Brier no worse than a normal (a negative Brier difference beats it). Over at
           projection is predicted / observed at the line nearest the projection: in every market a line set at the
-          projection goes over less than half the time. Shown means displayed muted; it is never ranked until 27h.
+          projection goes over less than half the time. Shown means displayed muted; it is never ranked until the forward
+          ranking check adopts a slice.
         </p>
+        <TechnicalDetails>
+          <p>Plan item 27g. Projection version {data.projectionVersion}.</p>
+        </TechnicalDetails>
       </div>
     </section>
   )
