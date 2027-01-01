@@ -1,7 +1,7 @@
 # Does ELO help against prices from before the close? Check plan
 
-**Status:** D1 to D3 accepted 2026-12-31. Stage 1 is built and has not been run: no forecast has been
-compared with a result. This changes no forecast, pick or page.
+**Status:** D1 to D3 accepted 2026-12-31. Stage 1 was run once the same day: **not shown for any
+group, so stage 2 is not planned.** This changes no forecast, pick or page.
 
 ## The question
 
@@ -108,8 +108,36 @@ Each step stops for review.
 1. **Build stage 1, tests first** (built 2026-12-31), reusing the weight study's code. It prints counts by default, and
    `--fit` runs once. *Done when* tests show matches are chosen by the opening price, a changed closing
    price cannot alter any result, and each label holds at its boundary.
-2. **Commit the rule, then run it once. Needs your yes.** Record the result whatever it says.
-3. **Decide.** Write a stage 2 plan only for a group that earns it.
+2. **Commit the rule, then run it once** (done 2026-12-31, from commit `763272f7`). Record the result whatever it says.
+3. **Decide** (done: no group earned it). Write a stage 2 plan only for a group that earns it.
+
+## Result of stage 1 (2026-12-31, run once from commit `763272f7`)
+
+| Group | Matches | `b` against the open | Interval | Label | The flawed result it replaces |
+|---|---:|---:|---|---|---:|
+| ATP | 4,232 | -0.049 +/- 0.091 | -0.267 to +0.170 | not shown | +0.248 |
+| WTA | 4,036 | -0.139 +/- 0.098 | -0.374 to +0.096 | not shown | +0.056 |
+| Challenger | 24,494 | +0.063 +/- 0.045 | -0.046 to +0.171 | not shown | +0.175 |
+
+- **Every interval rules out 0.25**, the smallest weight this plan called worth pursuing.
+- **The earlier opening-price result came from how its matches were chosen.** About 94% of the matches
+  are the same, and the apparent benefit went away.
+- Adding ELO did not improve log loss in any group (+0.00002 to +0.00003, all well inside one standard
+  error).
+- With no gap rule, Challenger shows +0.059 +/- 0.021. That is supporting only. If real, it would move
+  an even match about 0.6 points on a 10-point disagreement.
+
+**What it means**
+
+- No group goes to stage 2, so there is no 19 to 22 month wait to start.
+- Two checks now agree: in the matches where the app uses it, ELO has not been shown to add to
+  Pinnacle's price, early or late. The app's own sportsbook prices remain untested directly.
+- This says nothing against ELO where a match has no price. There it is still a main input.
+- The WTA market-only check continues unchanged. ATP and Challenger keep the served formula. Its ELO
+  weights there are small, so changing them would barely move a forecast.
+
+The full report is `api/data/tennis-elo-price-check/report.txt` (SHA-256 starts `b66da3ed`). Its
+presence refuses a second run.
 
 ## Decisions (all accepted as recommended, 2026-12-31)
 

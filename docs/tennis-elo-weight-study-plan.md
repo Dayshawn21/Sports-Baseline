@@ -163,7 +163,10 @@ follow-up must choose matches by the earlier price.
 - The app reads earlier sportsbook prices, not the close. Whether ELO helps there is open. The
   served formula has not been shown to beat those prices either (26d and the own-ELO check).
 
-**Recommended next step:** plan a check of ELO against the prices the app actually read, choosing
+**Update, 2026-12-31:** the [corrected check](tennis-elo-price-check-plan.md) chose matches by the opening
+price, and the R5 result went away. Do not quote it.
+
+**Recommended next step (done, see the update):** plan a check of ELO against the prices the app actually read, choosing
 matches by that price. Start with counts only, to see whether enough are stored.
 
 The full report is `api/data/tennis-elo-weight-study/report.txt` (SHA-256 starts `7cd59f2b`). Its

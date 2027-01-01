@@ -1,0 +1,33 @@
+Tennis ELO price check, stage 1 - against the opening price; nothing here may be served
+  Data: Valuebetennis open data (valuebetennis.com), CC BY 4.0. Pinnacle opening odds.
+  Labels use 2.4 standard errors and a smallest useful weight of 0.25; +/- is one.
+
+ATP
+  MAIN 2023-2025    n=4232   a (open) 1.112 +/- 0.092   b (elo) -0.049 +/- 0.091
+  -> not shown; b from -0.267 to +0.170
+ Supporting, never decisive
+  2023              n=1504   a (open) 1.239 +/- 0.160   b (elo) -0.095 +/- 0.149
+  2024              n=1237   a (open) 1.157 +/- 0.172   b (elo) -0.068 +/- 0.171
+  2025              n=1491   a (open) 0.986 +/- 0.151   b (elo) -0.021 +/- 0.158
+  no 15-point rule  n=6238   a (open) 1.035 +/- 0.044   b (elo) +0.031 +/- 0.042
+  two inputs minus price slope, log loss +0.00002 +/- 0.00014  (negative favors using ELO)
+
+WTA
+  MAIN 2023-2025    n=4036   a (open) 1.192 +/- 0.094   b (elo) -0.139 +/- 0.098
+  -> not shown; b from -0.374 to +0.096
+ Supporting, never decisive
+  2023              n=1414   a (open) 1.263 +/- 0.162   b (elo) -0.153 +/- 0.167
+  2024              n=1104   a (open) 1.014 +/- 0.208   b (elo) +0.058 +/- 0.203
+  2025              n=1518   a (open) 1.266 +/- 0.153   b (elo) -0.277 +/- 0.160
+  no 15-point rule  n=5850   a (open) 1.047 +/- 0.044   b (elo) +0.009 +/- 0.051
+  two inputs minus price slope, log loss +0.00003 +/- 0.00036  (negative favors using ELO)
+
+CHALLENGER
+  MAIN 2023-2025    n=24494  a (open) 1.093 +/- 0.043   b (elo) +0.063 +/- 0.045
+  -> not shown; b from -0.046 to +0.171
+ Supporting, never decisive
+  2023              n=8291   a (open) 1.111 +/- 0.071   b (elo) +0.010 +/- 0.077
+  2024              n=7492   a (open) 1.016 +/- 0.075   b (elo) +0.169 +/- 0.086
+  2025              n=8711   a (open) 1.139 +/- 0.074   b (elo) +0.027 +/- 0.071
+  no 15-point rule  n=34117  a (open) 1.093 +/- 0.021   b (elo) +0.059 +/- 0.021
+  two inputs minus price slope, log loss +0.00002 +/- 0.00007  (negative favors using ELO)
