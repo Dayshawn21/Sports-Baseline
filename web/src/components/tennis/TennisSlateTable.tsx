@@ -45,7 +45,7 @@ function StartCell({ startUtc }: { startUtc: string | null }) {
   )
 }
 
-/** Gray; only a priced best bet's EV is colored, as the EV column was. */
+/** Gray throughout: a priced best bet adds its EV, which no check has validated. */
 function LeanCell({ row }: { row: SlateRow }) {
   const { text, ev, link } = modelLeanCell(row)
   return (

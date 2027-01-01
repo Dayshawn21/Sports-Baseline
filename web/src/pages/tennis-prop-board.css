@@ -76,9 +76,6 @@
   font-weight: 600;
 }
 
-.tennis-prop-evidence__ev.is-positive { color: var(--positive); }
-.tennis-prop-evidence__ev.is-negative { color: var(--negative); }
-
 .tennis-prop-evidence__reason {
   display: grid;
   gap: 6px;

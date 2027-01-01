@@ -75,7 +75,7 @@ export function tennisLegend(sourceLabel: string): SlateLegendContent {
     ],
     pick: [
       'Model lean is the side the model favors in each match, shown gray because it is not a pick.',
-      'A Total Games or Game Spread pick shows its expected value only when a book price is stored.',
+      'A Total Games or Game Spread pick shows its expected value only when a book price is stored. It is a model estimate, not validated, so it stays gray.',
       'Moneyline picks are off: the model\'s moneyline disagreements lost money against the closing line.',
       'PrizePicks lines stay gray and unranked until a forward check on later matches passes for that kind of line.',
     ],

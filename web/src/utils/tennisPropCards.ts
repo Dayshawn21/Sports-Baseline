@@ -23,7 +23,6 @@ export interface TennisPropCardModel {
   breakEvenPct: number | null
   breakEvenLabel: string | null
   evText: string
-  evTone: 'positive' | 'negative' | null
   /** True only on a line 48e adopted: the one case a PrizePicks card shows a side and a signal color. */
   adopted: boolean
   /** Push-excluded P(side) minus break-even, in points, on an adopted line. */
@@ -43,11 +42,6 @@ export function startLabel(value: string | null): string {
 
 function clampPct(value: number | null | undefined): number | null {
   return value == null ? null : Math.min(100, Math.max(0, value))
-}
-
-function evTone(evPct: number | null | undefined): TennisPropCardModel['evTone'] {
-  if (evPct == null || evPct === 0) return null
-  return evPct > 0 ? 'positive' : 'negative'
 }
 
 function valueText(row: TennisBoardLine): string {
@@ -113,7 +107,6 @@ export function propCard(row: TennisBoardLine): TennisPropCardModel {
     breakEvenPct: breakEven,
     breakEvenLabel: breakEvenLabel(row, breakEven),
     evText: row.evPct == null ? '--' : fmtSigned(row.evPct, 1, '%'),
-    evTone: tier != null ? null : evTone(row.evPct),
     adopted: row.adoptedPick != null,
     marginText: row.adoptedPick ? fmtSigned(row.adoptedPick.margin * 100, 1, ' pts vs break-even') : null,
     opponentText: row.opponentStatAvg == null ? null : `Opp allows ${row.opponentStatAvg.toFixed(1)}`,

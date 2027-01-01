@@ -27,7 +27,7 @@ function linesRow({ row, review }: LineRow, selectedId: string | null): PlayerLi
       { content: card.hitPct == null ? '--' : `${card.hitPct.toFixed(0)}%` },
       {
         content: <>{card.evText}{card.marginText && <small className="tennis-prop-evidence__margin">{card.marginText}</small>}</>,
-        className: `tennis-prop-evidence__ev${card.evTone ? ` is-${card.evTone}` : ''}`,
+        className: 'tennis-prop-evidence__ev',
       },
     ],
   }
@@ -72,7 +72,9 @@ export function TennisMarketPanel({ market, rated, review, selectedId, form }: P
       {hero && <PlayerProjectionHero hero={hero} />}
       <section className="nfl-prop-detail__section">{form}</section>
       <PlayerLinesTable title="Lines" columns={['gap']} trailing={['Model', 'Side', 'Hit', 'EV']} rows={lines.map(line => linesRow(line, selectedId))}
-        intro={prizePicksOnly && <p className="player-lines__tier-note tennis-market-panel__reference">Model, Hit and EV are reference, not picks. A side to take shows only on an adopted line.</p>} />
+        intro={lines.length > 0 && <p className="player-lines__tier-note tennis-market-panel__reference">{prizePicksOnly
+          ? 'Model, Hit and EV are reference, not picks. A side to take shows only on an adopted line.'
+          : 'Model, Side, Hit and EV are model estimates, not validated, unless a line is marked Validated.'}</p>} />
       <PlayerEvidence contents="Why each line, event, projection inputs, quality notes">
         {lines.map(({ row }) => <LineEvidence key={`${row.source}-${row.id}`} row={row} />)}
       </PlayerEvidence>

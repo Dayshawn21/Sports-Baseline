@@ -11,12 +11,12 @@ interface Props {
 }
 
 /**
- * A slate with a priced best bet shows those picks as boxes, the only green on the digest (their EV).
+ * A slate with a priced best bet shows those picks as boxes, in gray: their EV is the model's own estimate.
  * Otherwise it says there are no picks and lists the next matches' model leans as one gray line, unranked:
  * a box reads as a pick, and a lean is not one.
  */
 export default function TennisSlateDigest({ priced, leans, remaining }: Props) {
-  if (priced.length > 0) return <SlateDigest label="Best picks · priced" labelId="tennis-digest-label">
+  if (priced.length > 0) return <SlateDigest label="Priced picks · model estimate, not validated" labelId="tennis-digest-label">
     {priced.map((item) => {
       return <Link key={item.matchKey} to={item.analysisPath} className="slate-digest__play tennis-digest__play">
         <strong>{item.pick}</strong>
@@ -24,7 +24,7 @@ export default function TennisSlateDigest({ priced, leans, remaining }: Props) {
         <span className="slate-digest__what">{item.when}</span>
         <span className="slate-digest__num"><span>{item.odds}</span><span className="tennis-digest__ev">{item.ev} EV</span></span>
         <span className="tennis-digest__foot">
-          <span className={`tennis-tier is-${item.tier.toLowerCase()}`}>{item.tier}</span>
+          <span className="tennis-tier is-neutral">{item.tier}</span>
           {item.tone && <span className={`tennis-tour-tag is-${item.tone}`}>{item.tourLabel}</span>}
         </span>
       </Link>

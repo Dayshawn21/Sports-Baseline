@@ -152,7 +152,7 @@ export function tableGroups(rows: SlateRow[], grouped: boolean): TournamentGroup
   return groupByTournament(rows)
 }
 
-/** One box of the tennis digest; display strings only. The EV is a priced best bet's, so the box shows it green. */
+/** One box of the tennis digest; display strings only. The EV is a priced best bet's, shown gray. */
 export interface TennisDigestItem {
   matchKey: string
   analysisPath: string
@@ -213,7 +213,7 @@ export interface ModelLeanCell { text: string, ev: string | null, link: string |
 
 const NO_LEAN = fmtEv(null)
 
-/** The gray lean; EV only for a priced best bet, which is the one pick the slate may color. */
+/** The gray lean; EV only for a priced best bet. */
 export function modelLeanCell(row: SlateRow): ModelLeanCell {
   if (row.primaryPick) {
     return { text: row.primaryPick.pick, ev: row.primaryIsBestBet ? fmtEv(row.primaryPick.evPct) : null, link: null }

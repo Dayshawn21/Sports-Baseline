@@ -108,7 +108,7 @@ describe('slateRow', () => {
     expect(row.primaryIsBestBet).toBe(true)
   })
 
-  it('falls back to an angle, marked as not a best bet, so its EV is never colored as a play', () => {
+  it('falls back to an angle, marked as not a best bet, so its EV is never shown', () => {
     const row = slateRow(match({ bestPicks: [angle()] }))
     expect(row.primaryPick?.pick).toBe('Set score 2-0')
     expect(row.primaryIsBestBet).toBe(false)
