@@ -12,8 +12,9 @@ NBA and NHL, with soccer schedules and odds but no soccer model. It ingests matc
 book odds, player stats and prop lines on a schedule, compares model projections with
 the de-vigged market, and grades stored predictions against results. A number is shown
 as a validated pick only after a pre-registered check adopts it. Tennis, the first
-sport, has the deepest model: with odds, the latest market price adjusted by ELO;
-without odds, ELO blended with a logistic regression when both are available.
+sport, has the deepest model: with odds, the latest market price, adjusted by ELO
+when both players have a usable rating; without odds, ELO blended with a logistic
+regression, or whichever is available.
 Ask Lineform, a chat assistant, answers questions from the same data. The app does not
 place or track bets.
 
