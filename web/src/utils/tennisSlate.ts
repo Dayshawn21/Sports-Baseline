@@ -234,11 +234,16 @@ export function modelGap(row: SlateRow): number | null {
 
 export interface GapCell { text: string, hasGap: boolean, matchesMarket: boolean }
 
+// A market-only forecast is the market price itself, so anything wider is the model's own view.
+const SAME_PROBABILITY = 1e-9
+
 /** Always gray: no check has shown a tennis gap is worth a bet. */
 export function gapCell(row: SlateRow): GapCell {
   const gap = modelGap(row)
-  if (gap === null) return { text: NO_LEAN, hasGap: false, matchesMarket: false }
-  return { text: fmtSigned(gap, 1, ' pts'), hasGap: gap !== 0, matchesMarket: gap === 0 }
+  if (gap === null || !row.model || !row.market) return { text: NO_LEAN, hasGap: false, matchesMarket: false }
+  const matchesMarket = Math.abs(row.model[0] - row.market[0]) < SAME_PROBABILITY
+  const text = gap === 0 && !matchesMarket ? '<0.1 pts' : fmtSigned(gap, 1, ' pts')
+  return { text, hasGap: !matchesMarket, matchesMarket }
 }
 
 export function gapRows(rows: SlateRow[]): SlateRow[] {

@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTennisToday } from '~/hooks/useTennisToday'
 import { useBestPicks } from '~/hooks/useBestPicks'
 import { useAdminView } from '~/hooks/useAdmin'
+import { useNow } from '~/hooks/useNow'
 import { useDKProps, usePrizePicksProps } from '~/hooks/useProps'
 import { usePhoneLayout } from '~/hooks/usePhoneLayout'
 import TableSkeleton from '~/components/shared/TableSkeleton'
@@ -79,6 +80,7 @@ export default function TennisIntelligencePage() {
   const date = parseSlateDate(searchParams.get('date')) ?? undefined
   // No date (or an invalid one) loads local today and tomorrow, then opens on one of them.
   const today = localDayKey(Date.now())
+  const now = useNow()
   const candidateDays = date ? undefined : [today, tennisDateNeighbors(today).next]
   const adminView = useAdminView()
   const [chosenSource, setSource] = useState<PropSource>('prizepicks')
@@ -118,8 +120,8 @@ export default function TennisIntelligencePage() {
   const digest = useMemo(() => tennisDigest(featuredPicks(matches, 4)), [matches])
   const rows = useMemo(() => slateRows(matches), [matches])
   const status = useMemo(
-    () => [tennisRemainingLine(rows, Date.now()), gapCountPart(rows)].filter(Boolean).join(' · '),
-    [rows],
+    () => [tennisRemainingLine(rows, now), gapCountPart(rows)].filter(Boolean).join(' · '),
+    [rows, now],
   )
 
   // Predictions and Best Picks are the primary sources; gating on props too

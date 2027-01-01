@@ -366,7 +366,7 @@ describe('model-market gap', () => {
     expect(modelGap(row(0.60755, 0.63215))).toBe(-2.4)
   })
 
-  it('treats a difference that would print as 0.0 as no gap', () => {
+  it('is 0 when both percentages print the same', () => {
     expect(modelGap(row(0.5004, 0.5))).toBe(0)
     expect(modelGap(row(0.4996, 0.5))).toBe(0)
     expect(modelGap(row(0.5006, 0.5))).toBe(0.1)
@@ -382,6 +382,12 @@ describe('model-market gap', () => {
     expect(gapCell(row(0.322, 0.353))).toEqual({ text: '-3.1 pts', hasGap: true, matchesMarket: false })
     expect(gapCell(row(0.5, 0.5))).toEqual({ text: '0.0 pts', hasGap: false, matchesMarket: true })
     expect(gapCell(row(0.5, null))).toEqual({ text: fmtEv(null), hasGap: false, matchesMarket: false })
+  })
+
+  it('never claims the model equals the market when only the rounded percentages match', () => {
+    const close = row(0.5004, 0.5)
+    expect(gapCell(close)).toEqual({ text: '<0.1 pts', hasGap: true, matchesMarket: false })
+    expect(gapCountPart([close])).toBe('1 model-market gap')
   })
 
   it('keeps only rows with a gap, in slate order', () => {
