@@ -9,14 +9,17 @@ Data: Valuebetennis open data (https://www.valuebetennis.com), CC BY 4.0. Each
 file must match its recorded hash, and 2026 is never opened.
 
 Run from api/: python -m app.backtest.tennis_elo_price_check [--fit] [--data-dir DIR]
-The default prints counts. `--fit` runs the check once and stores its report.
+The default prints counts. `--fit` runs once: it reserves the report file before
+fitting, so a run that dies after that is spent.
 """
 from __future__ import annotations
 
 import argparse
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import TextIO
 
 from app.backtest.tennis_closing_lines import DATA_DIR, ClosingLineCase, build_cases
 from app.backtest.tennis_elo_weight_study import (
@@ -91,13 +94,29 @@ def study_report(groups: Mapping[str, Sequence[ClosingLineCase]]) -> str:
     return "\n".join(lines)
 
 
+def _already_run(path: Path) -> SystemExit:
+    return SystemExit(f"The check was already run or reserved; see {path}.")
+
+
+def _reserve(path: Path) -> TextIO:
+    """Claim the only run. Creating the file fails if another run got there first."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        handle = path.open("x", encoding="utf-8")
+    except FileExistsError:
+        raise _already_run(path) from None
+    handle.write(f"RESERVED {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC before anything was fitted\n")
+    handle.flush()
+    return handle
+
+
 def main(argv: Sequence[str] | None = None, report_path: Path = REPORT_PATH) -> None:
     parser = argparse.ArgumentParser(description="Does ELO add anything to the opening price? (read-only)")
     parser.add_argument("--fit", action="store_true", help="run the check once and store its report")
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
     args = parser.parse_args(argv)
     if args.fit and report_path.exists():
-        raise SystemExit(f"The check has already run; its report is {report_path}.")
+        raise _already_run(report_path)
 
     cases = build_cases(load_matches(args.data_dir))
     check_reproduction(cases, FIT_COEFFICIENTS)
@@ -106,9 +125,8 @@ def main(argv: Sequence[str] | None = None, report_path: Path = REPORT_PATH) -> 
     if not args.fit:
         print(counts_report(groups))
         return
-    text = study_report(groups)
-    report_path.parent.mkdir(parents=True, exist_ok=True)
-    with report_path.open("x", encoding="utf-8") as file:
+    with _reserve(report_path) as file:
+        text = study_report(groups)
         file.write(text + "\n")
     print(text)
 

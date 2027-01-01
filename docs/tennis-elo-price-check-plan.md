@@ -139,6 +139,10 @@ Each step stops for review.
 The full report is `api/data/tennis-elo-price-check/report.txt` (SHA-256 starts `b66da3ed`). Its
 presence refuses a second run.
 
+**Tightened in review, after the run:** the command now reserves its report before fitting, so two runs at
+once cannot both fit, and a test covers the whole command with the closing prices changed. The check
+was not rerun, and its result and labels are unchanged.
+
 ## Decisions (all accepted as recommended, 2026-12-31)
 
 | # | Decision | Recommendation |
