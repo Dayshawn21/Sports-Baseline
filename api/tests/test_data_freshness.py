@@ -290,6 +290,50 @@ def test_nfl_books_are_not_judged_once_the_last_game_has_been_played():
     assert _one(_feed("nfl fanduel book"), NOW - timedelta(hours=41), last_game).status == "inactive"
 
 
+# Week 18 of 2026: the last regular-season game kicks off Sunday night, 2027-01-10 Eastern.
+NFL_LAST_WEEK = [datetime(2027, 1, day, hour, tzinfo=timezone.utc) for day, hour in ((9, 21), (10, 1), (10, 18), (10, 21))]
+NFL_LAST_KICKOFF = datetime(2027, 1, 11, 1, 20, tzinfo=timezone.utc)
+NFL_SEASON_END = [*NFL_LAST_WEEK, NFL_LAST_KICKOFF]
+
+
+@pytest.mark.parametrize("hours_after_kickoff", range(1, 97, 4))
+def test_nfl_odds_do_not_alert_after_the_last_regular_season_game(hours_after_kickoff):
+    """The odds jobs store no playoff games, so the last write is just before the last kickoff."""
+    now = NFL_LAST_KICKOFF + timedelta(hours=hours_after_kickoff)
+    assert _odds_status("nfl", NFL_LAST_KICKOFF - timedelta(hours=1), NFL_SEASON_END, now) == "inactive"
+
+
+def test_nfl_odds_outage_in_the_last_week_alerts_before_the_last_game():
+    last_write, check = datetime(2027, 1, 8, 12, tzinfo=timezone.utc), datetime(2027, 1, 9, 14, tzinfo=timezone.utc)
+    assert _odds_status("nfl", last_write, NFL_SEASON_END, check) == "stale"
+
+
+# Thursday night, Sunday and Monday night kickoffs for two ordinary weeks.
+NFL_WEEKS = [_utc(12, day + week, hour) for week in (0, 7) for day, hour in ((4, 1), (6, 18), (6, 21), (7, 1), (8, 1))]
+
+
+@pytest.mark.parametrize("day", range(2, 9))
+def test_stopped_nfl_odds_alert_on_every_day_of_an_ordinary_week(day):
+    check = _utc(12, day, 14)
+    assert _odds_status("nfl", check - timedelta(hours=21), NFL_WEEKS, check) == "stale"
+
+
+@pytest.mark.parametrize("name", ["nfl odds", "nfl fanduel book"])
+@pytest.mark.parametrize("day", [5, 6, 7])
+def test_stopped_nfl_odds_alert_in_the_long_gap_before_the_last_week(name, day):
+    """Until the league sets Week 18 times, every game is stored for Sunday, over five days after Week 17 ends."""
+    starts = [datetime(2027, 1, 5, 1, 15, tzinfo=timezone.utc), datetime(2027, 1, 10, 18, tzinfo=timezone.utc)]
+    check = datetime(2027, 1, day, 14, tzinfo=timezone.utc)
+    assert _one(_feed(name), check - timedelta(hours=37), {"nfl": starts}, check).status == "stale"
+
+
+def test_nfl_scores_outage_still_alerts_after_the_last_game():
+    """The games feed has work to do once the last game ends, so it keeps the lookback."""
+    last_write = NFL_LAST_KICKOFF - timedelta(hours=12)
+    check = datetime(2027, 1, 12, 14, tzinfo=timezone.utc)
+    assert _one(_feed("nfl games"), last_write, {"nfl": NFL_SEASON_END}, check).status == "stale"
+
+
 def test_tennis_books_are_not_judged_on_a_thin_slate():
     few = {"tennis": [NOW - timedelta(hours=3)] * 11}
     assert _one(_feed("tennis fanduel book"), NOW - timedelta(days=3), few).status == "inactive"
