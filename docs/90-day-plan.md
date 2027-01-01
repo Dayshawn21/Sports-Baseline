@@ -31,8 +31,10 @@ move the later dates. Do not run two at once to catch up.
 
 - Correct "What this is" in `AGENTS.md`: it says tennis only, and it says the app tracks placed
   bets, which was removed in October 2026.
-- Correct the build plan: 41c is still open, although ATP and WTA already serve the in-house ELO
-  (`docs/tennis-own-elo-plan.md`).
+- Correct the build plan: 41c is still open, although ATP and WTA serve our own ELO
+  (`docs/tennis-own-elo-plan.md`) and men's Challenger serves the TennisMyLife ratings
+  (`docs/challenger-elo-plan.md`, whose status line still says "not live"). Keep one part open:
+  retiring the local TennisAbstract ELO step.
 - Draft a GitHub description, website link and topics. Publishing them needs a separate yes.
 
 Wording: "sports betting research app" in the product, and "sports betting intelligence and
@@ -61,7 +63,8 @@ complete they are, so reuse its patterns and do not repeat its checks.
 ## 3. Serve-point storage
 
 `player_match_stats` has no serve points, first serves in, or points won on first and second serve.
-Without them, an ace miss cannot be split into serving opportunity and ace rate.
+Without them, an ace miss cannot be split into serving opportunity and ace rate. This step runs
+whichever stat section 4 chooses, because serve points also help explain hold rates and match length.
 
 - Add the columns in a migration and read them from the TennisMyLife files.
 - Reload about 13 months. Report coverage by tour. Leave missing values empty, never zero.
@@ -82,13 +85,13 @@ Applying the migration and running the reload against the shared database each n
 
 ## 4. Ace research page
 
-Extend the existing prop detail:
+Extend the prop board's reasons drawer (`TennisPropReasons`), which covers PrizePicks lines only:
 
-- line, source, time and recent movement
+- line, source and time
 - projection, sample size, and whether match length came from a book or the model
 - which inputs the projection used, kept apart from background context
 
-Each line stays gray and unranked unless the existing prop check has adopted its exact slice:
+Each PrizePicks line stays gray and unranked unless the existing prop check has adopted its exact slice:
 projection version, stat, tour, anchor (book total or model), payout type and side. Adopting one slice
 unlocks no other. The existing rules still apply in full, and a missing or invalid adoption record
 means nothing is adopted.
