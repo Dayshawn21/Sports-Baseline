@@ -16,13 +16,16 @@ The project plan's opening also said the app surfaces only plays worth a bet.
 
 - Those values and tiers are gray. Green stays on an adopted line and its margin.
 - The digest, match page, player page and legend say the numbers are model estimates, not validated.
+- After review (G1-G3): the match page says "Priced pick" instead of "Best bet", an adopted line on the
+  player page carries the word "Validated", and the test covers red and amber too.
 - The README, How it works and the project plan opening match.
 
 Display only: no probability, EV, tier, sort, pick, model version or stored forecast changes.
 
 ## Done when
 
-- A test lists every tennis style that uses green, and only adopted-line styles remain.
+- A test lists the styles using green, red or amber in the four tennis stylesheets: green only on
+  adopted lines, red nowhere, amber only on two warning notices.
 - Sportsbook lines carry no EV color, positive or negative.
 - The slate, match and player pages show the gray values in a browser, on desktop and phone.
 - Verify passes.

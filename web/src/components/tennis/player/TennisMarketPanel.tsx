@@ -17,7 +17,7 @@ function linesRow({ row, review }: LineRow, selectedId: string | null): PlayerLi
     key: card.key,
     propId: row.id,
     type: card.payoutTier ?? card.source,
-    typeNote: review ? 'review' : undefined,
+    typeNote: [card.adopted && 'Validated', review && 'review'].filter(Boolean).join(' · ') || undefined,
     line: card.valueText,
     gap: card.gapText ?? '--',
     selected: String(row.id) === selectedId,

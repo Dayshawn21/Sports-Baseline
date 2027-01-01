@@ -8,7 +8,7 @@ import { fmtEv } from '~/utils/tennisSlate'
 function PickRows({ picks, bestBet }: { picks: BestPick[]; bestBet: boolean }) {
   return <ul className="tennis-match-picks">
     {picks.map((pick, index) => <li key={`${pick.pickType}-${pick.pick}-${index}`}>
-      <div><small>{bestBet ? 'Best bet' : 'Angle'} · {pick.label}</small><strong>{pick.pick}</strong><p>{pick.reasoning}</p></div>
+      <div><small>{bestBet ? 'Priced pick' : 'Angle'} · {pick.label}</small><strong>{pick.pick}</strong><p>{pick.reasoning}</p></div>
       <div className="tennis-match-picks__numbers">
         <span>{fmtAmerican(pick.oddsAmerican)} · Model {fmtPct(pick.modelProb)}</span>
         <span className="tennis-match-picks__ev">{fmtEv(pick.evPct)} EV</span>
