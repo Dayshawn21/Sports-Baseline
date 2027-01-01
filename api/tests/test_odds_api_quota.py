@@ -6,6 +6,7 @@ from app.ingest.odds_api import (
     RateLimitState,
     _fetch_matched_odds,
     _fetch_odds_batch,
+    _pre_match_singles,
     _quota_stop_reason,
     _rate_limit_state,
 )
@@ -145,6 +146,40 @@ def test_a_server_error_skips_only_its_batch():
     odds, blocked = asyncio.run(_fetch_matched_odds(client, "k", list(range(15)), "DraftKings,FanDuel", 0, 0, KNOWN))
     assert blocked is False
     assert sorted(odds) == list(range(10, 15))
+
+
+def _event(event_id, status, league="WTA - Brisbane, Australia, Qualifying"):
+    return {"id": event_id, "status": status, "league": {"name": league}, "date": "2027-01-01T01:10:00Z"}
+
+
+def test_only_pending_singles_are_priced():
+    events = [
+        _event(1, "pending"), _event(2, "live"), _event(3, "settled"), _event(4, "cancelled"),
+        _event(5, "pending", "United Cup - United Cup, Singles"),
+        _event(6, "pending", "United Cup - United Cup, Doubles"),
+    ]
+    assert [event["id"] for event in _pre_match_singles(events)] == [1, 5]
+
+
+def test_an_event_without_a_status_is_still_priced():
+    event = _event(1, "pending")
+    del event["status"]
+    assert _pre_match_singles([event]) == [event]
+
+
+class _StartedClient:
+    """Event 2 went live between the events list and the odds response."""
+
+    async def get(self, url, params, timeout):
+        events = [{"id": 1, "status": "pending"}, {"id": 2, "status": "live"}, {"id": 3}]
+        return httpx.Response(
+            200, request=httpx.Request("GET", url), json={"data": events}, headers={"x-ratelimit-remaining": "50"},
+        )
+
+
+def test_a_match_that_goes_live_before_its_odds_arrive_is_dropped():
+    odds, blocked = asyncio.run(_fetch_matched_odds(_StartedClient(), "k", [1, 2, 3], "FanDuel", 0, 0, KNOWN))
+    assert (sorted(odds), blocked) == ([1, 3], False)
 
 
 class _QuotaClient(_StatusClient):

@@ -18,7 +18,9 @@ remote verification. It does not reduce API usage or change provider limits.
 
 Game Odds requests DraftKings and FanDuel from Odds-API.io. Since Bet365 went
 paid-only (2026-10-26), both free books send tennis moneylines only, so the
-job stores no total-games or game-spread lines. A run stops before any odds
+job stores no total-games or game-spread lines. Only matches the feed marks
+`pending` are priced, so in-play prices are not stored as pre-match odds.
+A run stops before any odds
 batch when the remaining requests are at the safety floor or cannot be
 read (the rule NFL and NHL share, `app/core/odds_api_io_quota.py`), and exits
 nonzero when the provider's plan refuses every odds batch (402/403).
