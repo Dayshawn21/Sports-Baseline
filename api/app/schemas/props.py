@@ -96,6 +96,27 @@ class PropsResponse(_CamelModel):
     props: list[PropLine]
 
 
+class TennisBoardMatch(_CamelModel):
+    """The match a prop line belongs to: who plays, where and when."""
+
+    match_id: int
+    p1_id: int
+    p1_name: str
+    p2_id: int
+    p2_name: str
+    tour: str
+    tour_label: str
+    tournament: Optional[str]
+    surface: Optional[str]
+    best_of: int
+    start_utc: Optional[datetime]
+
+
+class TennisPropBoardResponse(_CamelModel):
+    props: list[PropLine]
+    matches: list[TennisBoardMatch]   # only the matches `props` name
+
+
 class PropsAuditResponse(PropsResponse):
     summary: PropsAuditSummary
 

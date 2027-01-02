@@ -188,6 +188,42 @@ async def get_today_props(db: AsyncSession, source: Optional[str] = None) -> lis
     return [Prop(*r) for r in rows.fetchall()]
 
 
+@dataclass(frozen=True)
+class BoardMatchRow:
+    match_id: int
+    tour: str
+    tournament: str | None
+    round: str | None
+    surface: str | None
+    best_of: int | None
+    start_utc: datetime | None
+    p1_id: int
+    p1_name: str
+    p1_tour: str | None
+    p2_id: int
+    p2_name: str
+    p2_tour: str | None
+
+
+async def get_board_matches(db: AsyncSession, match_ids: Sequence[int]) -> list[BoardMatchRow]:
+    if not match_ids:
+        return []
+    rows = await db.execute(
+        text("""
+            SELECT m.id AS match_id, m.tour, m.tournament, m.round, m.surface, m.best_of, m.start_utc,
+                   p1.id AS p1_id, p1.name AS p1_name, p1.tour AS p1_tour,
+                   p2.id AS p2_id, p2.name AS p2_name, p2.tour AS p2_tour
+            FROM matches m
+            JOIN players p1 ON p1.id = m.p1_id
+            JOIN players p2 ON p2.id = m.p2_id
+            WHERE m.id = ANY(CAST(:ids AS int[]))
+            ORDER BY m.id
+        """),
+        {"ids": list(match_ids)},
+    )
+    return [BoardMatchRow(**dict(r)) for r in rows.mappings().all()]
+
+
 async def get_prizepicks_prop(db: AsyncSession, prop_id: int) -> Prop | None:
     """One stored PrizePicks line by id, on any date, shaped as the board reads it."""
     query = """

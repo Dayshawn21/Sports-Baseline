@@ -1,5 +1,4 @@
 import type { MatchBestPicks, MatchPrediction, PropLine } from '~/types/tennis'
-import { playerOptions, playerSelected, withPropListFilters } from '~/utils/propFilters'
 import { impliedProbFromAmerican } from '~/utils/oddsMath'
 
 export type TennisPropSource = 'all' | 'prizepicks' | 'dk' | 'market' | 'model'
@@ -38,17 +37,14 @@ export const TENNIS_TOUR_FILTERS: Array<{ value: TennisTourFilter, label: string
 
 export type TennisSurfaceFilter = 'all' | 'hard' | 'clay' | 'grass'
 export type TennisBestOfFilter = 'all' | '3' | '5'
-/** `default` is today's board: standard and demon lines, goblins hidden unless adopted. */
-export type TennisLineTypeFilter = 'default' | 'standard' | 'demon' | 'goblin'
 
 export interface TennisContextFilter {
   surface: TennisSurfaceFilter
   bestOf: TennisBestOfFilter
   tour: TennisTourFilter
-  lineType: TennisLineTypeFilter
 }
 
-export const DEFAULT_TENNIS_CONTEXT_FILTER: TennisContextFilter = { surface: 'all', bestOf: 'all', tour: 'all', lineType: 'default' }
+export const DEFAULT_TENNIS_CONTEXT_FILTER: TennisContextFilter = { surface: 'all', bestOf: 'all', tour: 'all' }
 
 export const TENNIS_SURFACE_FILTERS: Array<{ value: TennisSurfaceFilter, label: string }> = [
   { value: 'all', label: 'All surfaces' },
@@ -63,14 +59,7 @@ export const TENNIS_BEST_OF_FILTERS: Array<{ value: TennisBestOfFilter, label: s
   { value: '5', label: 'Best of 5' },
 ]
 
-export const TENNIS_LINE_TYPE_FILTERS: Array<{ value: TennisLineTypeFilter, label: string }> = [
-  { value: 'default', label: 'Standard + demon' },
-  { value: 'standard', label: 'Standard' },
-  { value: 'demon', label: 'Demon' },
-  { value: 'goblin', label: 'Goblin' },
-]
-
-const CONTEXT_PARAMS = { surface: 'surface', bestOf: 'bo', tour: 'tour', lineType: 'line' } as const
+const CONTEXT_PARAMS = { surface: 'surface', bestOf: 'bo', tour: 'tour' } as const
 
 function parseOption<T extends string>(value: string | null, options: ReadonlyArray<{ value: T }>, fallback: T): T {
   return options.find(option => option.value === value)?.value ?? fallback
@@ -82,7 +71,6 @@ export function parseTennisContextFilter(params: URLSearchParams): TennisContext
     surface: parseOption(params.get(CONTEXT_PARAMS.surface), TENNIS_SURFACE_FILTERS, 'all'),
     bestOf: parseOption(params.get(CONTEXT_PARAMS.bestOf), TENNIS_BEST_OF_FILTERS, 'all'),
     tour: parseOption(params.get(CONTEXT_PARAMS.tour), TENNIS_TOUR_FILTERS, 'all'),
-    lineType: parseOption(params.get(CONTEXT_PARAMS.lineType), TENNIS_LINE_TYPE_FILTERS, 'default'),
   }
 }
 
@@ -96,17 +84,15 @@ export function withTennisContextFilter(params: URLSearchParams, filter: TennisC
   return next
 }
 
-/** Line type is a PrizePicks payout tier, so it applies only while PrizePicks rows can show. */
-export function lineTypeApplies(source: TennisPropSource): boolean {
-  return source === 'all' || source === 'prizepicks'
+export function isContextFiltering(filter: TennisContextFilter): boolean {
+  return filter.surface !== 'all' || filter.bestOf !== 'all' || filter.tour !== 'all'
 }
 
-/** A null surface or format passes only "all"; a row with no PrizePicks tier passes only the default line type. */
+/** A null surface or format passes only "all". */
 export function tennisContextMatches(line: TennisBoardLine, filter: TennisContextFilter): boolean {
   return (filter.surface === 'all' || normalized(line.surface) === filter.surface)
     && (filter.bestOf === 'all' || line.bestOf === Number(filter.bestOf))
     && tourMatches(line, filter.tour)
-    && (filter.lineType === 'default' || payoutTier(line) === filter.lineType)
 }
 
 const MARKET_LABELS: Record<string, string> = {
@@ -171,7 +157,10 @@ function sourceKey(source: string): TennisPropSource {
   return 'market'
 }
 
-function findPrediction(line: PropLine, predictions: MatchPrediction[]): MatchPrediction | null {
+/** What a line takes from its match: a prediction or a board match both carry it. */
+type LineMatch = Pick<MatchPrediction, 'matchId' | 'p1Name' | 'p2Name' | 'tournament' | 'tour' | 'tourLabel' | 'surface' | 'bestOf' | 'startUtc'>
+
+function findPrediction(line: PropLine, predictions: LineMatch[]): LineMatch | null {
   if (line.matchId != null) return predictions.find(item => item.matchId === line.matchId) ?? null
   const player = normalized(line.playerName)
   if (!player) return null
@@ -215,13 +204,6 @@ export function payoutTier(line: Pick<PropLine, 'oddsType' | 'source'>): 'standa
   const tier = normalized(line.oddsType)
   if (tier === 'demon' || tier === 'goblin') return tier
   return 'standard'
-}
-
-export function winASetStrength(modelProbability: number | null | undefined): 'LOCK' | 'STRONG' | null {
-  if (modelProbability == null) return null
-  if (modelProbability >= 0.70) return 'LOCK'
-  if (modelProbability >= 0.62) return 'STRONG'
-  return null
 }
 
 /**
@@ -276,7 +258,6 @@ export function winASetBoardRows(matches: MatchBestPicks[]): PropLine[] {
   return matches.flatMap(match => match.picks.flatMap((pick, index) => {
       if (pick.pickType !== 'derived' || pick.label !== 'Win a Set' || pick.oddsSource !== 'unpriced' || pick.modelProb == null) return []
       const modelProb = pick.modelProb
-      const strength = winASetStrength(modelProb)
       return {
         id: -(match.matchId * 10 + index + 3),
         playerId: null,
@@ -290,7 +271,7 @@ export function winASetBoardRows(matches: MatchBestPicks[]): PropLine[] {
         startTime: match.startUtc,
         pOver: null,
         pUnder: null,
-        confidence: strength ?? pick.confidence,
+        confidence: null,
         recommendation: null,
         statAvg: modelProb * 100,
         edgePct: pick.edgePct,
@@ -382,7 +363,7 @@ export function compareLines(left: PropLine, right: PropLine): number {
     || left.id - right.id
 }
 
-export function enrichTennisPropLines(props: PropLine[], predictions: MatchPrediction[], source: TennisPropSource, includeAlternates = false): TennisBoardLine[] {
+export function enrichTennisPropLines(props: PropLine[], predictions: LineMatch[], source: TennisPropSource, includeAlternates = false): TennisBoardLine[] {
   return props.filter(line => sourceMatches(line, source) && (includeAlternates || !isGoblin(line) || isAdopted(line))).map(line => {
     const match = findPrediction(line, predictions)
     const opponent = match && normalized(match.p1Name) === normalized(line.playerName)
@@ -409,11 +390,10 @@ function isBoardRateable(line: PropLine): boolean {
 
 export function buildTennisPropBoard(
   props: PropLine[], predictions: MatchPrediction[], source: TennisPropSource,
-  filter: TennisContextFilter = DEFAULT_TENNIS_CONTEXT_FILTER, includeAlternates = false,
+  includeAlternates = false,
 ): TennisBoardCategory[] {
   const byMarket = new Map<string, TennisBoardLine[]>()
-  const lines = enrichTennisPropLines(props, predictions, source, includeAlternates || filter.lineType === 'goblin')
-  for (const line of lines.filter(line => tennisContextMatches(line, filter))) {
+  for (const line of enrichTennisPropLines(props, predictions, source, includeAlternates)) {
     const market = normalized(line.statType)
     byMarket.set(market, [...(byMarket.get(market) ?? []), line])
   }
@@ -425,20 +405,4 @@ export function buildTennisPropBoard(
       rateable: lines.filter(isBoardRateable).sort(compareLines),
       other: lines.filter(line => !isBoardRateable(line)).sort(compareLines),
     }))
-}
-
-/** Every market stays, emptied ones included, so the pills do not reshuffle as a selection narrows them. */
-export function filterTennisBoardCategories(categories: TennisBoardCategory[], players: readonly string[]): TennisBoardCategory[] {
-  if (players.length === 0) return categories
-  const keep = (line: TennisBoardLine) => playerSelected(line.playerName, players)
-  return categories.map(category => ({ ...category, rateable: category.rateable.filter(keep), other: category.other.filter(keep) }))
-}
-
-export function tennisBoardPath(players: readonly string[], filter: TennisContextFilter = DEFAULT_TENNIS_CONTEXT_FILTER): string {
-  const search = withTennisContextFilter(withPropListFilters(new URLSearchParams(), { player: players }), filter).toString()
-  return search === '' ? '/tennis/props' : `/tennis/props?${search}`
-}
-
-export function tennisPlayerOptions(categories: TennisBoardCategory[], players: readonly string[]): string[] {
-  return playerOptions(categories.flatMap(category => [...category.rateable, ...category.other].map(line => line.playerName)), players)
 }

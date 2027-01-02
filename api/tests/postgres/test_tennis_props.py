@@ -40,6 +40,19 @@ async def test_the_board_shows_each_line_once_at_its_latest_fetch(db: AsyncSessi
     assert (prop.surface, prop.best_of, prop.player_tour, prop.p1_tour, prop.p2_tour) == ("hard", 3, "ATP", "ATP", "WTA")
 
 
+async def test_the_board_reads_only_the_matches_its_lines_name(db: AsyncSession) -> None:
+    ana, bea, match_id = await _match(db, tour="CHALLENGER")
+    await add_match(db, "unused", ana, bea, day=SOON.date(), start=SOON)
+
+    assert await props.get_board_matches(db, []) == []
+    [match] = await props.get_board_matches(db, [match_id])
+
+    assert (match.match_id, match.p1_id, match.p1_name, match.p2_id, match.p2_name) == (
+        match_id, ana, "Ana One", bea, "Bea Two")
+    assert (match.tour, match.p1_tour, match.p2_tour, match.surface, match.best_of, match.start_utc) == (
+        "CHALLENGER", "ATP", "WTA", "hard", 3, SOON)
+
+
 async def test_an_unlinked_prop_finds_a_match_that_was_stored_later(db: AsyncSession) -> None:
     ana, bea, match_id = await _match(db)
     prop_start = SOON - timedelta(hours=11)

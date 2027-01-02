@@ -33,27 +33,6 @@ export function BetTypeBadge({ betType }: { betType: string }) {
   )
 }
 
-export function ConfidenceBadge({ confidence }: { confidence: string }) {
-  const s = TIER_STYLE
-  return (
-    <span style={{
-      fontFamily: 'var(--font-display)',
-      fontSize: 11,
-      fontWeight: 800,
-      letterSpacing: '0.1em',
-      textTransform: 'uppercase',
-      color: s.color,
-      background: s.bg,
-      border: `1px solid ${s.border}`,
-      borderRadius: 3,
-      padding: '2px 8px',
-      whiteSpace: 'nowrap',
-    }}>
-      {confidence}
-    </span>
-  )
-}
-
 export function StatPill({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
     <div style={{ textAlign: 'center' }}>

@@ -284,7 +284,6 @@ describe('tennisDigest', () => {
       when: 'Tokyo · 5:30 AM CT',
       odds: '+128',
       ev: '+14.2%',
-      tier: 'STRONG',
       tourLabel: 'ATP',
       tone: 'atp',
     })

@@ -19,16 +19,6 @@
 .tennis-tour-tag.is-wta { color: var(--wta-pink); background: color-mix(in srgb, var(--wta-pink) 14%, transparent); }
 .tennis-tour-tag.is-challenger { color: var(--challenger-teal); background: color-mix(in srgb, var(--challenger-teal) 14%, transparent); }
 
-.tennis-tier {
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
-.tennis-tier.is-neutral { color: var(--text-secondary); box-shadow: inset 0 0 0 1px var(--border-card); }
-
 /* ── Digest boxes (38c1): the shared strip, all gray: no tennis pick has passed a check ── */
 
 /* The strip, legend and table keep the game slates' spacing: 22px under the head, 28px above the table. */

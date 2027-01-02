@@ -160,7 +160,6 @@ export interface TennisDigestItem {
   when: string
   odds: string
   ev: string
-  tier: string
   tourLabel: string | null
   tone: TourTone | null
 }
@@ -181,7 +180,6 @@ export function tennisDigest(featured: FeaturedPick[], now: number = Date.now())
       when: `${fmtTournament(prediction?.tournament ?? null)} · ${start}`,
       odds: fmtAmerican(pick.oddsAmerican),
       ev: fmtEv(pick.evPct),
-      tier: pick.confidence,
       tourLabel: prediction?.tourLabel ?? prediction?.tour ?? null,
       tone: tourTone(prediction?.tour, prediction?.tourLabel),
     }]

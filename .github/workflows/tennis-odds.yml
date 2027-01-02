@@ -9,6 +9,7 @@ on:
   workflow_run:
     workflows: ["Tennis Match Ingest"]
     types: [completed]
+  workflow_call:
   workflow_dispatch:
 
 permissions:

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AdoptedPick, MatchBestPicks, MatchPrediction, PropLine } from '~/types/tennis'
 import type { TennisBoardLine } from '~/utils/tennisPropBoard'
-import { buildTennisPropBoard, compareLines, DEFAULT_TENNIS_CONTEXT_FILTER, lineTypeApplies, parseTennisContextFilter, tennisContextMatches, withTennisContextFilter, filterTennisBoardCategories, tennisBoardPath, tennisPlayerOptions, enrichTennisPropLines, isTennisRateable, lineNumber, marketLabel, marketTitle, moneylineBoardRows, payoutTier, signalSummary, sourceLabel, trustLabel, winASetBoardRows, winASetStrength, isAdopted, withoutStartedPicks } from '~/utils/tennisPropBoard'
+import { buildTennisPropBoard, compareLines, DEFAULT_TENNIS_CONTEXT_FILTER, parseTennisContextFilter, tennisContextMatches, withTennisContextFilter, enrichTennisPropLines, isTennisRateable, lineNumber, marketLabel, marketTitle, moneylineBoardRows, payoutTier, signalSummary, sourceLabel, trustLabel, winASetBoardRows, isAdopted, withoutStartedPicks } from '~/utils/tennisPropBoard'
 
 const prediction: MatchPrediction = {
   matchId: 10, startUtc: '2026-09-21T16:00:00Z', p1Name: 'Aryna Sabalenka', p2Name: 'Coco Gauff', tour: 'WTA', surface: 'Hard', tournament: 'Beijing', round: 'R32',
@@ -59,9 +59,9 @@ describe('buildTennisPropBoard', () => {
     const challenger: MatchPrediction = { ...prediction, matchId: 12, tour: 'CHALLENGER' }
     const rows = [prop(1), prop(2, { matchId: 11 }), prop(3, { matchId: 12 })]
 
-    expect(buildTennisPropBoard(rows, [prediction, wta125, challenger], 'all', { ...DEFAULT_TENNIS_CONTEXT_FILTER, tour: 'wta' }).flatMap(category => category.rateable).map(row => row.id)).toEqual([1])
-    expect(buildTennisPropBoard(rows, [prediction, wta125, challenger], 'all', { ...DEFAULT_TENNIS_CONTEXT_FILTER, tour: 'wta_125' }).flatMap(category => category.rateable).map(row => row.id)).toEqual([2])
-    expect(buildTennisPropBoard(rows, [prediction, wta125, challenger], 'all', { ...DEFAULT_TENNIS_CONTEXT_FILTER, tour: 'challenger' }).flatMap(category => category.rateable).map(row => row.id)).toEqual([3])
+    const shown = (tour: 'wta' | 'wta_125' | 'challenger') => enrichTennisPropLines(rows, [prediction, wta125, challenger], 'all')
+      .filter(line => tennisContextMatches(line, { ...DEFAULT_TENNIS_CONTEXT_FILTER, tour })).map(line => line.id)
+    expect([shown('wta'), shown('wta_125'), shown('challenger')]).toEqual([[1], [2], [3]])
   })
 
   it('puts unrateable lines in the separate all-lines bucket', () => {
@@ -206,21 +206,13 @@ describe('adopted lines (48g)', () => {
 })
 
 describe('Win a Set model rows', () => {
-  it.each([
-    [.70, 'LOCK'],
-    [.62, 'STRONG'],
-    [.619, null],
-  ] as const)('assigns %s a %s strength label', (probability, expected) => {
-    expect(winASetStrength(probability)).toBe(expected)
-  })
-
   it('keeps the existing unpriced derived pick out of EV rankings', () => {
     const match: MatchBestPicks = {
       ...prediction,
       picks: [{ pickType: 'derived', label: 'Win a Set', pick: 'Coco wins a set', playerName: 'Coco Gauff', edgePct: 40, confidence: 'STRONG', reasoning: 'Coco has a 70% chance of taking at least one set', modelProb: .70, oddsSource: 'unpriced' }],
     }
     const [row] = winASetBoardRows([match])
-    expect(row).toMatchObject({ source: 'model', statType: 'win_a_set', confidence: 'LOCK', evPct: null, line: null })
+    expect(row).toMatchObject({ source: 'model', statType: 'win_a_set', confidence: null, evPct: null, line: null })
     expect(isTennisRateable(row)).toBe(false)
     expect(signalSummary(row)).toContain('70% chance')
     expect(lineNumber(row)).toBeNull()
@@ -265,87 +257,9 @@ describe('sourceLabel', () => {
   })
 })
 
-describe('filterTennisBoardCategories', () => {
-  const line = (id: number, playerName: string) => ({ id, playerName }) as TennisBoardLine
-  const categories = [
-    { market: 'aces', label: 'Aces', rateable: [line(1, 'Novak Đoković'), line(2, 'Coco Gauff')], other: [line(3, 'Iga Świątek')] },
-    { market: 'games', label: 'Games', rateable: [line(4, 'Coco Gauff')], other: [] },
-  ]
-  const names = (players: string[]) => filterTennisBoardCategories(categories, players).map(item => [item.rateable.map(row => row.playerName), item.other.map(row => row.playerName)])
-
-  it('returns the same categories on an empty selection', () => {
-    expect(filterTennisBoardCategories(categories, [])).toBe(categories)
-  })
-
-  it('narrows rated and review lines to every chosen player, ignoring accents', () => {
-    expect(names(['Novak Dokovic'])).toEqual([[['Novak Đoković'], []], [[], []]])
-    expect(names(['Iga Świątek', 'Coco Gauff'])).toEqual([[['Coco Gauff'], ['Iga Świątek']], [['Coco Gauff'], []]])
-  })
-
-  it('keeps every market so the pills stay put', () => {
-    expect(names(['Nobody'])).toHaveLength(2)
-  })
-})
-
-describe('tennis player picker', () => {
-  const line = (id: number, playerName: string) => ({ id, playerName }) as TennisBoardLine
-  const categories = [{ market: 'aces', label: 'Aces', rateable: [line(1, 'Coco Gauff')], other: [line(2, 'Iga Świątek')] }, { market: 'games', label: 'Games', rateable: [line(3, 'Coco Gauff')], other: [] }]
-
-  it('lists rated and review players once, keeping a chosen name', () => {
-    expect(tennisPlayerOptions(categories, ['Borna Gojo'])).toEqual(['Borna Gojo', 'Coco Gauff', 'Iga Świątek'])
-  })
-
-  it('builds the board address with every chosen player', () => {
-    expect(tennisBoardPath([])).toBe('/tennis/props')
-    expect(tennisBoardPath(['Coco Gauff', 'Borna Gojo'])).toBe('/tennis/props?player=Coco+Gauff&player=Borna+Gojo')
-  })
-
-  it('keeps the context filters in the return path', () => {
-    expect(tennisBoardPath(['Coco Gauff'], { surface: 'clay', bestOf: 'all', tour: 'wta', lineType: 'demon' }))
-      .toBe('/tennis/props?player=Coco+Gauff&surface=clay&tour=wta&line=demon')
-  })
-})
-
 describe('tennis context filters (64a)', () => {
   const filter = (overrides: Partial<typeof DEFAULT_TENNIS_CONTEXT_FILTER>) => ({ ...DEFAULT_TENNIS_CONTEXT_FILTER, ...overrides })
-  const ids = (board: ReturnType<typeof buildTennisPropBoard>) => board.flatMap(category => [...category.rateable, ...category.other]).map(line => line.id).sort((a, b) => a - b)
   const clay: MatchPrediction = { ...prediction, matchId: 11, surface: 'Clay', bestOf: 5, tour: 'ATP' }
-  const hard: MatchPrediction = { ...prediction, bestOf: 3 }
-
-  it('narrows by surface case-insensitively and keeps a row with no surface only under all', () => {
-    const rows = [prop(1), prop(2, { matchId: 11 }), prop(3, { matchId: 99 })]
-    expect(ids(buildTennisPropBoard(rows, [hard, clay], 'all', filter({ surface: 'clay' })))).toEqual([2])
-    expect(ids(buildTennisPropBoard(rows, [hard, clay], 'all', filter({ surface: 'hard' })))).toEqual([1])
-    expect(ids(buildTennisPropBoard(rows, [hard, clay], 'all'))).toEqual([1, 2, 3])
-  })
-
-  it('narrows by best-of and keeps a row with no format only under all', () => {
-    const rows = [prop(1), prop(2, { matchId: 11 }), prop(3, { matchId: 99 })]
-    expect(ids(buildTennisPropBoard(rows, [hard, clay], 'all', filter({ bestOf: '5' })))).toEqual([2])
-    expect(ids(buildTennisPropBoard(rows, [hard, clay], 'all', filter({ bestOf: '3' })))).toEqual([1])
-  })
-
-  it('keeps goblins hidden by default and shows them, unrated, only under Goblin', () => {
-    const rows = [prop(1), prop(2, { oddsType: 'demon' }), prop(3, { oddsType: 'goblin' })]
-    expect(ids(buildTennisPropBoard(rows, [hard], 'all'))).toEqual([1, 2])
-    expect(ids(buildTennisPropBoard(rows, [hard], 'all', filter({ lineType: 'standard' })))).toEqual([1])
-    expect(ids(buildTennisPropBoard(rows, [hard], 'all', filter({ lineType: 'demon' })))).toEqual([2])
-    const [goblins] = buildTennisPropBoard(rows, [hard], 'all', filter({ lineType: 'goblin' }))
-    expect(goblins.rateable).toEqual([])
-    expect(goblins.other.map(line => line.id)).toEqual([3])
-  })
-
-  it('drops rows with no PrizePicks tier under a line-type choice', () => {
-    const rows = [prop(1), prop(2, { source: 'draftkings' }), prop(3, { source: 'model', oddsType: 'unpriced' })]
-    expect(ids(buildTennisPropBoard(rows, [hard], 'all'))).toEqual([1, 2, 3])
-    expect(ids(buildTennisPropBoard(rows, [hard], 'all', filter({ lineType: 'standard' })))).toEqual([1])
-  })
-
-  it('composes every filter', () => {
-    const rows = [prop(1), prop(2, { matchId: 11 }), prop(3, { matchId: 11, oddsType: 'demon' })]
-    expect(ids(buildTennisPropBoard(rows, [hard, clay], 'all', { surface: 'clay', bestOf: '5', tour: 'atp', lineType: 'standard' }))).toEqual([2])
-    expect(ids(buildTennisPropBoard(rows, [hard, clay], 'all', { surface: 'clay', bestOf: '3', tour: 'atp', lineType: 'standard' }))).toEqual([])
-  })
 
   it('matches a single enriched line the same way', () => {
     const [line] = enrichTennisPropLines([prop(1, { matchId: 11 })], [clay], 'all')
@@ -353,22 +267,25 @@ describe('tennis context filters (64a)', () => {
     expect(tennisContextMatches(line, filter({ tour: 'wta' }))).toBe(false)
   })
 
-  it('applies line type only while PrizePicks rows can show', () => {
-    expect((['all', 'prizepicks', 'dk', 'market', 'model'] as const).map(lineTypeApplies)).toEqual([true, true, false, false, false])
+  it('keeps a line with no surface or format only under all', () => {
+    const [line] = enrichTennisPropLines([prop(1, { matchId: 99 })], [clay], 'all')
+    expect(tennisContextMatches(line, filter({}))).toBe(true)
+    expect(tennisContextMatches(line, filter({ surface: 'hard' }))).toBe(false)
+    expect(tennisContextMatches(line, filter({ bestOf: '3' }))).toBe(false)
   })
 
   it('reads unknown or missing params as the defaults', () => {
     expect(parseTennisContextFilter(new URLSearchParams())).toEqual(DEFAULT_TENNIS_CONTEXT_FILTER)
-    expect(parseTennisContextFilter(new URLSearchParams('surface=carpet&bo=7&tour=itf&line=all'))).toEqual(DEFAULT_TENNIS_CONTEXT_FILTER)
-    expect(parseTennisContextFilter(new URLSearchParams('surface=clay&bo=5&tour=wta_125&line=goblin')))
-      .toEqual({ surface: 'clay', bestOf: '5', tour: 'wta_125', lineType: 'goblin' })
+    expect(parseTennisContextFilter(new URLSearchParams('surface=carpet&bo=7&tour=itf'))).toEqual(DEFAULT_TENNIS_CONTEXT_FILTER)
+    expect(parseTennisContextFilter(new URLSearchParams('surface=clay&bo=5&tour=wta_125')))
+      .toEqual({ surface: 'clay', bestOf: '5', tour: 'wta_125' })
   })
 
   it('writes only non-default filters and leaves other params alone', () => {
     const start = new URLSearchParams('player=Coco+Gauff&market=aces&surface=grass')
-    const written = withTennisContextFilter(start, filter({ bestOf: '5', lineType: 'demon' }))
-    expect(written.toString()).toBe('player=Coco+Gauff&market=aces&bo=5&line=demon')
-    expect(parseTennisContextFilter(written)).toEqual(filter({ bestOf: '5', lineType: 'demon' }))
+    const written = withTennisContextFilter(start, filter({ bestOf: '5' }))
+    expect(written.toString()).toBe('player=Coco+Gauff&market=aces&bo=5')
+    expect(parseTennisContextFilter(written)).toEqual(filter({ bestOf: '5' }))
     expect(start.get('surface')).toBe('grass')
   })
 })

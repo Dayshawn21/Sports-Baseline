@@ -2,10 +2,10 @@ import { fmtSigned, fmtLocalTime, fmtTournament, tourColor } from '~/utils/forma
 import { fmtAmerican, fmtPct } from '~/utils/odds'
 import type { BankrollPick } from '~/types/tennis'
 import './parlays.css'
-import { BetTypeBadge, ConfidenceBadge } from '~/components/tennis/parlays/ParlayBadges'
+import { BetTypeBadge } from '~/components/tennis/parlays/ParlayBadges'
 
 /** Column template for the singles table — the row adds a trailing action column. */
-export const SINGLES_COLS = '32px 60px minmax(200px, 0.85fr) minmax(240px, 1.6fr) auto auto auto auto'
+export const SINGLES_COLS = '32px 60px minmax(200px, 0.85fr) minmax(240px, 1.6fr) auto auto auto'
 
 export function SinglePickRow({ pick, rank }: { pick: BankrollPick; rank: number }) {
 
@@ -76,8 +76,6 @@ export function SinglePickRow({ pick, rank }: { pick: BankrollPick; rank: number
       }}>
         {pick.reasoning}
       </div>
-
-      <ConfidenceBadge confidence={pick.confidence} />
 
       <span style={{
         fontFamily: 'var(--font-num)',

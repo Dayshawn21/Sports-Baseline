@@ -35,7 +35,7 @@ describe('pickClass', () => {
   const winASetRow = boardRow(winASetBoardRows([winASet])[0])
 
   it.each([
-    ['a Win a Set LOCK', winASetRow, 'LOCK'],
+    ['a Win a Set row', winASetRow, 'Model'],
     ['a sportsbook over', row({ source: 'draftkings', recommendation: 'OVER' }), 'OVER'],
     ['a sportsbook under', row({ source: 'draftkings', recommendation: 'UNDER' }), 'UNDER'],
     ['a moneyline', boardRow(moneylineBoardRows([prediction])[0]), '--'],
@@ -137,13 +137,12 @@ describe('propCard', () => {
     expect(card).toMatchObject({ evText: '--', gapText: null, trust: 'Review' })
   })
 
-  it('shows a win-a-set row as the confidence, unpriced, with no bar', () => {
+  it('shows a win-a-set row as a model probability with no tier, unpriced, with no bar', () => {
     const card = propCard(boardRow(winASetBoardRows([winASet])[0]))
     expect(card).toMatchObject({
-      pickLabel: 'LOCK', valueLabel: 'Market', valueText: 'Unpriced', projectionText: '74.0%', hitPct: 74,
+      pickLabel: 'Model', valueLabel: 'Market', valueText: 'Unpriced', projectionText: '74.0%', hitPct: 74,
       breakEvenPct: null, breakEvenLabel: null, evText: '--', startText: 'Time unavailable',
     })
-    expect(propCard(boardRow({ ...winASetBoardRows([winASet])[0], confidence: null })).pickLabel).toBe('MODEL')
   })
 
   it('leaves out the bar when P(over) or break-even is missing', () => {
