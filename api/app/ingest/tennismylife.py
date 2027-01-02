@@ -4,8 +4,10 @@ from __future__ import annotations
 import argparse
 import asyncio
 import csv
+import hashlib
 import logging
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from io import StringIO
@@ -13,7 +15,9 @@ from io import StringIO
 import httpx
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
-from app.core.tennismylife import PlayerNameIndex, TmlBoxScore, may_be_unpublished, parse_rows, require_columns, resolve_name
+from app.core.tennismylife import (
+    PlayerNameIndex, TmlBoxScore, may_be_unpublished, missing_serve_columns, parse_rows, require_columns, resolve_name,
+)
 from app.db.pool import SessionLocal
 from app.ingest.log_config import configure_ingest_logging
 from app.repositories.player_match_stats import PlayerMatchStat, upsert_player_match_stats
@@ -41,12 +45,13 @@ class Counts:
     bad_rows: int = 0
     duplicates: int = 0
     unique: int = 0
+    serve_points: int = 0
     stored: int = 0
 
 
-def source_files(cutoff: date, today: date) -> list[SourceFile]:
+def source_files(cutoff: date, last_day: date) -> list[SourceFile]:
     files = []
-    for year in range(cutoff.year, today.year + 1):
+    for year in range(cutoff.year, last_day.year + 1):
         files.extend([
             SourceFile("ATP", "ATP", f"{year}.csv"),
             SourceFile("CHALLENGER", "ATP", f"{year}_challenger.csv"),
@@ -86,21 +91,25 @@ def _to_stat(box: TmlBoxScore, player_id: int) -> PlayerMatchStat:
         break_points_faced=box.break_points_faced, break_points_saved=box.break_points_saved,
         break_chances_created=box.break_chances_created, break_points_converted=box.break_points_converted,
         opponent_name=box.opponent_name, round=box.round, tournament=box.tournament, score=box.score,
+        serve=box.serve,
     )
 
 
 def collect_rows(
     contents: str, source: SourceFile, cutoff: date, index: PlayerNameIndex,
     pending: dict[tuple[int, str], tuple[str, PlayerMatchStat]], counts: Counts,
+    *, until: date | None = None,
 ) -> None:
     reader = csv.DictReader(StringIO(contents))
     if reader.fieldnames:
         require_columns(reader.fieldnames)
+        if absent := missing_serve_columns(reader.fieldnames):
+            logger.warning("%s has no serve columns: %s", source.path, ", ".join(absent))
     for number, row in enumerate(reader, start=2):
         counts.rows_read += 1
         try:
             match_date = datetime.strptime(row.get("tourney_date") or "", "%Y%m%d").date()
-            if match_date < cutoff:
+            if match_date < cutoff or (until is not None and match_date > until):
                 continue
             boxes = parse_rows([row], source.tour)
         except (ValueError, TypeError) as exc:
@@ -122,21 +131,23 @@ def collect_rows(
                 continue
             pending[key] = (source.family, _to_stat(box, player_id))
             counts.unique += 1
+            counts.serve_points += box.serve is not None
 
 
-def _print_counts(counts: dict[str, Counts], cutoff: date, dry_run: bool) -> None:
-    print(f"TennisMyLife {'dry run' if dry_run else 'ingest'} since {cutoff.isoformat()}")
+def _print_counts(counts: dict[str, Counts], cutoff: date, until: date | None, dry_run: bool) -> None:
+    period = f"since {cutoff.isoformat()}" + (f" until {until.isoformat()}" if until else "")
+    print(f"TennisMyLife {'dry run' if dry_run else 'ingest'} {period}")
     print("rows_read/rows_kept/bad_rows count CSV matches; other columns count player-matches.")
     print(f"{'family':<12} {'rows_read':>9} {'rows_kept':>9} {'no_stats':>9} {'unknown':>9} "
-          f"{'bad_rows':>9} {'duplicates':>10} {'unique':>9} {'stored':>9}")
+          f"{'bad_rows':>9} {'duplicates':>10} {'unique':>9} {'serve_pts':>9} {'stored':>9}")
     for family, c in counts.items():
         print(f"{family:<12} {c.rows_read:>9} {c.rows_kept:>9} {c.no_stats:>9} {c.unknown:>9} "
-              f"{c.bad_rows:>9} {c.duplicates:>10} {c.unique:>9} {c.stored:>9}")
+              f"{c.bad_rows:>9} {c.duplicates:>10} {c.unique:>9} {c.serve_points:>9} {c.stored:>9}")
     print(f"Total unique player-matches: {sum(c.unique for c in counts.values())}; "
           f"stored: {sum(c.stored for c in counts.values())}")
 
 
-async def run(cutoff: date, *, dry_run: bool = False) -> dict[str, Counts]:
+async def run(cutoff: date, *, until: date | None = None, dry_run: bool = False) -> dict[str, Counts]:
     async with SessionLocal() as db:
         index = await get_player_name_index(db)
     logger.info("Loaded %d canonical names and %d aliases", len(index.canonical), len(index.aliases))
@@ -144,7 +155,7 @@ async def run(cutoff: date, *, dry_run: bool = False) -> dict[str, Counts]:
     counts = {family: Counts() for family in FAMILIES}
     unreadable: list[str] = []
     async with httpx.AsyncClient(follow_redirects=True, timeout=60) as client:
-        for source in source_files(cutoff, date.today()):
+        for source in source_files(cutoff, until or date.today()):
             try:
                 contents = await _download(client, source.path)
             except httpx.HTTPStatusError as exc:
@@ -153,12 +164,13 @@ async def run(cutoff: date, *, dry_run: bool = False) -> dict[str, Counts]:
                 logger.warning("Skipped %s: not published yet", source.path)
                 continue
             try:
-                collect_rows(contents, source, cutoff, index, pending, counts[source.family])
+                collect_rows(contents, source, cutoff, index, pending, counts[source.family], until=until)
             except ValueError as exc:
                 unreadable.append(f"{source.path}: {exc}")
                 logger.error("Could not read %s: %s", source.path, exc)
                 continue
-            logger.info("Read %s", source.path)
+            # Two runs with the same hashes read the same files.
+            logger.info("Read %s sha256=%s", source.path, hashlib.sha256(contents.encode("utf-8")).hexdigest())
     if not dry_run:
         rows = [stat for _, stat in pending.values()]
         async with SessionLocal() as db:
@@ -167,30 +179,39 @@ async def run(cutoff: date, *, dry_run: bool = False) -> dict[str, Counts]:
             await db.commit()
         for family, _ in pending.values():
             counts[family].stored += 1
-    _print_counts(counts, cutoff, dry_run)
+    _print_counts(counts, cutoff, until, dry_run)
     if unreadable:
         raise RuntimeError("Unreadable TennisMyLife files: " + "; ".join(unreadable))
     return counts
 
 
-def main() -> None:
+def parse_args(argv: Sequence[str] | None, today: date) -> tuple[date, date | None, bool]:
     parser = argparse.ArgumentParser(description="Ingest TennisMyLife box scores for tracked players")
     parser.add_argument("--days-back", type=int, default=21)
     parser.add_argument("--since", type=date.fromisoformat, help="inclusive cutoff (YYYY-MM-DD), overrides --days-back")
+    parser.add_argument("--until", type=date.fromisoformat,
+                        help="last tournament start date, included (YYYY-MM-DD, default: no end)")
     parser.add_argument("--dry-run", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.days_back < 0:
         parser.error("--days-back must be nonnegative")
     try:
-        cutoff = args.since or date.today() - timedelta(days=args.days_back)
+        cutoff = args.since or today - timedelta(days=args.days_back)
     except OverflowError:
         parser.error("--days-back is too large")
-    if cutoff > date.today():
+    if cutoff > today:
         parser.error("--since cannot be in the future")
+    if args.until is not None and not cutoff <= args.until <= today:
+        parser.error("--until must be between the first date and today")
+    return cutoff, args.until, args.dry_run
+
+
+def main() -> None:
+    cutoff, until, dry_run = parse_args(None, date.today())
     configure_ingest_logging()
     if sys.platform == "win32":
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
-    asyncio.run(run(cutoff, dry_run=args.dry_run))
+    asyncio.run(run(cutoff, until=until, dry_run=dry_run))
 
 
 if __name__ == "__main__":

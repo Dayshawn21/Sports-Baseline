@@ -157,7 +157,8 @@ or did not play, never zero.
   `source_match_key`); `source` `tennisabstract` | `tennismylife`; aces, DFs,
   break points, `opponent_name`, `round`, `tournament`, `score`. Join with
   `app.core.box_score_join.join_box_score`, never on date. Grading reads
-  TennisAbstract only.
+  TennisAbstract only. Four serve-point columns (80) are filled from
+  TennisMyLife, NULL when not recorded, and read through `get_serve_points`.
 - **`h2h`** - `p1_id < p2_id`, `surface` (NULL = all), win counts.
 - **`predictions`** - `match_id`, `model_version`, `p1_elo_prob`, `p1_ml_prob`,
   `p1_market_prob`, `p1_ensemble_prob`, `ensemble_weights`, `quality_flags`,

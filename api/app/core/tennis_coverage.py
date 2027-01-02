@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Literal
+from typing import Literal, TypeVar
 
 from app.core.box_score_join import WINDOW_AFTER, WINDOW_BEFORE
 from app.core.tennis_format import display_tour
@@ -116,6 +116,9 @@ class BoxScoreRow:
     match_date: date
     opponent_name: str | None
     fetched_at: datetime
+
+
+RowT = TypeVar("RowT", bound=BoxScoreRow)
 
 
 @dataclass(frozen=True)
@@ -398,11 +401,29 @@ def _could_own(match: MatchRow, box_date: date) -> bool:
     return match.match_date - WINDOW_BEFORE <= box_date <= match.match_date + WINDOW_AFTER
 
 
-def _player_box_score(
+def _near(group: MatchGroup, player_id: int, rows: Sequence[RowT]) -> list[RowT]:
+    return [row for row in rows if row.player_id == player_id and _could_own(group.main, row.match_date)]
+
+
+def only_box_score(
+    group: MatchGroup, player_id: int, opponent_name: str, rows: Sequence[RowT],
+    rivals: Sequence[MatchGroup], cutoff: datetime,
+) -> RowT | None:
+    """The one row that covers this player, or None when it is not covered or several do."""
+    if player_box_score(group, player_id, opponent_name, rows, rivals, cutoff).status != "covered":
+        return None
+    named = [
+        row for row in _near(group, player_id, rows) if row.opponent_name and row.fetched_at <= cutoff
+        and _names_opponent(opponent_name, row.opponent_name) == "same"
+    ]
+    return named[0] if len(named) == 1 else None
+
+
+def player_box_score(
     group: MatchGroup, player_id: int, opponent_name: str, rows: Sequence[BoxScoreRow],
     rivals: Sequence[MatchGroup], cutoff: datetime,
 ) -> Finding:
-    near = [row for row in rows if row.player_id == player_id and _could_own(group.main, row.match_date)]
+    near = _near(group, player_id, rows)
     labels = [(row, _names_opponent(opponent_name, row.opponent_name)) for row in near if row.opponent_name]
     named = [row for row, match in labels if match == "same"]
     seen = [row for row in named if row.fetched_at <= cutoff]
@@ -421,13 +442,13 @@ def _player_box_score(
     return Finding("missing", NOT_STORED)
 
 
-def _box_score(
+def match_box_scores(
     group: MatchGroup, rows: Mapping[int, Sequence[BoxScoreRow]], rivals: Sequence[MatchGroup], cutoff: datetime,
 ) -> Finding:
     match = group.main
     return both(
-        _player_box_score(group, match.p1_id, match.p2_name, rows.get(match.p1_id, ()), rivals, cutoff),
-        _player_box_score(group, match.p2_id, match.p1_name, rows.get(match.p2_id, ()), rivals, cutoff),
+        player_box_score(group, match.p1_id, match.p2_name, rows.get(match.p1_id, ()), rivals, cutoff),
+        player_box_score(group, match.p2_id, match.p1_name, rows.get(match.p2_id, ()), rivals, cutoff),
     )
 
 
@@ -449,6 +470,15 @@ def window_groups(
     return kept, exclusions
 
 
+def finished_by_pair(groups: Iterable[MatchGroup]) -> dict[frozenset[int], list[MatchGroup]]:
+    """Completed meetings of the same two players, any of which could own a nearby box score."""
+    finished: dict[frozenset[int], list[MatchGroup]] = defaultdict(list)
+    for group in groups:
+        if group.completed:
+            finished[group.pair].append(group)
+    return finished
+
+
 def _first_stored_after_start(group: MatchGroup) -> bool:
     return bool(group.starts) and min(copy.created_at for copy in group.live) >= min(group.starts)
 
@@ -465,10 +495,7 @@ def build_report(window: Window, cutoff: datetime, inputs: CoverageInputs) -> Co
     boxes: dict[int, list[BoxScoreRow]] = defaultdict(list)
     for box in inputs.box_scores:
         boxes[box.player_id].append(box)
-    finished_by_pair: dict[frozenset[int], list[MatchGroup]] = defaultdict(list)
-    for group in groups:
-        if group.completed:
-            finished_by_pair[group.pair].append(group)
+    finished = finished_by_pair(groups)
 
     tours = {name: TourCoverage(name) for name in (*TOURS, UNCLASSIFIED)}
     report = CoverageReport(window, cutoff, [], exclusions)
@@ -487,8 +514,8 @@ def build_report(window: Window, cutoff: datetime, inputs: CoverageInputs) -> Co
         for input_name, finding in _pre_match(group, inputs, line_findings).items():
             tour.inputs[input_name].add(finding)
         if group.completed:
-            rivals = [other for other in finished_by_pair[group.pair] if other is not group]
-            tour.box_scores.add(_box_score(group, boxes, rivals, cutoff))
+            rivals = [other for other in finished[group.pair] if other is not group]
+            tour.box_scores.add(match_box_scores(group, boxes, rivals, cutoff))
     report.tours = [tours[name] for name in TOURS]
     if tours[UNCLASSIFIED].matches:
         report.tours.append(tours[UNCLASSIFIED])
