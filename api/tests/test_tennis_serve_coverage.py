@@ -169,6 +169,9 @@ def test_a_tour_whose_rows_were_all_refused_blocks_an_overall_pass() -> None:
     checks = check_sources([*ELIGIBLE, EligibleServe(refused, "WTA", 12, POINTS)], {PAIR: FOUND}, joins)
     assert total_check(checks).verdict == "PASS"
     assert overall_verdict(checks) == "INSUFFICIENT EVIDENCE"
+    payload = to_json(build_serve_report(WINDOW, CUTOFF, [_match()], _both()), [], checks)
+    assert [(row["tour"], row["verdict"]) for row in payload["source_check"]] == [
+        ("ATP", "PASS"), ("WTA", "INSUFFICIENT EVIDENCE"), ("ALL", "INSUFFICIENT EVIDENCE")]
     assert overall_verdict(check_sources(ELIGIBLE, {PAIR: FOUND}, joins)) == "PASS"
     assert overall_verdict(check_sources(ELIGIBLE, {}, joins)) == "FAIL"
 
