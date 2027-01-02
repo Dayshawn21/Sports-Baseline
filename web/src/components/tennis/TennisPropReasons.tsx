@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { GameLogBars } from '~/components/nfl/NflPropDetailSections'
+import { useNow } from '~/hooks/useNow'
 import { useTennisPropReasons } from '~/hooks/useTennisPropReasons'
 import type { PropEvidence, PropEvidenceInput, PropLine, PropReason, TennisPropReasonsResponse } from '~/types/tennis'
 import { marketLabel } from '~/utils/tennisPropBoard'
@@ -32,7 +33,7 @@ function Fact({ label, value, note }: { label: string, value: string, note: stri
 
 /** Where the projection came from (81): its own inputs only, in neutral text, with no side to take. */
 function Projection({ data, evidence, row }: { data: TennisPropReasonsResponse, evidence: PropEvidence, row: PropLine }) {
-  const view = evidenceView(evidence, row)
+  const view = evidenceView(evidence, row, useNow())
   const summary = evidence.inputs.filter(item => item.group === 'summary')
   const detail = evidence.inputs.filter(item => item.group === 'detail')
   return <section className="tennis-prop-reasons__projection" aria-label="Projection">

@@ -258,3 +258,27 @@ def test_a_doubtful_match_is_the_first_note_and_changes_no_input():
     assert "doubtful_match" not in notes(sure)
     assert [note.key for note in doubtful.notes] == ["doubtful_match", "no_book_total"]
     assert (doubtful.inputs, doubtful.formula) == (sure.inputs, sure.formula)
+
+
+LENGTH_STATS = sorted(set(ALL_STATS) - set(NO_LENGTH_STATS))
+
+
+@pytest.mark.parametrize("stat", LENGTH_STATS)
+def test_a_book_total_the_projection_rejects_is_explained_as_the_model(stat):
+    low = BookLength(line=17.5, mean=16.99, priced=True)
+    rejected, absent = evidence(stat, book=low, stored_total=17.5), evidence(stat, book=None)
+    assert (rejected.length_source, rejected.match_length) == ("model", absent.match_length)
+    assert (rejected.inputs, rejected.formula) == (absent.inputs, absent.formula)
+    assert "unusable_book_total" in notes(rejected) and "no_book_total" not in notes(rejected)
+    assert "no_book_total" in notes(absent) and "unusable_book_total" not in notes(absent)
+
+
+def test_a_mean_exactly_at_the_floor_still_counts_as_the_book():
+    found = evidence(book=BookLength(line=19.5, mean=17.0, priced=True), stored_total=19.5)
+    assert (found.length_source, found.match_length) == ("book", 17.0)
+    assert not {"unusable_book_total", "no_book_total"} & notes(found)
+
+
+def test_a_stored_line_below_the_floor_is_unusable_not_absent():
+    found = evidence(book=None, stored_total=16.5)
+    assert "unusable_book_total" in notes(found) and "no_book_total" not in notes(found)

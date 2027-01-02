@@ -26,6 +26,7 @@ from app.core.prop_projection import (
     first_set_holds,
     normalize_stat_type,
     serve_hold_with_source,
+    usable_market_total,
 )
 from app.core.tennis_first_set import FIRST_SET_STATS
 from app.core.tennis_props import _DOWNSTREAM_GAMES_CALIBRATION
@@ -64,6 +65,8 @@ class EvidenceInput:
     best_of: int
     tour: str | None
     book: BookLength | None
+    stored_total: float | None = None
+    """The book line on file, including one the projection could not use."""
     match_doubtful: bool = False
     """The line may be linked to the wrong match, so its opponent and prices may be another match's."""
 
@@ -107,8 +110,14 @@ class _Context:
         return self.data.win_prob
 
     @property
+    def book(self) -> BookLength | None:
+        """The book total only when the projection read it: a low line can imply a mean it rejects."""
+        book = self.data.book
+        return book if book is not None and usable_market_total(book.mean) else None
+
+    @property
     def length_args(self) -> tuple[PlayerRollingStats, PlayerRollingStats | None, float | None, float | None, int]:
-        mean = self.data.book.mean if self.data.book else None
+        mean = self.book.mean if self.book else None
         return self.stats, self.data.opponent_stats, self.win_prob, mean, self.data.best_of
 
 
@@ -124,7 +133,7 @@ def _serve_points(ctx: _Context, group: Group) -> EvidenceItem:
 
 
 def _match_length(ctx: _Context, group: Group) -> EvidenceItem:
-    book = ctx.data.book
+    book = ctx.book
     if book is not None:
         text = f"{book.mean:.1f} games on average, from the book's {book.line:g} line"
         if not book.priced:
@@ -175,7 +184,7 @@ def _win_chance(ctx: _Context, group: Group) -> EvidenceItem:
         text = f"{given:.0%}, from {origin}"
     elif ctx.stat in _WIN_RATE_STATS and ctx.win_prob is not None:
         text = f"Unavailable, so the player's 52-week win rate of {ctx.win_prob:.0%} is used"
-    elif ctx.data.book is not None and ctx.stat != "total_games_won":
+    elif ctx.book is not None and ctx.stat != "total_games_won":
         text = "Unavailable, so the book line uses a default spread"
     else:
         text = "Unavailable, so an even match is assumed"
@@ -230,7 +239,7 @@ def _break_points(ctx: _Context) -> list[EvidenceItem]:
         origin = "from the opponent's hold rate"
     conversion = ctx.stats.break_pct
     chances = expected_break_point_chances(*ctx.length_args)
-    if ctx.data.book is None:
+    if ctx.book is None:
         holds = _holds(ctx, "detail")
     else:
         holds = [_hold(ctx, "opponent", "detail")] if created is None and allowed is None else []
@@ -242,7 +251,7 @@ def _break_points(ctx: _Context) -> list[EvidenceItem]:
 
 
 def _total_games(ctx: _Context) -> list[EvidenceItem]:
-    holds = _holds(ctx, "detail") if ctx.data.book is None else []
+    holds = _holds(ctx, "detail") if ctx.book is None else []
     return [_match_length(ctx, "summary"), *holds, _win_chance(ctx, "detail")]
 
 
@@ -292,12 +301,21 @@ def _formula(stat: str, items: list[EvidenceItem], projection: float) -> str | N
     return f"{' × '.join(factors)} = about {projection:.1f}"
 
 
+def _model_length_note(stored_total: float | None) -> EvidenceNote:
+    if stored_total is None:
+        return EvidenceNote("no_book_total", "No book total is stored, so match length is the model's own estimate.")
+    return EvidenceNote(
+        "unusable_book_total",
+        f"The book's {stored_total:g} total is too low for the projection to use, so match length is the model's own estimate.",
+    )
+
+
 def _notes(ctx: _Context, items: list[EvidenceItem]) -> tuple[EvidenceNote, ...]:
     found: list[EvidenceNote] = []
     if ctx.data.match_doubtful:
         found.append(EvidenceNote("doubtful_match", "This line may be linked to the wrong match, so these inputs may be wrong."))
-    if ctx.stat in TOTALS_DEPENDENT_STATS and ctx.data.book is None:
-        found.append(EvidenceNote("no_book_total", "No book total is stored, so match length is the model's own estimate."))
+    if ctx.stat in TOTALS_DEPENDENT_STATS and ctx.book is None:
+        found.append(_model_length_note(ctx.data.stored_total))
     if ctx.stat in _COURT_STATS and (ctx.data.surface or "").title() not in _SURFACE_ACE_FACTOR:
         found.append(EvidenceNote("unknown_court", "The court is unknown, so no court factor was applied."))
     if ctx.data.opponent_stats is None and any(item.key in _OPPONENT_KEYS for item in items):
@@ -317,5 +335,5 @@ def build_evidence(data: EvidenceInput) -> PropEvidence:
     ctx = _Context(data, stat, data.stats)
     items = describe(ctx)
     length = next((item.value for item in items if item.key == "match_length"), None)
-    source: LengthSource | None = None if length is None else "book" if data.book else "model"
+    source: LengthSource | None = None if length is None else "book" if ctx.book else "model"
     return PropEvidence(source, length, _formula(stat, items, data.projection), tuple(items), _notes(ctx, items))

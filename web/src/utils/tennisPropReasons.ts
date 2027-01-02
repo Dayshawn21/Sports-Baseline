@@ -27,7 +27,7 @@ export function reasonsChartSample(recent: PropReasonRecentValue[], line: number
 }
 
 /** What the drawer needs from the row it opened under. */
-export type EvidenceRow = Pick<PropLine, 'statAvg' | 'projectionStatus' | 'startTime'>
+export type EvidenceRow = Pick<PropLine, 'statAvg' | 'projectionStatus'>
 
 export interface EvidenceView {
   source: string
@@ -40,7 +40,7 @@ export interface EvidenceView {
   length: string | null
   lengthSource: string | null
   calculated: string
-  /** The match has started or the line is from an earlier day, so these may not be its pre-match numbers. */
+  /** The match had started or the line is from an earlier day, so these may not be its pre-match numbers. */
   past: boolean
   change: string | null
 }
@@ -58,12 +58,12 @@ function shown(value: number | null | undefined): string | null {
   return value == null ? null : value.toFixed(1)
 }
 
-/** The board loads separately and can be older, so a visible difference is named rather than left to confuse. */
+/** The board and the details load separately and either can be older, so a difference is named without an order. */
 function changeText(evidence: PropEvidence, row: EvidenceRow): string | null {
-  const then = row.projectionStatus === 'ok' ? shown(row.statAvg) : null
-  const now = shown(evidence.projection)
-  if (then === now) return null
-  return `Updated since this board loaded: ${then ?? 'no projection'} then, ${now ?? 'no projection'} now.`
+  const board = row.projectionStatus === 'ok' ? shown(row.statAvg) : null
+  const details = shown(evidence.projection)
+  if (board === details) return null
+  return `The board shows ${board ?? 'no projection'} and these details show ${details ?? 'no projection'}, because they loaded at different times.`
 }
 
 function lengthText(evidence: PropEvidence): Pick<EvidenceView, 'length' | 'lengthSource'> {
@@ -72,10 +72,8 @@ function lengthText(evidence: PropEvidence): Pick<EvidenceView, 'length' | 'leng
   return { length: `${evidence.matchLength.toFixed(1)} games`, lengthSource: LENGTH_SOURCES[evidence.lengthSource] }
 }
 
-/** The projection summary's text. "Now" is when the API did the calculation, so a cached answer never ages silently. */
-export function evidenceView(evidence: PropEvidence, row: EvidenceRow): EvidenceView {
-  const now = Date.parse(evidence.calculatedAt)
-  const start = row.startTime ? Date.parse(row.startTime) : Number.NaN
+/** The projection summary's text. Times are dated against `now`, the reader's clock, so a cached answer shows its day. */
+export function evidenceView(evidence: PropEvidence, row: EvidenceRow, now: number): EvidenceView {
   const court = evidence.statsSurface ? `${evidence.statsSurface} courts` : 'All courts'
   return {
     source: sourceLabel(evidence.source),
@@ -85,8 +83,8 @@ export function evidenceView(evidence: PropEvidence, row: EvidenceRow): Evidence
     sample: evidence.matches === null ? 'None stored' : countPart(evidence.matches, 'match', 'matches'),
     sampleCourt: evidence.matches === null ? null : `${court}, last 52 weeks`,
     ...lengthText(evidence),
-    calculated: `Calculated ${fmtLocalStart(evidence.calculatedAt, now)} using the latest available data.`,
-    past: start <= now || localDayKey(Date.parse(evidence.lineSeenAt)) < localDayKey(now),
+    calculated: `Calculated ${fmtLocalStart(evidence.calculatedAt, now)} using the latest data available then.`,
+    past: evidence.matchStarted || localDayKey(Date.parse(evidence.lineSeenAt)) < localDayKey(Date.parse(evidence.calculatedAt)),
     change: changeText(evidence, row),
   }
 }

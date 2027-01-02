@@ -168,3 +168,36 @@ def test_only_a_link_that_may_name_the_wrong_match_is_doubtful(monkeypatch, inva
     linked = prop(match_link_invalid=invalid, match_status=status, source_start_time=FETCHED, match_start_time=match_start)
     result = asyncio.run(build_prop_reasons(None, linked, FETCHED))
     assert ("doubtful_match" in {note.key for note in result.evidence.notes}) == doubtful
+
+
+@pytest.mark.parametrize("stat", ["Total Games", "Total Games Won", "Aces", "Break Points Won", "Fantasy Score"])
+def test_a_low_book_total_whose_mean_is_rejected_is_not_credited(monkeypatch, stat):
+    """17.5 at a 40% over implies about 15 games, under the projection's floor, so the model set the length (C1)."""
+    load_with(monkeypatch, get_prediction_win_probs={(812, 55): 0.55}, get_market_totals={55: MarketTotal(17.5, 150, -150)})
+    asked = prop(stat_type=stat, surface="Hard", best_of=3)
+    result = asyncio.run(build_prop_reasons(None, asked, FETCHED))
+    assert result.line.projection_inputs["market_total_mean"] < 17
+    assert [result.line] == asyncio.run(enrich_props(None, [asked], now=FETCHED))
+    assert result.evidence.length_source == "model"
+    assert {"player_hold", "opponent_hold"} <= {item.key for item in result.evidence.inputs}
+    assert "unusable_book_total" in {note.key for note in result.evidence.notes}
+    if stat == "Total Games":
+        assert round(result.evidence.match_length, 2) == result.line.stat_avg
+
+
+HOUR = timedelta(hours=1)
+
+
+@pytest.mark.parametrize(("changes", "started"), [
+    ({"start_time": FETCHED + HOUR, "source_start_time": FETCHED + HOUR, "match_start_time": FETCHED - HOUR}, True),
+    ({"start_time": FETCHED + HOUR, "source_start_time": FETCHED + HOUR, "match_start_time": FETCHED + HOUR}, False),
+    ({"start_time": FETCHED + HOUR, "source_start_time": None, "match_start_time": FETCHED}, True),
+    ({"start_time": None, "match_status": "completed"}, True),
+    ({"start_time": None, "match_status": "live"}, True),
+    ({"start_time": None, "match_status": "scheduled"}, False),
+    ({"start_time": FETCHED + HOUR, "raw_json": {"attributes": {"in_game": True}}}, True),
+])
+def test_a_match_counts_as_started_from_its_earliest_start_or_status(monkeypatch, changes, started):
+    load_with(monkeypatch)
+    result = asyncio.run(build_prop_reasons(None, prop(**changes), FETCHED))
+    assert result.match_started is started

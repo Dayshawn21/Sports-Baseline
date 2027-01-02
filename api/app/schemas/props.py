@@ -160,6 +160,7 @@ class PropEvidenceSchema(_CamelModel):
     source: str
     line_seen_at: datetime            # the last pull that still had the line
     calculated_at: datetime
+    match_started: bool               # play may have begun by calculated_at
     projection: Optional[float]
     status: str
     matches: Optional[int]

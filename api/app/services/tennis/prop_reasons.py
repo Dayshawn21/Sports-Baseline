@@ -28,6 +28,7 @@ from app.services.tennis.player_detail import MatchLogEntry, match_log
 from app.services.tennis.prop_enrichment import (
     LineInputs, book_length, enrich_line, line_inputs, load_prop_inputs,
 )
+from app.services.tennis.prop_snapshots import _flagged_live
 
 
 # The gap the prop queries allow between a line's start and its match's.
@@ -44,6 +45,8 @@ class PropReasonsResult:
     stats_surface: str | None
     """The court the rolling stats cover, or None for all courts."""
     calculated_at: datetime
+    match_started: bool
+    """Whether play may have begun by then, so later results could be in the inputs."""
 
 
 def log_match(entry: MatchLogEntry) -> LogMatch:
@@ -79,6 +82,17 @@ def match_doubtful(prop: Prop) -> bool:
     return line_start is not None and match_start is not None and abs(match_start - line_start) > _MAX_LINK_GAP
 
 
+def match_started(prop: Prop, now: datetime) -> bool:
+    """Whether the match had begun by `now`, on its status or the earliest start either source gives.
+
+    The snapshot guard reads the same signals, because the line's own start can be later than the match's.
+    """
+    if (prop.match_status or "").lower() in {"live", "completed"} or _flagged_live(prop):
+        return True
+    starts = (prop.start_time, prop.source_start_time, prop.match_start_time)
+    return any(start is not None and start <= now for start in starts)
+
+
 def evidence_input(prop: Prop, line: PropLine, inputs: LineInputs) -> EvidenceInput:
     # The projection's own fallback for a match with no stored format.
     best_of = prop.best_of or 3
@@ -94,6 +108,7 @@ def evidence_input(prop: Prop, line: PropLine, inputs: LineInputs) -> EvidenceIn
         best_of=best_of,
         tour=prop.player_tour,
         book=book_length(total.line, total.p_over, inputs.win_prob, best_of) if total is not None else None,
+        stored_total=total.line if total is not None else None,
         match_doubtful=match_doubtful(prop),
     )
 
@@ -130,4 +145,5 @@ async def build_prop_reasons(db: AsyncSession, prop: Prop, now: datetime) -> Pro
         evidence=build_evidence(evidence_input(prop, line, inputs)),
         stats_surface=inputs.stats.surface if inputs.stats is not None else None,
         calculated_at=now,
+        match_started=match_started(prop, now),
     )

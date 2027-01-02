@@ -65,6 +65,7 @@ def _evidence_schema(result: PropReasonsResult) -> PropEvidenceSchema:
         source=line.source,
         line_seen_at=line.fetched_at,
         calculated_at=result.calculated_at,
+        match_started=result.match_started,
         projection=shown_projection(line),
         status=line.projection_status,
         matches=line.matches_count,

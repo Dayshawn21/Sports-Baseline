@@ -53,7 +53,7 @@ def client(
             start_time=asked.start_time, stat_avg=7.92, matches_count=23, stats_computed_at=COMPUTED,
             projection_status=status,
         )
-        return PropReasonsResult(reasons, chart, line, evidence, "Hard", now)
+        return PropReasonsResult(reasons, chart, line, evidence, "Hard", now, match_started=True)
 
     monkeypatch.setattr(props_router, "get_prizepicks_prop", lookup)
     monkeypatch.setattr(props_router, "build_prop_reasons", build)
@@ -92,7 +92,7 @@ def test_the_evidence_comes_back_with_the_rows_numbers_and_no_raw_values(monkeyp
     assert datetime.fromisoformat(evidence.pop("calculatedAt")).tzinfo is not None
     assert evidence == {
         "source": "prizepicks", "lineSeenAt": "2026-11-10T12:00:00Z", "projection": 7.92, "status": "ok",
-        "matches": 23, "statsSurface": "Hard", "statsComputedAt": "2026-11-10T09:00:00Z",
+        "matchStarted": True, "matches": 23, "statsSurface": "Hard", "statsComputedAt": "2026-11-10T09:00:00Z",
         "lengthSource": "book", "matchLength": 23.5, "formula": "11.2% × 68.0 × 1.04 × 1.00 = about 7.9",
         "inputs": [{"key": "ace_rate", "label": "Ace rate", "text": "11.2% of serve points", "group": "summary"}],
         "notes": [{"key": "no_opponent_stats",

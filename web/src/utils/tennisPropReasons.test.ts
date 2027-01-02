@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PropEvidence, PropReasonRecentValue } from '~/types/tennis'
-import { backgroundReasons, evidenceView, hasReasons, reasonsChartSample } from '~/utils/tennisPropReasons'
+import { backgroundReasons, evidenceView as viewAt, hasReasons, reasonsChartSample, type EvidenceRow } from '~/utils/tennisPropReasons'
 
 function recent(matchDate: string, value: number): PropReasonRecentValue {
   return { matchDate, opponentName: 'Iga Swiatek', surface: 'Hard', bestOf: 3, value }
@@ -39,8 +39,11 @@ const evidence: PropEvidence = {
   source: 'prizepicks', lineSeenAt: '2027-01-10T14:05:00Z', calculatedAt: '2027-01-10T14:15:00Z',
   projection: 7.92, status: 'ok', matches: 23, statsSurface: 'Hard', statsComputedAt: '2027-01-10T09:00:00Z',
   lengthSource: 'book', matchLength: 23.5, formula: '11.2% × 68.0 × 1.04 × 1.00 = about 7.9', inputs: [], notes: [],
+  matchStarted: false,
 }
-const row = { statAvg: 7.92, projectionStatus: 'ok', startTime: '2027-01-10T20:00:00Z' }
+const row = { statAvg: 7.92, projectionStatus: 'ok' }
+const NOW = Date.parse('2027-01-10T14:16:00Z')
+const evidenceView = (found: PropEvidence, board: EvidenceRow, now = NOW) => viewAt(found, board, now)
 
 describe('evidenceView', () => {
   it('reads a book-length projection in plain text, in the local zone', () => {
@@ -53,7 +56,7 @@ describe('evidenceView', () => {
       sampleCourt: 'Hard courts, last 52 weeks',
       length: '23.5 games',
       lengthSource: 'From a book total',
-      calculated: 'Calculated 8:15 AM CT using the latest available data.',
+      calculated: 'Calculated 8:15 AM CT using the latest data available then.',
       past: false,
       change: null,
     })
@@ -81,10 +84,19 @@ describe('evidenceView', () => {
     expect(view).toMatchObject({ projection: null, problem, length: null, lengthSource: null, change: null })
   })
 
-  it('says when the projection moved after the board loaded', () => {
-    expect(evidenceView(evidence, { ...row, statAvg: 7.6 }).change).toBe('Updated since this board loaded: 7.6 then, 7.9 now.')
-    expect(evidenceView(evidence, { ...row, statAvg: null }).change).toBe('Updated since this board loaded: no projection then, 7.9 now.')
-    expect(evidenceView({ ...evidence, projection: null, status: 'missing_stats' }, row).change).toBe('Updated since this board loaded: 7.9 then, no projection now.')
+  it('names both numbers when they differ, without claiming which is newer', () => {
+    expect(evidenceView(evidence, { ...row, statAvg: 7.6 }).change).toBe('The board shows 7.6 and these details show 7.9, because they loaded at different times.')
+    expect(evidenceView(evidence, { ...row, statAvg: null }).change).toBe('The board shows no projection and these details show 7.9, because they loaded at different times.')
+    expect(evidenceView({ ...evidence, projection: null, status: 'missing_stats' }, row).change).toBe('The board shows 7.9 and these details show no projection, because they loaded at different times.')
+  })
+
+  it('dates a cached answer read after midnight, beside a newer board', () => {
+    const cached = { ...evidence, lineSeenAt: '2027-01-11T05:50:00Z', calculatedAt: '2027-01-11T05:58:00Z' }
+    const view = evidenceView(cached, { ...row, statAvg: 8.4 }, Date.parse('2027-01-11T06:02:00Z'))
+    expect(view.calculated).toBe('Calculated Sun, Jan 10 · 11:58 PM CT using the latest data available then.')
+    expect(view.seen).toBe('Last seen Sun, Jan 10 · 11:50 PM CT')
+    expect(view.change).toBe('The board shows 8.4 and these details show 7.9, because they loaded at different times.')
+    expect(view.change).not.toMatch(/now|updated|then/i)
   })
 
   it('ignores a difference that does not show at one decimal', () => {
@@ -96,10 +108,10 @@ describe('evidenceView', () => {
     expect(evidenceView(unlinked, { ...row, statAvg: 5.1, projectionStatus: 'missing_match' }).change).toBeNull()
   })
 
-  it('warns on a started match and on a line from an earlier day', () => {
-    expect(evidenceView(evidence, { ...row, startTime: '2027-01-10T14:00:00Z' }).past).toBe(true)
+  it('warns when the API says the match had started, and on a line from an earlier day', () => {
+    expect(evidenceView({ ...evidence, matchStarted: true }, row).past).toBe(true)
     expect(evidenceView({ ...evidence, lineSeenAt: '2027-01-08T14:05:00Z' }, row)).toMatchObject({ past: true, seen: 'Last seen Fri, Jan 8 · 8:05 AM CT' })
-    expect(evidenceView(evidence, { ...row, startTime: null }).past).toBe(false)
+    expect(evidenceView(evidence, row).past).toBe(false)
   })
 })
 

@@ -304,6 +304,8 @@ export interface PropEvidence {
   source: string
   lineSeenAt: string
   calculatedAt: string
+  /** The match may have begun by `calculatedAt`. */
+  matchStarted: boolean
   projection: number | null
   status: string
   matches: number | null

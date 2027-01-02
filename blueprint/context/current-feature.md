@@ -93,6 +93,7 @@ changes, and `reasons-v1` stays, because no reason rule or text changes. No migr
   "source": "prizepicks",
   "lineSeenAt": "2027-01-10T14:05:00Z",
   "calculatedAt": "2027-01-10T14:15:00Z",
+  "matchStarted": false,
   "projection": 7.9,
   "status": "ok",
   "matches": 23,
@@ -115,6 +116,8 @@ changes, and `reasons-v1` stays, because no reason rule or text changes. No migr
   `projection` is null unless `status` is `ok`.
 - `statsSurface` is the surface of the rolling row used, or null when it covers all surfaces. A
   surface row is used only with 10 or more matches. The window is the last 52 weeks.
+- `matchStarted` is true when the match is live or completed, or the earliest start either source gives
+  has passed by `calculatedAt`.
 - `lengthSource` is `book`, `model`, or null when this stat does not use match length.
 - `matchLength` is the number of games the stat used, or null with `lengthSource`.
 - `formula` exists only where the projection is a plain product: aces, double faults and break points
@@ -152,7 +155,9 @@ Rules for the values:
   is unavailable, total sets, tie breaks and fantasy score use the player's 52-week win rate.
   The other stats use an even match, or the default spread when turning a book line into an average.
 - **Notes**, at most one of each: a line that may be linked to the wrong match, first (added after the
-  rules review, 2027-01-02); no book total for a stat that depends on length; unknown court; opponent
+  rules review, 2027-01-02); no book total for a stat that depends on length, or one
+  too low for the projection to use (the projection rejects an implied average under 17 games, so the
+  drawer then shows the model's inputs); unknown court; opponent
   stats missing; best of five on total sets, tie breaks or fantasy score, where the set count assumes
   best of three. A finished match is doubtful only when it started more than 12 hours from the line.
 
@@ -160,12 +165,13 @@ Rules for the values:
 
 - **Summary, always open:** the line and when it was last seen, the projection, the sample, the match
   length and its source, the summary inputs, the formula where there is one, and any notes.
-- **Calculation time:** "Calculated 9:15 AM using the latest available data." It is always visible. For a
+- **Calculation time:** "Calculated 9:15 AM using the latest data available then." It is always visible. For a
   match that has started or a line from an earlier day, add "These may not be the numbers available
-  before the match."
+  before the match." Times are dated against the reader's clock, so a cached answer shows its day.
 - **Changed projection:** when the drawer's projection and the row's differ at the one decimal shown,
-  say "Updated since this board loaded: 7.6 then, 7.9 now." Say the same when one of them is
-  missing. The row is not changed, and the drawer never decides which is better.
+  say "The board shows 7.6 and these details show 7.9, because they loaded at different times." Say
+  the same when one of them is missing. Either can be older, so never call one newer. The row is not
+  changed, and the drawer never decides which is better.
 - **Additional model inputs:** a closed section with the detail inputs. Leave it out when empty.
 - **Recent results and background:** a closed section with the chart, the two lists and the caveats.
   Caption: "Recent results and opponent averages. These figures are not fed into the projection

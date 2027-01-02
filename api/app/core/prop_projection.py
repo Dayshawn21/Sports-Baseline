@@ -7,7 +7,7 @@ player/match inputs, eliminating the divergence between the props page and BestP
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal, Optional
+from typing import TYPE_CHECKING, Literal, Optional, TypeGuard
 
 from app.core.tennis_first_set import (
     FIRST_SET_STATS, FirstSetDistribution, first_set_distribution, pmf_mean, shift_underdog_hold, stat_pmf,
@@ -79,6 +79,10 @@ _SURFACE_DF_FACTOR: dict[str, float] = {
     "Grass": 1.08,
     "Carpet": 1.05,
 }
+
+
+# Below this a market total is not a full match.
+_MIN_MARKET_TOTAL = 17.0
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -191,6 +195,11 @@ def double_fault_matchup_factor(
     return double_fault_matchup(opponent_stats, tour).factor
 
 
+def usable_market_total(total: Optional[float]) -> TypeGuard[float]:
+    """Whether the projections read this market total, or fall back to the model's length."""
+    return total is not None and total >= _MIN_MARKET_TOTAL
+
+
 def expected_total_games(
     stats: "PlayerRollingStats",
     opponent_stats: Optional["PlayerRollingStats"],
@@ -199,7 +208,7 @@ def expected_total_games(
     best_of: int = 3,
 ) -> float:
     """Expected total games in the match. Prioritizes market line when available."""
-    if market_total_games is not None and market_total_games >= 17.0:
+    if usable_market_total(market_total_games):
         return market_total_games
     hold = serve_hold(stats)
     opp_hold = serve_hold(opponent_stats) if opponent_stats is not None else _BASELINE_HOLD_PCT
@@ -220,7 +229,7 @@ def downstream_total_games(
     they need that level restored — see _DOWNSTREAM_GAMES_CALIBRATION. A market
     total was never inflated, so it passes through untouched.
     """
-    if market_total_games is not None and market_total_games >= 17.0:
+    if usable_market_total(market_total_games):
         return market_total_games
     return (
         expected_total_games(stats, opponent_stats, win_prob, market_total_games, best_of)
