@@ -231,6 +231,31 @@ def test_a_cancelled_copy_never_moves_or_removes_a_live_match() -> None:
         assert result.exclusions.cancelled == 0
 
 
+def test_a_cancelled_copy_never_splits_live_copies() -> None:
+    copies = [match(11, start_utc=hours(-1)), match(12, start_utc=hours(1))]
+    cancelled = match(10, start_utc=hours(-12), status="cancelled")
+
+    for rows in (copies, [*copies, cancelled]):
+        result = report(*rows)
+        assert (tour(result).matches, result.exclusions.cancelled) == (1, 0)
+
+
+def test_a_cancelled_match_far_from_a_live_one_stays_an_exclusion() -> None:
+    result = report(match(11), match(10, start_utc=hours(-13), status="cancelled"),
+                    match(9, start_utc=None, status="cancelled"))
+
+    assert (tour(result).matches, result.exclusions.cancelled) == (1, 2)
+
+
+def test_a_cancelled_copy_joins_only_the_nearest_live_match() -> None:
+    result = report(
+        match(11), match(12, start_utc=hours(23)), match(10, start_utc=hours(11.9), status="cancelled"),
+        times={10: tc.MatchInputTimes(odds_at=hours(-1))})
+
+    assert (tour(result).matches, result.exclusions.extra_copies) == (2, 1)
+    assert tour(result).inputs[tc.LINKED_ODDS].counts == {"covered": 1, "missing": 1}
+
+
 def test_a_match_whose_copies_are_all_cancelled_is_one_exclusion() -> None:
     result = report(match(10, status="cancelled"), match(11, status="cancelled", start_utc=hours(2)))
 
@@ -274,6 +299,26 @@ def test_a_shared_surname_is_not_the_same_opponent(opponent, expected) -> None:
     rows = [box(ANA, opponent), box(BEA, "Ana One")]
 
     assert finding(tour(report(match(status="completed"), box_scores=rows)).box_scores) == expected
+
+
+@pytest.mark.parametrize(("stored", "label", "expected"), [
+    ("B. Two", "B. Two", "unknown"),
+    ("Two", "Two", "unknown"),
+    ("A. Perez Garcia", "A. Perez Garcia", "unknown"),
+    ("Ana Perez Garcia", "Ana Lopez Garcia", "unknown"),
+    ("Ana Garcia", "Ana Lopez Garcia", "unknown"),
+    ("Ana Lopez Garcia", "Ana Lopez", "unknown"),
+    ("Ana Perez Garcia", "Ana Two", "missing"),
+    ("Ana Perez Garcia", "Garcia, Ana Perez", "covered"),
+    ("Ana M. Two", "Ana M. Two", "covered"),
+    ("Dusan Lajovic", "D. Lajovic", "covered"),
+    ("Coleman Wong", "Coleman Chak Lam Wong", "covered"),
+])
+def test_only_a_full_matching_name_or_a_known_alias_is_proof(stored, label, expected) -> None:
+    rows = [box(ANA, label), box(BEA, "Ana One")]
+    result = report(match(status="completed", p2_name=stored), box_scores=rows)
+
+    assert finding(tour(result).box_scores)[0] == expected
 
 
 def test_a_shared_double_surname_is_not_proof() -> None:

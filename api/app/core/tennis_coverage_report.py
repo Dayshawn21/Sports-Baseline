@@ -20,8 +20,8 @@ LIMITATIONS = (
     "Only the latest scheduled start, status and tour are kept. A match re-timed after play is judged on the new time.",
     "WTA 125 is read from the players' tours. Women's matches the feed files as ATP are counted as ATP.",
     "Completed includes retirements and walkovers, which may never get a box score.",
-    "A box score opponent must match on surname and given name. An abbreviated or variant given name is unknown, "
-    "and a different one counts as missing.",
+    "A box score counts only when it names the opponent in full or by a known alias. Initials, dropped names and "
+    "variants are unknown, and a conflicting name counts as missing.",
     "A cutoff in the past limits insert-only rows. It cannot undo later changes to starts, statuses or overwritten rows.",
 )
 

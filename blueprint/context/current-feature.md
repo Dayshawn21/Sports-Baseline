@@ -65,7 +65,8 @@ in full so it can be passed back. Default: now.
 
 **Denominator:** distinct singles starting in the window and by the cutoff. Copies of one match (same
 two players within 12 hours, `app.core.tennis_match_repeats`) count once, at the earliest start of the copies
-that are not cancelled.
+that are not cancelled. Live copies are merged first; a cancelled copy then joins the nearest live match
+within 12 hours, or is an exclusion.
 Cancelled matches and matches not started by the cutoff are left out and counted. Ingest already
 drops doubles and team ties.
 
@@ -98,8 +99,8 @@ board's rule: the stored match, or the nearest one within 12 hours when the stor
 more than 12 hours away. Matches stored after the cutoff are never link targets. A line is covered only
 when a stored time is also before the start PrizePicks gave it.
 
-**Box scores:** linked by player, opponent surname and given name, and the existing date window, never
-by result or score. An abbreviated or variant given name makes the match unknown. When two completed meetings of the same players could own one row, the match is unknown.
+**Box scores:** linked by player, the opponent's full name or known alias, and the existing date window,
+never by result or score. Initials, dropped names and variants make the match unknown. When two completed meetings of the same players could own one row, the match is unknown.
 
 **JSON:** `schema_version` 1. Zero denominators give `null` percentages. No generated-at time, so the
 same data and cutoff give the same bytes.

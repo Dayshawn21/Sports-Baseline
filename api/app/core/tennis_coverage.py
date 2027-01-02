@@ -13,7 +13,7 @@ from typing import Literal
 
 from app.core.box_score_join import WINDOW_AFTER, WINDOW_BEFORE
 from app.core.tennis_format import display_tour
-from app.core.tennis_match_repeats import StoredMatch, best_copy_ids, dropped_copies
+from app.core.tennis_match_repeats import MAX_START_GAP, StoredMatch, best_copy_ids, dropped_copies
 from app.core.tennis_names import normalize_name
 from app.core.tennis_odds_events import _tokens, _without_suffix
 
@@ -246,13 +246,38 @@ class MatchGroup:
         return datetime.combine(self.main.match_date + timedelta(days=1), time(), UTC) <= cutoff
 
 
-def group_copies(matches: Sequence[MatchRow]) -> list[MatchGroup]:
+def _merge_copies(matches: Iterable[MatchRow]) -> list[tuple[MatchRow, ...]]:
     by_id = {match.match_id: match for match in matches}
     stored = [StoredMatch(m.match_id, m.start_utc, m.p1_id, m.p2_id, m.status == "completed") for m in by_id.values()]
     dropped = dropped_copies(stored)
+    return [tuple(by_id[i] for i in (kept, *dropped.get(kept, ()))) for kept in sorted(best_copy_ids(stored))]
+
+
+def _start_gap(match: MatchRow, copies: Iterable[MatchRow]) -> timedelta:
+    starts = [copy.start_utc for copy in copies if copy.start_utc is not None]
+    if match.start_utc is None or not starts:
+        return timedelta.max
+    return min(abs(match.start_utc - start) for start in starts)
+
+
+def group_copies(matches: Sequence[MatchRow]) -> list[MatchGroup]:
+    """Live copies are merged alone first, so a cancelled one can never split or join live matches."""
+    live = _merge_copies(m for m in matches if m.status != "cancelled")
+    by_pair: dict[frozenset[int], list[int]] = defaultdict(list)
+    for index, copies in enumerate(live):
+        by_pair[frozenset((copies[0].p1_id, copies[0].p2_id))].append(index)
+    attached: dict[int, list[MatchRow]] = defaultdict(list)
+    unmatched = []
+    for match in sorted((m for m in matches if m.status == "cancelled"), key=lambda m: m.match_id):
+        gaps = [(_start_gap(match, live[i]), i) for i in by_pair.get(frozenset((match.p1_id, match.p2_id)), ())]
+        gap, nearest = min(gaps, default=(timedelta.max, -1))
+        if gap <= MAX_START_GAP:
+            attached[nearest].append(match)
+        else:
+            unmatched.append(match)
     return [
-        MatchGroup(tuple(by_id[i] for i in (kept, *dropped.get(kept, ()))))
-        for kept in sorted(best_copy_ids(stored))
+        *(MatchGroup((*copies, *attached[index])) for index, copies in enumerate(live)),
+        *(MatchGroup(copies) for copies in _merge_copies(unmatched)),
     ]
 
 
@@ -343,23 +368,27 @@ def _pre_match(group: MatchGroup, inputs: CoverageInputs, lines: Mapping[tuple, 
     }
 
 
+def _full_name(tokens: Sequence[str]) -> bool:
+    return len(tokens) > 1 and len(tokens[0]) > 1 and len(tokens[-1]) > 1
+
+
 def _names_opponent(stored: str, label: str) -> Literal["same", "unclear", "other"]:
     """Whether a box score's opponent label names this player.
 
     `names_player` matches on surname alone, which the grading join backs up with the score.
-    This report never reads a score, so the given name has to agree as well.
+    This report never reads a score, so only the same full name, in any order or under a known
+    alias, is proof. Anything that could still be the player is unclear.
     """
-    if normalize_name(stored) == normalize_name(label):
-        return "same"
-    name, other = _without_suffix(_tokens(stored)), _without_suffix(_tokens(label))
-    if not name or not other or name[-1] not in other:
-        return "other"
+    name, other = (_without_suffix(_tokens(normalize_name(value))) for value in (stored, label))
+    if not name or not other:
+        return "unclear"
     if sorted(name) == sorted(other):
-        return "same"
+        return "same" if _full_name(name) else "unclear"
+    if name[-1] not in other:
+        # One feed can drop a second surname: "Ana Lopez" for Ana Lopez Garcia.
+        return "unclear" if len(other) > 1 and name[0] in other and set(other) < set(name) else "other"
     given = list(other)
     given.remove(name[-1])
-    if len(name) > 1 and len(name[0]) > 1 and name[0] in given:
-        return "same"
     if len(name) == 1 or not given or set(given) & set(name) or any(token[0] == name[0][0] for token in given):
         return "unclear"
     return "other"
