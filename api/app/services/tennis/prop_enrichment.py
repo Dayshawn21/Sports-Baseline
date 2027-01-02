@@ -37,6 +37,7 @@ from app.core.prop_projection import (
     normalize_stat_type as _normalize_stat_type,
     opt_float,
     serve_hold as _serve_hold,
+    usable_market_total,
 )
 from app.core.rolling_stats import SMALL_SAMPLE_MATCHES, pick_stats_for_player
 from app.core.tennis_prop_evidence import BookLength, WinProbSource
@@ -281,8 +282,9 @@ def _enrich(
     stat_avg = edge_pct = recommendation = None
     expected_service_points = None
     book = book_length(market_total_games, market_total_over_prob, win_prob, best_of)
-    projection_source = "market_total" if book is not None else "model_total"
     projection_total = book.mean if book is not None else market_total_games
+    # The projection can still reject a book line's mean and use the model's length.
+    projection_source = "market_total" if usable_market_total(projection_total) else "model_total"
     if book is None and stat_norm in TOTALS_DEPENDENT_STATS:
         data_quality_flags.append("no_market_total")
     projection_inputs: dict[str, float | str] = {}
