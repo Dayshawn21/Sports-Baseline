@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Tabs } from 'antd'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import ErrorState from '~/components/shared/ErrorState'
 import LoadingState from '~/components/shared/LoadingState'
 import { PlayerPageShell } from '~/components/shared/PlayerPageShell'
@@ -12,9 +13,11 @@ import PlayerServeReturn from '~/components/tennis/player/PlayerServeReturn'
 import PlayerModelRecord, { PlayerIdentityFooter } from '~/components/tennis/player/PlayerSidebar'
 import { usePlayerDetail, usePlayerMatches } from '~/hooks/useTennisPlayer'
 import { useRegisterDetailTitle } from '~/components/shared/DocumentTitleProvider'
+import type { PlayerDetail } from '~/types/tennis'
 import { isNotFound } from '~/utils/httpError'
 import { parsePlayerId } from '~/utils/tennisPlayer'
 import { playerPageOrigin } from '~/utils/tennisPlayerProps'
+import { playerTabSearch, readPlayerTab, type PlayerTab } from '~/utils/tennisPlayerView'
 import './tennis-match.css'
 import './tennis-player.css'
 
@@ -33,10 +36,41 @@ function NotFound() {
   </div></PlayerPageState>
 }
 
+function FormTab({ player }: { player: PlayerDetail }) {
+  const matches = usePlayerMatches(player.playerId)
+  return <>
+    <h2 className="nfl-player-section-title">Season form <small>ELO, serve and return</small></h2>
+    <PlayerEloCard player={player} />
+    <PlayerServeReturn playerId={player.playerId} nextSurface={player.nextMatch?.surface} />
+    <PlayerMatchLog query={matches} />
+  </>
+}
+
+function RecordTab({ player }: { player: PlayerDetail }) {
+  const matches = usePlayerMatches(player.playerId)
+  return <>
+    <PlayerProjectionHistory playerId={player.playerId} playerName={player.name} />
+    <h2 className="nfl-player-section-title">Model record <small>52-week record and settled props</small></h2>
+    <PlayerModelRecord player={player} matches={matches} />
+    <PlayerIdentityFooter player={player} />
+  </>
+}
+
+/** Hidden tabs are not mounted, so each one loads its data only when opened. */
+function PlayerSections({ player }: { player: PlayerDetail }) {
+  const [params, setParams] = useSearchParams()
+  const { state } = useLocation()
+  return <Tabs className="lf-pill-tabs" activeKey={readPlayerTab(params)} destroyOnHidden animated={false} aria-label="Player sections"
+    onChange={tab => setParams(previous => playerTabSearch(previous, tab as PlayerTab), { replace: true, state })} items={[
+      { key: 'props', label: 'Props', children: <PlayerPropTabs playerId={player.playerId} playerName={player.name} /> },
+      { key: 'form', label: 'Form & stats', children: <FormTab player={player} /> },
+      { key: 'record', label: 'Model record', children: <RecordTab player={player} /> },
+    ]} />
+}
+
 export default function TennisPlayerPage() {
   const playerId = parsePlayerId(useParams().playerId)
   const detail = usePlayerDetail(playerId)
-  const matches = usePlayerMatches(playerId)
   useRegisterDetailTitle(detail.isSuccess && playerId !== null ? detail.data.name : null)
 
   if (playerId == null || isNotFound(detail.error)) return <NotFound />
@@ -46,15 +80,7 @@ export default function TennisPlayerPage() {
   const head = playerHead(detail.data, new Date())
   return (
     <PlayerPageShell sportClass="tennis-player" crumb={<BackLink />} title={head.title} meta={head.meta} actions={head.actions}>
-      <PlayerPropTabs playerId={detail.data.playerId} playerName={detail.data.name} />
-      <PlayerProjectionHistory playerId={detail.data.playerId} playerName={detail.data.name} />
-      <h2 className="nfl-player-section-title">Season form <small>ELO, serve and return</small></h2>
-      <PlayerEloCard player={detail.data} />
-      <PlayerServeReturn playerId={detail.data.playerId} nextSurface={detail.data.nextMatch?.surface} />
-      <PlayerMatchLog query={matches} />
-      <h2 className="nfl-player-section-title">Model record <small>52-week record and settled props</small></h2>
-      <PlayerModelRecord player={detail.data} matches={matches} />
-      <PlayerIdentityFooter player={detail.data} />
+      <PlayerSections key={detail.data.playerId} player={detail.data} />
     </PlayerPageShell>
   )
 }
