@@ -2,6 +2,7 @@ import { lazy, Suspense, useRef, useState } from 'react'
 import { ASK_ICON } from '~/components/layout/shellIcons'
 import PanelErrorBoundary, { PanelErrorDrawer } from '~/components/shared/PanelErrorBoundary'
 import { useAskStatus } from '~/hooks/useAskStatus'
+import { preloadChunk } from '~/utils/preloadChunk'
 import type { Sport } from '~/utils/sportNav'
 
 // The drawer, its stream parser and session state stay out of the startup bundle until someone reaches for Ask.
@@ -29,8 +30,8 @@ export default function AskLauncher({ sport, variant }: { sport: Sport | null, v
         ref={triggerRef}
         type="button"
         className={VARIANT[variant].className}
-        onPointerEnter={() => void loadAskDrawer()}
-        onFocus={() => void loadAskDrawer()}
+        onPointerEnter={() => void preloadChunk(loadAskDrawer)}
+        onFocus={() => void preloadChunk(loadAskDrawer)}
         onClick={() => {
           setOpened(true)
           setOpen(true)
