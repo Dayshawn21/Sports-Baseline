@@ -78,7 +78,7 @@ export function TourSection({ title, color, singles, parlays, isNarrow }: {
                 padding: '10px 18px',
                 borderBottom: '1px solid var(--border-card)',
               }}>
-                {['#', 'Type', 'Pick', 'Reasoning', 'Conf', 'Edge', 'Value', 'Odds'].map((h) => (
+                {['#', 'Type', 'Pick', 'Reasoning', 'Edge', 'Value', 'Odds'].map((h) => (
                   <span key={h} style={{
                     fontFamily: 'var(--font-display)',
                     fontSize: 11,

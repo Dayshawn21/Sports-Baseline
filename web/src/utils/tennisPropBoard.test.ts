@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AdoptedPick, MatchBestPicks, MatchPrediction, PropLine } from '~/types/tennis'
 import type { TennisBoardLine } from '~/utils/tennisPropBoard'
-import { buildTennisPropBoard, compareLines, DEFAULT_TENNIS_CONTEXT_FILTER, lineTypeApplies, parseTennisContextFilter, tennisContextMatches, withTennisContextFilter, filterTennisBoardCategories, tennisBoardPath, tennisPlayerOptions, enrichTennisPropLines, isTennisRateable, lineNumber, marketLabel, marketTitle, moneylineBoardRows, payoutTier, signalSummary, sourceLabel, trustLabel, winASetBoardRows, winASetStrength, isAdopted, withoutStartedPicks } from '~/utils/tennisPropBoard'
+import { buildTennisPropBoard, compareLines, DEFAULT_TENNIS_CONTEXT_FILTER, lineTypeApplies, parseTennisContextFilter, tennisContextMatches, withTennisContextFilter, filterTennisBoardCategories, tennisBoardPath, tennisPlayerOptions, enrichTennisPropLines, isTennisRateable, lineNumber, marketLabel, marketTitle, moneylineBoardRows, payoutTier, signalSummary, sourceLabel, trustLabel, winASetBoardRows, isAdopted, withoutStartedPicks } from '~/utils/tennisPropBoard'
 
 const prediction: MatchPrediction = {
   matchId: 10, startUtc: '2026-09-21T16:00:00Z', p1Name: 'Aryna Sabalenka', p2Name: 'Coco Gauff', tour: 'WTA', surface: 'Hard', tournament: 'Beijing', round: 'R32',
@@ -206,21 +206,13 @@ describe('adopted lines (48g)', () => {
 })
 
 describe('Win a Set model rows', () => {
-  it.each([
-    [.70, 'LOCK'],
-    [.62, 'STRONG'],
-    [.619, null],
-  ] as const)('assigns %s a %s strength label', (probability, expected) => {
-    expect(winASetStrength(probability)).toBe(expected)
-  })
-
   it('keeps the existing unpriced derived pick out of EV rankings', () => {
     const match: MatchBestPicks = {
       ...prediction,
       picks: [{ pickType: 'derived', label: 'Win a Set', pick: 'Coco wins a set', playerName: 'Coco Gauff', edgePct: 40, confidence: 'STRONG', reasoning: 'Coco has a 70% chance of taking at least one set', modelProb: .70, oddsSource: 'unpriced' }],
     }
     const [row] = winASetBoardRows([match])
-    expect(row).toMatchObject({ source: 'model', statType: 'win_a_set', confidence: 'LOCK', evPct: null, line: null })
+    expect(row).toMatchObject({ source: 'model', statType: 'win_a_set', confidence: null, evPct: null, line: null })
     expect(isTennisRateable(row)).toBe(false)
     expect(signalSummary(row)).toContain('70% chance')
     expect(lineNumber(row)).toBeNull()
