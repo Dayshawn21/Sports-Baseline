@@ -298,6 +298,33 @@ per command; read this file before running, scheduling or changing one.
   model trained or tested on them. The v6 models that 76a replaced were trained with it.
 - `train_model.py --export-only` counts a match that two feeds both stored once:
   same players, starts within 12 hours, the copy with a finished score kept.
+- Tennis coverage report (79): `python -m app.ingest.tennis_coverage --start
+  YYYY-MM-DD --end YYYY-MM-DD [--cutoff ISO-TIME] [--json PATH]`. Read-only, in
+  one database transaction that refuses writes. No provider request, winner,
+  score or settled prop. Prints tables and, with `--json`, also writes the same
+  numbers to a local file. Both dates are whole UTC days and included.
+  - **Denominator:** distinct singles that start in the window and by the
+    cutoff, as ATP, WTA, Challenger and WTA 125. Stored copies of a match count
+    once. Cancelled and not yet started matches are left out and counted, and
+    any other tour prints as `UNCLASSIFIED`.
+  - **Before the start:** a linked odds event, a two-sided moneyline from one
+    book, a forecast, both players' 52-week stats, and a PrizePicks line.
+    Each is covered, missing or unknown. Prop lines are counted once per player,
+    match, stat, payout and line, and never split by stat, so the report
+    cannot show the registered ace and total-games counts early.
+  - **Unknown** means a row exists but its stored time cannot show it was there
+    before the start. Rolling stats and same-day prop refreshes overwrite their
+    times, so those need a forecast or prop projection frozen before the start.
+    Expect high unknown counts for past matches, above all Challenger.
+  - **After the match:** box scores for both players, over completed matches.
+    They are linked by opponent and date, never by result or score, so the
+    count can differ from what grading joins.
+  - **Limits:** pulled PrizePicks lines are deleted and count as missing, and so
+    does an odds event that gave no price. Only the latest start, status and tour
+    are kept, so a past `--cutoff` cannot undo later changes to them. Covered
+    does not mean fresh. The report prints the full list.
+  - **Repeatable:** the cutoff defaults to now and is printed. Pass it back to
+    get the same output from the same stored data.
 - Tennis prop adoption (48g): `python -m app.ingest.tennis_prop_adoption
   [--version props-v3] [--as-of YYYY-MM-DD] [--dry-run]`. Runs the 48e check
   the same way and stores only the adopted slice keys and counts (no hit
