@@ -29,7 +29,7 @@ from app.core.tennis_serve_coverage import (
     TourSourceCheck, build_serve_report, check_sources, overall_verdict,
 )
 from app.core.tennis_serve_coverage_report import format_report, to_json
-from app.core.tennismylife import ServePoints
+from app.core.tennismylife import StoredServePoints
 from app.ingest.tennis_coverage import _cutoff
 from app.repositories import player_match_stats as box_score_repo
 from app.repositories import tennis_coverage as match_repo
@@ -59,12 +59,11 @@ class Loaded:
 
 async def load_source_checks(db: AsyncSession, eligible: Sequence[EligibleServe]) -> list[TourSourceCheck]:
     pairs = sorted({item.pair for item in eligible})
-    looked_up: dict[Pair, ServePoints] = {}
+    looked_up: dict[Pair, StoredServePoints] = {}
     joins: dict[Pair, SourceJoins] = {}
     for first in range(0, len(pairs), PAIR_BATCH):
         batch = pairs[first:first + PAIR_BATCH]
-        found = await box_score_repo.get_serve_points(db, batch)
-        looked_up.update({pair: stored.points for pair, stored in found.items()})
+        looked_up.update(await box_score_repo.get_serve_points(db, batch))
         contexts = await box_score_repo.get_box_score_candidates(db, batch, sources=(TENNISABSTRACT, TENNISMYLIFE))
         for pair, context in contexts.items():
             alone = {

@@ -15,6 +15,7 @@ LIMITATIONS = (
     "A box score links by the opponent's full name and the date window, never by winner or score.",
     "The research lookup also checks the score, so it can return fewer matches than are covered here.",
     "Serve points come from TennisMyLife only. A total of 0 there means not recorded and is stored empty.",
+    "Box score means aces or double faults are stored. A row with serve points alone counts only as serve points.",
     "Only tracked players are stored, so an untracked opponent leaves a match missing.",
     "Completed includes retirements and walkovers, which may never get a box score.",
 )
@@ -32,6 +33,7 @@ def _check_json(check: TourSourceCheck) -> dict[str, object]:
         "tour": check.tour, "verdict": check.verdict, "eligible": check.eligible, "returned": check.returned,
         "lookup_failures": check.lookup_failures, "refused": dict(sorted(check.refused.items())),
         "both_sources": check.both_sources, "precedence_failures": check.precedence_failures,
+        "proven": check.proven,
     }
 
 
@@ -63,10 +65,11 @@ def _check_lines(checks: Sequence[TourSourceCheck], several_rows: int) -> list[s
     return [
         "", f"Source check: {overall_verdict(checks)}",
         *_table([["Tour", "Verdict", "Eligible", "Returned", "Lookup failures", "Join refused", "Both sources",
-                  "Precedence failures"], *(
-            [c.tour, overall_verdict(checks) if c is total else c.verdict, str(c.eligible), str(c.returned), str(c.lookup_failures),
+                  "Precedence failures", "Both proven"], *(
+            [c.tour, overall_verdict(checks) if c is total else c.verdict, str(c.eligible), str(c.returned),
+             str(c.lookup_failures),
              ", ".join(f"{reason} {n}" for reason, n in sorted(c.refused.items())) or "0",
-             str(c.both_sources), str(c.precedence_failures)] for c in (*checks, total))]),
+             str(c.both_sources), str(c.precedence_failures), str(c.proven)] for c in (*checks, total))]),
         f"Players not judged, several rows could be theirs: {several_rows}",
     ]
 

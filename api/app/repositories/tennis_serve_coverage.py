@@ -14,15 +14,19 @@ from app.core.tennismylife import ServePoints
 async def get_serve_box_scores(
     db: AsyncSession, player_ids: Sequence[int], first_day: date, last_day: date,
 ) -> list[ServeBoxRow]:
-    """Box scores that carry stats, as the tennis coverage report counts them."""
+    """Box scores the tennis coverage report counts, and every TennisMyLife row.
+
+    The research lookup joins over all of those rows, so the report has to see them too.
+    """
     rows = await db.execute(
         text("""
             SELECT id, player_id, source, match_date, opponent_name, fetched_at,
+                   (aces IS NOT NULL OR double_faults IS NOT NULL) AS has_stats,
                    service_points, first_serves_in, first_serve_points_won, second_serve_points_won
             FROM player_match_stats
             WHERE player_id = ANY(CAST(:ids AS bigint[]))
               AND match_date BETWEEN :first_day AND :last_day
-              AND (aces IS NOT NULL OR double_faults IS NOT NULL)
+              AND (source = 'tennismylife' OR aces IS NOT NULL OR double_faults IS NOT NULL)
             ORDER BY id
         """),
         {"ids": list(player_ids), "first_day": first_day, "last_day": last_day},
@@ -33,6 +37,7 @@ async def get_serve_box_scores(
             ServePoints(r["service_points"], r["first_serves_in"],
                         r["first_serve_points_won"], r["second_serve_points_won"])
             if r["service_points"] is not None else None,
+            r["has_stats"],
         )
         for r in rows.mappings().all()
     ]

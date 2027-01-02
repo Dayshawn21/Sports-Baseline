@@ -18,7 +18,7 @@ from app.core.tennis_coverage import (
     finished_by_pair, group_copies, match_box_scores, only_box_score, player_box_score,
     window_groups,
 )
-from app.core.tennismylife import ServePoints
+from app.core.tennismylife import ServePoints, StoredServePoints
 
 Pair = tuple[int, int]
 Verdict = Literal["PASS", "FAIL", "INSUFFICIENT EVIDENCE"]
@@ -36,10 +36,12 @@ NO_WINNER = "match has no stored winner"
 
 @dataclass(frozen=True)
 class ServeBoxRow(BoxScoreRow):
-    """A box score with aces or double faults, and its serve points when stored."""
+    """A stored box score, and its serve points when stored."""
 
     stats_id: int
     serve: ServePoints | None
+    has_stats: bool = True
+    """Aces or double faults are stored: the tennis coverage report's test for a box score."""
 
 
 @dataclass(frozen=True)
@@ -93,10 +95,11 @@ def build_serve_report(
     kept, exclusions = window_groups(groups, window, cutoff)
     finished = finished_by_pair(groups)
     sources = {
-        ANY_SOURCE: _by_player(rows),
-        TML_BOX_SCORE: _by_player([row for row in rows if row.source == TENNISMYLIFE]),
+        ANY_SOURCE: _by_player([row for row in rows if row.has_stats]),
+        TML_BOX_SCORE: _by_player([row for row in rows if row.has_stats and row.source == TENNISMYLIFE]),
         SERVE_POINTS: _by_player([row for row in rows if row.source == TENNISMYLIFE and row.serve is not None]),
     }
+    tennismylife = _by_player([row for row in rows if row.source == TENNISMYLIFE])
     tours = {name: TourServeCoverage(name) for name in (*TOURS, UNCLASSIFIED)}
     eligible: list[EligibleServe] = []
     several_rows = 0
@@ -106,7 +109,7 @@ def build_serve_report(
         rivals = [other for other in finished[group.pair] if other is not group]
         for stage, by_player in sources.items():
             tours[name].stages[stage].add(match_box_scores(group, by_player, rivals, cutoff))
-        proven, unclear = _eligible(group, name, sources[TML_BOX_SCORE], rivals, cutoff)
+        proven, unclear = _eligible(group, name, tennismylife, rivals, cutoff)
         eligible.extend(proven)
         several_rows += unclear
     shown = [tours[name] for name in TOURS]
@@ -159,6 +162,8 @@ class TourSourceCheck:
     refused: Counter[str] = field(default_factory=Counter)
     both_sources: int = 0
     precedence_failures: int = 0
+    proven: int = 0
+    """Player-matches where the lookup and the shared join were both right, which a pass needs."""
 
     def merge(self, other: TourSourceCheck) -> None:
         self.eligible += other.eligible
@@ -167,16 +172,17 @@ class TourSourceCheck:
         self.refused.update(other.refused)
         self.both_sources += other.both_sources
         self.precedence_failures += other.precedence_failures
+        self.proven += other.proven
 
     @property
     def verdict(self) -> Verdict:
         if self.lookup_failures or self.precedence_failures:
             return "FAIL"
-        return "PASS" if self.returned and self.both_sources else "INSUFFICIENT EVIDENCE"
+        return "PASS" if self.proven else "INSUFFICIENT EVIDENCE"
 
 
 def check_sources(
-    eligible: Sequence[EligibleServe], looked_up: Mapping[Pair, ServePoints], joins: Mapping[Pair, SourceJoins],
+    eligible: Sequence[EligibleServe], looked_up: Mapping[Pair, StoredServePoints], joins: Mapping[Pair, SourceJoins],
 ) -> list[TourSourceCheck]:
     """Every stored serve point must come back from the lookup, unless the shared join itself refuses the row."""
     checks: dict[str, TourSourceCheck] = {}
@@ -185,9 +191,10 @@ def check_sources(
         check.eligible += 1
         join = joins.get(item.pair)
         returned = looked_up.get(item.pair)
+        right = returned is not None and _is_expected(returned, item)
         if returned is not None:
-            check.returned += returned == item.serve
-            check.lookup_failures += returned != item.serve
+            check.returned += right
+            check.lookup_failures += not right
         elif join is None:
             check.refused[NO_WINNER] += 1
         elif join.tennismylife.candidate is None:
@@ -196,9 +203,16 @@ def check_sources(
             check.lookup_failures += 1
         if join is not None and _has_stats(join.tennisabstract):
             check.both_sources += 1
-            shared = join.shared.candidate
-            check.precedence_failures += shared is None or shared.source != TENNISABSTRACT
+            preferred = join.shared.candidate == join.tennisabstract.candidate
+            check.precedence_failures += not preferred
+            check.proven += right and preferred
     return [checks[name] for name in (*TOURS, UNCLASSIFIED) if name in checks]
+
+
+def _is_expected(returned: StoredServePoints, item: EligibleServe) -> bool:
+    """The values, the source and the stored row all have to match, not the values alone."""
+    return (returned.source == TENNISMYLIFE and returned.points == item.serve
+            and item.stats_id in (returned.stats_id, *returned.copies))
 
 
 def _has_stats(join: JoinResult) -> bool:

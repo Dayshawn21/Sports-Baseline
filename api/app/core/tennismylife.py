@@ -29,6 +29,17 @@ class ServePoints:
 
 
 @dataclass(frozen=True)
+class StoredServePoints:
+    """Serve points as the research lookup returns them, with the row they came from."""
+
+    stats_id: int
+    points: ServePoints
+    source: str
+    copies: tuple[int, ...] = ()
+    """Every stored copy of the same box score holding these values, `stats_id` included."""
+
+
+@dataclass(frozen=True)
 class TmlBoxScore:
     player_name: str
     tour: str
@@ -77,6 +88,10 @@ def _optional_int(value: str | None) -> int | None:
         return None
 
 
+# The SMALLINT limit. One larger value would abort the whole load.
+MAX_SERVE_POINTS = 32767
+
+
 def _serve_points(row: Mapping[str, str | None], side: str) -> ServePoints | None:
     total, first_in, first_won, second_won = (
         _optional_int(row.get(f"{side}_{field}")) for field in ("svpt", "1stIn", "1stWon", "2ndWon")
@@ -84,7 +99,9 @@ def _serve_points(row: Mapping[str, str | None], side: str) -> ServePoints | Non
     if total is None or first_in is None or first_won is None or second_won is None:
         return None
     # The source writes 0 serve points for a match it did not record, even beside real aces.
-    if total == 0 or first_in > total or first_won > first_in or second_won > total - first_in:
+    if not 0 < total <= MAX_SERVE_POINTS:
+        return None
+    if first_in > total or first_won > first_in or second_won > total - first_in:
         return None
     return ServePoints(total, first_in, first_won, second_won)
 

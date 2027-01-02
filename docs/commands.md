@@ -133,14 +133,16 @@ per command; read this file before running, scheduling or changing one.
   also fails the run, after the readable files are stored
   - **Serve points (80, migration `0063`):** serve points, first serves in, and points won on
     first and second serve are stored together or left empty, never as zero. A
-    total of 0 in the source means not recorded. A file without those columns
+    total of 0 in the source means not recorded, and one above 32,767 would not
+    fit the column, so both are stored empty. A file without those columns
     only warns, because a failed run also blocks the candidate ELO.
   - `--until` is the last tournament start date, included, with no end by default:
     qualifying is played before its event's start date. Each file's SHA-256 is
     logged, so two runs can be shown to have read the same files.
   - Read serve points only through `get_serve_points` in
     `app/repositories/player_match_stats.py`. The shared join prefers the
-    TennisAbstract row, which has none.
+    TennisAbstract row, which has none. Stored copies of one box score that
+    disagree on serve points return nothing.
 - Candidate tennis ELO: `python -m app.ingest.tennis_elo` (dry run by
   default; `--write` stores an isolated, immutable current-UTC-day roster;
   `--manifest <path>` reuses reviewed cached inputs). Runs after the 11:00 UTC
@@ -350,7 +352,8 @@ per command; read this file before running, scheduling or changing one.
     only. Every stored serve point that links by name and date must come back from
     `get_serve_points`, unless the shared join refuses the row (counted by
     reason), and the shared join must still return TennisAbstract where it has
-    stats. Any miss is `FAIL`. No match to judge, or a tour whose eligible rows
+    stats. The row and source are checked, not only the values. Any miss is
+    `FAIL`. A pass needs at least one player-match that proves both. None, or a tour whose eligible rows
     were all refused, is `INSUFFICIENT EVIDENCE`. Both exit 1. Players with
     several rows that could be theirs are counted as not judged.
   - **After a `--since` reload** every refreshed box score has a new `fetched_at`,

@@ -19,7 +19,7 @@ from app.backtest.tennis_prop_check import to_frozen_lines
 from app.core.tennis_coverage import Window
 from app.core.tennis_prop_adoption import to_payload
 from app.core.tennis_prop_check import check
-from app.core.tennis_serve_coverage import SERVE_POINTS, total_check
+from app.core.tennis_serve_coverage import SERVE_POINTS, TML_BOX_SCORE, total_check
 from app.core.tennismylife import ServePoints
 from app.ingest.tennis_serve_coverage import Options, load
 from app.ingest.tennismylife import Counts, SourceFile, collect_rows
@@ -121,6 +121,42 @@ async def test_an_older_copy_without_serve_points_does_not_hide_them(db: AsyncSe
     await _load_file(db, good.replace("2026-1,", "2026-old,").replace("60,40,30,12", ",,,"))
     await _load_file(db, good)
     assert (await get_serve_points(db, [(ana, match_id)]))[(ana, match_id)].points == ServePoints(60, 40, 30, 12)
+
+
+@pytest.mark.parametrize("other_name", ["Bea Two", "B. Two"])
+@pytest.mark.parametrize("totals", [("60", "70"), ("70", "60")])
+async def test_copies_that_disagree_on_serve_points_return_nothing(
+    db: AsyncSession, totals: tuple[str, str], other_name: str,
+) -> None:
+    ana, _, match_id = await _both_sources(db)
+    good = _file(("Ana One", "Bea Two", "R32"))
+    for event, name, total in zip(("2026-1,", "2026-2,"), ("Bea Two", other_name), totals, strict=True):
+        await _load_file(db, good.replace("2026-1,", event).replace("60,40,30,12", f"{total},40,30,12"))
+        await db.execute(text("UPDATE player_match_stats SET opponent_name = :name WHERE service_points = :total"),
+                         {"name": name, "total": int(total)})
+    assert await get_serve_points(db, [(ana, match_id)]) == {}
+
+
+async def test_copies_that_agree_on_serve_points_return_them(db: AsyncSession) -> None:
+    ana, _, match_id = await _both_sources(db)
+    good = _file(("Ana One", "Bea Two", "R32"))
+    await _load_file(db, good)
+    await _load_file(db, good.replace("2026-1,", "2026-2,"))
+    assert (await get_serve_points(db, [(ana, match_id)]))[(ana, match_id)].points == ServePoints(60, 40, 30, 12)
+
+
+async def test_serve_points_without_aces_or_double_faults_are_reported_and_checked(db: AsyncSession) -> None:
+    ana, bea, match_id = await _both_sources(db)
+    good = _file(("Ana One", "Bea Two", "R32"))
+    await _load_file(db, good.replace(",9,1,10,", ",,,10,").replace(",2,1,10,", ",,,10,"))
+    await _stamp_boxes(db)
+    assert set(await get_serve_points(db, [(ana, match_id), (bea, match_id)])) == {(ana, match_id), (bea, match_id)}
+    loaded = await load(db, OPTIONS)
+    stages = loaded.report.tours[0].stages
+    assert stages[SERVE_POINTS].counts == {"covered": 1}
+    # The box-score rows keep the coverage report's rule: aces or double faults.
+    assert stages[TML_BOX_SCORE].counts == {"missing": 1}
+    assert total_check(loaded.checks or []).eligible == 2 and loaded.passed
 
 
 async def test_another_meetings_serve_points_are_never_borrowed(db: AsyncSession) -> None:

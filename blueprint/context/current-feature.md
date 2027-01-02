@@ -2,7 +2,7 @@
 
 **From build-plan:** feature 80
 **Build attempt:** 1
-**Status:** built and verified locally, uncommitted; real-data checks not run
+**Status:** in review on PR 152, C1 to C4 fixed locally; real-data checks not run
 **Branch:** feature/tennis-serve-point-storage
 
 Build-plan line, added under 79:
@@ -102,7 +102,7 @@ shared database read without its own yes.
 | `second_serve_points_won` | `2ndWon` |
 
 **Missing stays empty.** The four are stored together or all left empty. They are empty when any is blank
-or not a whole number, when `svpt` is 0, or when they cannot be true (`1stIn` above `svpt`, `1stWon` above
+or not a whole number, when `svpt` is 0 or above 32,767 (the column's limit), or when they cannot be true (`1stIn` above `svpt`, `1stWon` above
 `1stIn`, or `2ndWon` above `svpt - 1stIn`). A 0 in the other three is a real count. The rest of the box
 score is stored as it is today, and serve points alone never create a row.
 
@@ -119,7 +119,7 @@ reload touches a fixed period that the report can cover exactly.
 with the four values, `stats_id` and `source='tennismylife'` for each pair it can prove. It calls
 `get_box_score_candidates(sources=("tennismylife",))` and the unchanged `join_box_score`, then reads the
 columns by row ID. When the joined row has none, an otherwise identical stored copy may supply them: one
-match can sit under two source keys. TennisAbstract rows never enter it, so they cannot hide the serve points. A pair that
+match can sit under two source keys. Copies that disagree return nothing. TennisAbstract rows never enter it, so they cannot hide the serve points. A pair that
 does not join, or has none, is left out.
 
 **Coverage command** (read-only transaction, same cutoff rules as item 79):
@@ -144,8 +144,10 @@ does not join, or has none, is left out.
   - **Precedence:** of those, where TennisAbstract also links with aces or double faults, the shared join must
     never return the TennisMyLife row.
   - **Not judged:** a player with several TennisMyLife rows that could be theirs is counted, not judged.
-  - **Verdict:** `FAIL` on any violation. `INSUFFICIENT EVIDENCE` when either check has no player-match to
-    judge, or when every eligible row of a tour was refused. Both exit 1. Only `PASS` exits 0.
+  - **Box score** keeps item 79's rule (aces or double faults). A row with serve points and neither still
+    counts as serve points and is still checked.
+  - **Verdict:** `FAIL` on any violation, including a right value from the wrong row or source.
+    `INSUFFICIENT EVIDENCE` when no single player-match proves both checks, or when every eligible row of a tour was refused. Both exit 1. Only `PASS` exits 0.
 
 ## Acceptance checks (section 3)
 
@@ -189,7 +191,7 @@ Undo: `downgrade -1` drops only the four columns. It does not undo rows the relo
 - SQL tests use a throwaway `pgvector/pgvector:pg17` container on 127.0.0.1 through `TEST_DATABASE_URL`.
 - `DATABASE_URL` stays a dummy local address in this worktree, so no test can reach the shared database.
 - **Local results, 2027-01-01:** the full Verify command's parts all pass, run side by side: web lint,
-  docs lint, typecheck, build, 2,258 web tests, API lint and 8,647 API tests. All 491 Postgres tests pass on
+  docs lint, typecheck, build, 2,258 web tests, API lint and 8,655 API tests. All 497 Postgres tests pass on
   the throwaway database. Migration `0063` upgraded, downgraded and upgraded there.
 - The reload test was shown to fail when grading is made to read TennisMyLife, and when the load is made
   to change rolling stats.

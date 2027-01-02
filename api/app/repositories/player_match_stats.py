@@ -14,8 +14,9 @@ from app.core.box_score_join import (
     JoinResult,
     join_box_score,
     winner_first,
+    _facts,
 )
-from app.core.tennismylife import ServePoints
+from app.core.tennismylife import ServePoints, StoredServePoints
 
 
 @dataclass(frozen=True)
@@ -211,13 +212,6 @@ async def get_box_score_candidates(
     return group_candidate_rows([dict(r) for r in rows.mappings().all()])
 
 
-@dataclass(frozen=True)
-class StoredServePoints:
-    stats_id: int
-    points: ServePoints
-    source: str
-
-
 async def get_serve_points(
     db: AsyncSession, pairs: list[tuple[int, int]],
 ) -> dict[tuple[int, int], StoredServePoints]:
@@ -225,6 +219,7 @@ async def get_serve_points(
 
     Kept apart from the shared join, which prefers the TennisAbstract row and would hide them.
     A pair without a proven box score, or whose box score has no serve points, is left out.
+    So is one whose stored copies disagree: nothing says which copy is right.
     """
     contexts = await get_box_score_candidates(db, pairs, sources=("tennismylife",))
     joined = {pair: copies for pair, context in contexts.items() if (copies := _joined_copies(context))}
@@ -239,22 +234,31 @@ async def get_serve_points(
         {"ids": sorted({stats_id for copies in joined.values() for stats_id in copies})},
     )
     stored = {
-        r["id"]: StoredServePoints(r["id"], ServePoints(
+        r["id"]: (r["source"], ServePoints(
             r["service_points"], r["first_serves_in"], r["first_serve_points_won"], r["second_serve_points_won"],
-        ), r["source"])
+        ))
         for r in rows.mappings().all()
     }
-    found = {pair: next((stored[i] for i in copies if i in stored), None) for pair, copies in joined.items()}
-    return {pair: points for pair, points in found.items() if points is not None}
+    found: dict[tuple[int, int], StoredServePoints] = {}
+    for pair, copies in joined.items():
+        with_serve = [stats_id for stats_id in copies if stats_id in stored]
+        if len({stored[stats_id][1] for stats_id in with_serve}) == 1:
+            source, points = stored[with_serve[0]]
+            found[pair] = StoredServePoints(with_serve[0], points, source, tuple(with_serve))
+    return found
 
 
 def _joined_copies(context: BoxScoreContext) -> list[int]:
-    """The joined row first, then stored copies of it: one box score can sit under two source keys."""
+    """The joined row first, then the rows the shared join treats as the same box score.
+
+    One match can sit under two source keys, and the two can spell the opponent differently.
+    """
     joined = context.join().candidate
     if joined is None:
         return []
     copies = [
         c.stats_id for c in context.candidates
-        if c.stats_id != joined.stats_id and replace(c, stats_id=joined.stats_id) == joined
+        if c.stats_id != joined.stats_id and _facts(c) == _facts(joined)
+        and replace(context, candidates=[c]).join().candidate is not None
     ]
     return [joined.stats_id, *sorted(copies)]

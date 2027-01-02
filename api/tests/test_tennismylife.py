@@ -205,6 +205,9 @@ def test_serve_points_are_read_for_each_side():
     {"w_1stIn": "61"},
     {"w_1stWon": "41"},
     {"w_2ndWon": "21"},
+    # One past what the SMALLINT column holds: storing it would abort the whole load.
+    {"w_svpt": "32768"},
+    {"w_svpt": "40000", "w_1stIn": "30", "w_1stWon": "20", "w_2ndWon": "10"},
 ])
 def test_unusable_serve_points_stay_empty_and_keep_the_box_score(serve):
     winner, loser = parse_rows([_serve_row(**serve)], "ATP")
@@ -216,6 +219,11 @@ def test_unusable_serve_points_stay_empty_and_keep_the_box_score(serve):
 def test_a_real_zero_beside_recorded_serve_points_is_kept():
     winner, _ = parse_rows([_serve_row(w_svpt="4", w_1stIn="2", w_1stWon="0", w_2ndWon="0")], "ATP")
     assert winner.serve == ServePoints(4, 2, 0, 0)
+
+
+def test_the_largest_storable_serve_total_is_kept():
+    winner, _ = parse_rows([_serve_row(w_svpt="32767")], "ATP")
+    assert winner.serve == ServePoints(32767, 40, 30, 12)
 
 
 def test_serve_points_alone_do_not_create_a_box_score():
