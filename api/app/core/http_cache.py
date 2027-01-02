@@ -12,7 +12,7 @@ PUBLIC_PREFIXES = ("/tennis/", "/nfl/", "/nba/", "/nhl/", "/soccer/")
 CREDENTIAL_HEADERS = ("x-api-key", "authorization")
 # Responses that can carry a validated pick. It ends when play starts, which an HTTP cache cannot know.
 PICK_PATHS = re.compile(
-    r"/tennis/props/(prizepicks(/audit)?|dk)"
+    r"/tennis/props/(board|prizepicks(/audit)?|dk)"
     r"|/nhl/props(/validated)?"
     r"|/nhl/games/[^/]+/line-only-props"
     r"|/nhl/players/[^/]+/props"

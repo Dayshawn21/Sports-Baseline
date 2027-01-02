@@ -19,6 +19,11 @@ export function compareBoardRows(left: SortableBoardRow, right: SortableBoardRow
     || left.row.playerId - right.row.playerId
 }
 
+/** A player with only alternate lines has no line to compare, so those rows follow every standard one. */
+export function compareStandardFirst(left: boolean, right: boolean): number {
+  return Number(right) - Number(left)
+}
+
 export function propBoardPath(sport: 'nba' | 'nhl', date: string | null, market: string): string | null {
   if (date === null) return null
   return `/${sport}/props?${new URLSearchParams({ date, market })}`

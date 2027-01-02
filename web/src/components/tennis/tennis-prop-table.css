@@ -11,14 +11,6 @@
   font-size: 13px;
 }
 
-.tennis-prop-availability {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2) var(--space-4);
-  margin-bottom: var(--space-3);
-}
-.tennis-prop-availability p { margin: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .tennis-prop-text-action {
   padding: 4px 0;
   border: 0;

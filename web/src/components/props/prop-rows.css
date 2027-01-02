@@ -339,9 +339,14 @@
 
 .market-chips {
   display: flex;
-  flex-wrap: wrap;
   gap: 6px;
   margin-top: var(--space-4);
+  padding: 3px 24px 6px 3px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-card) transparent;
+  /* The fade says there are more markets to the right. */
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
 }
 
 .market-chips button {
@@ -478,15 +483,7 @@
 }
 
 @media (max-width: 900px) {
-  .market-chips {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-right: 24px;
-    padding-bottom: 2px;
-    scrollbar-width: none;
-    /* The fade says there are more markets to the right. */
-    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-  }
+  .market-chips { scrollbar-width: none; }
 
   .market-chips button {
     height: 40px;

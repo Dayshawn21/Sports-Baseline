@@ -3,7 +3,7 @@ import { NBA_LINE_ONLY_MARKETS, nbaLineOnlyGroups, type NbaLineOnlyRow } from '~
 import { nbaPropGroups, type NbaPropCard } from '~/utils/nbaProps'
 import { LOCAL_TZ, tzLabelAt } from '~/utils/format'
 import { gameState } from '~/utils/gameState'
-import { boardStartTime, compareBoardRows, propBoardPath } from '~/utils/propBoardRows'
+import { boardStartTime, compareBoardRows, compareStandardFirst, propBoardPath } from '~/utils/propBoardRows'
 
 export type NbaBoardGameContext = Omit<NbaPropBoardGame, 'lines' | 'lineOnlyLines'>
 
@@ -41,8 +41,12 @@ export function nbaBoardGameLabels(game: NbaBoardGameContext, now: Date): { tip:
   return { tip, status: phase === 'upcoming' ? null : label }
 }
 
+function hasStandard({ row }: NbaBoardRow): boolean {
+  return row.rungs.some(rung => rung.oddsType === 'standard')
+}
+
 function compareRows(left: NbaBoardRow, right: NbaBoardRow): number {
-  return compareBoardRows(left, right) || left.kind.localeCompare(right.kind)
+  return compareStandardFirst(hasStandard(left), hasStandard(right)) || compareBoardRows(left, right) || left.kind.localeCompare(right.kind)
 }
 
 /** Group within each game so a player's lines from different games never merge. */

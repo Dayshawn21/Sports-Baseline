@@ -1,6 +1,6 @@
 import type { NhlAdoptedPick, NhlLineOnlyLine, NhlLineOnlyMarket, NhlPropBoardGame } from '~/types/nhl'
 import { gameState } from '~/utils/gameState'
-import { boardStartTime, compareBoardRows, propBoardPath } from '~/utils/propBoardRows'
+import { boardStartTime, compareBoardRows, compareStandardFirst, propBoardPath } from '~/utils/propBoardRows'
 import { NHL_LINE_ONLY_MARKETS, nhlPropListGroups, type NhlPropListRow } from '~/utils/nhlLineOnly'
 
 export type NhlBoardGameContext = Omit<NhlPropBoardGame, 'lines' | 'adoptedPicks'>
@@ -57,12 +57,14 @@ export function nhlPicksByRow(game: Pick<NhlPropBoardGame, 'startUtc' | 'lines' 
 }
 
 function compareNhlRows(left: NhlBoardRow, right: NhlBoardRow): number {
-  return (right.picks[0]?.margin ?? 0) - (left.picks[0]?.margin ?? 0) || compareBoardRows(left, right)
+  return (right.picks[0]?.margin ?? 0) - (left.picks[0]?.margin ?? 0)
+    || compareStandardFirst(left.row.standard !== null, right.row.standard !== null)
+    || compareBoardRows(left, right)
 }
 
 /**
  * Every NHL market, empty ones included. Rows with an adopted pick lead by margin until puck drop; the rest
- * follow puck drop then player. A player's lines never merge across games.
+ * put standard lines first, then follow puck drop and player. A player's lines never merge across games.
  */
 export function nhlPropBoard(games: readonly NhlPropBoardGame[], now: number): NhlBoardMarket[] {
   const rowsByMarket = new Map<NhlLineOnlyMarket, NhlBoardRow[]>(NHL_LINE_ONLY_MARKETS.map(market => [market, []]))

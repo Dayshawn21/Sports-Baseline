@@ -30,8 +30,8 @@ describe('tennis signal colors', () => {
     ])
   })
 
-  it('red and amber never color a pick, EV or tier; amber stays on two warning notices', () => {
+  it('red and amber never color a pick, EV or tier; amber stays on the match warning', () => {
     expect(selectorsUsing('--negative')).toEqual([])
-    expect(selectorsUsing('--caution')).toEqual(['.tennis-match-explain.is-warning strong', '.tennis-prop-notice'])
+    expect(selectorsUsing('--caution')).toEqual(['.tennis-match-explain.is-warning strong'])
   })
 })

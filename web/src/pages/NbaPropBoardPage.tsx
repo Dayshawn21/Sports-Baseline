@@ -4,7 +4,6 @@ import { TZ_LABEL } from '~/utils/format'
 import { rungBoardLines } from '~/utils/watchlist'
 import { useSearchParams } from 'react-router-dom'
 import NbaPropBoardMarket from '~/components/nba/NbaPropBoardMarket'
-import { NbaSlateDigest } from '~/components/nba/NbaSlateDigest'
 import { MarketChips } from '~/components/props/MarketChips'
 import BoardFilterBar from '~/components/shared/BoardFilterBar'
 import BoardLegend from '~/components/shared/BoardLegend'
@@ -13,11 +12,11 @@ import ErrorState from '~/components/shared/ErrorState'
 import TableSkeleton from '~/components/shared/TableSkeleton'
 import PageHead from '~/components/shared/PageHead'
 import { useBoardFilters } from '~/hooks/useBoardFilters'
-import { useNbaModelRanking, useNbaPropBoard, useNbaSlateGaps } from '~/hooks/useNba'
+import { useNbaModelRanking, useNbaPropBoard } from '~/hooks/useNba'
 import { rankingBoardRecord, recordStatus } from '~/utils/boardRecord'
 import { nbaMarketLabel } from '~/utils/nbaLineOnly'
 import { nbaBoardMarket, nbaBoardPath, nbaPropBoard } from '~/utils/nbaPropBoard'
-import { nbaSlateDigest, parseSlateDate, slateDateLabel } from '~/utils/nbaSlate'
+import { parseSlateDate, slateDateLabel } from '~/utils/nbaSlate'
 import { countPart } from '~/utils/slatePeriod'
 import { boardPlayerOptions, filterBoardMarkets, isFiltering, visibleMarket } from '~/utils/propFilters'
 import { ROW_STEP, withRowLimit } from '~/utils/rowLimit'
@@ -40,9 +39,6 @@ export default function NbaPropBoardPage() {
   const group = filtered.find(item => item.market === shownMarket)!
   const rowCount = groups.reduce((sum, item) => sum + item.rows.length, 0)
   const filteredCount = filtered.reduce((sum, item) => sum + item.rows.length, 0)
-  // The slate's own digest request, so both strips always agree.
-  const gaps = useNbaSlateGaps(board.data?.date ?? null)
-  const digest = useMemo(() => nbaSlateDigest(gaps.data?.items ?? []), [gaps.data])
   const ranking = useNbaModelRanking()
   const record = rankingBoardRecord('nba', ranking.data, recordStatus(ranking))
   if (board.isLoading) return <div className="page-shell nfl-slate nba-prop-board"><div className="page-container is-wide">
@@ -61,11 +57,10 @@ export default function NbaPropBoardPage() {
     <PageHead title="NBA props" meta={`${slateDateLabel(date)} · ${countPart(gameCount, 'game')}`}
       period={{ label: 'Prop board date', previous: nbaBoardPath(previousDate, market), next: nbaBoardPath(nextDate, market) }} />
     <BoardRecordStrip record={record} />
-    <NbaSlateDigest items={digest} />
     <MarketChips chips={filtered.map(item => ({ value: item.market, label: nbaMarketLabel(item.market), count: item.rows.length }))}
       selected={shownMarket} onSelect={selectMarket} />
     {rowCount > 0 && <BoardFilterBar games={board.data.games} teams={teams} playerNames={players} filter={filter} onPlayers={onPlayers} onTeam={onTeam} onGames={onGames} />}
-    <BoardLegend>The strip above lists the day's largest gaps; rows below follow tip time, then player name, and are not ranked. Gaps are projection minus line; P(over) is served for eligible assists lines. Dates follow the Eastern game calendar; tip times are {TZ_LABEL}.</BoardLegend>
+    <BoardLegend>Players with a standard line come first, then rows follow tip time and player name; they are not ranked. Gaps are projection minus line; P(over) is served for eligible assists lines. Dates follow the Eastern game calendar; tip times are {TZ_LABEL}.</BoardLegend>
     <div className="board-watch">
       <div>
         {gameCount === 0 ? <div className="nfl-empty">No NBA games on this date.</div>

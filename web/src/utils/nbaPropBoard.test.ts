@@ -71,6 +71,14 @@ describe('nbaPropBoard', () => {
     ])
   })
 
+  it('puts players with a standard line ahead of ladder-only players, even in a later game', () => {
+    const input = [
+      game({ lines: [line({ playerId: 1, playerName: 'Aaron', oddsType: 'demon' })], lineOnlyLines: [other({ playerId: 2, playerName: 'Abe', market: 'assists', oddsType: 'goblin' })] }),
+      game({ gameId: 2, startUtc: '2026-10-22T02:00:00Z', lines: [line({ playerId: 3, playerName: 'Zed' })] }),
+    ]
+    expect(rows(input).map(row => row.row.playerName)).toEqual(['Zed', 'Aaron', 'Abe'])
+  })
+
   it('never uses gap or probability to order rows', () => {
     const input = [game({ lines: [line({ playerName: 'Zed', playerId: 2 }), line({ playerName: 'Aaron' })] })]
     const before = rows(input).map(row => row.key)

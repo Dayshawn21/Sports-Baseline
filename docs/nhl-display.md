@@ -31,8 +31,8 @@ The SPA uses hash routes:
   own P(over) and margin in green.
 - `/#/nhl/props?date=2026-10-24&market=points`: the Props view, one date's stored
   PrizePicks lines for one market with the reference projection, gap and P(over).
-  Rows with a validated pick lead by margin until puck drop; the rest follow puck
-  drop then player and are not ranked.
+  Rows with a validated pick lead by margin until puck drop; players with
+  a standard line come next, then rows follow puck drop and player, unranked.
 - `/#/how-it-works`: NHL coverage and limitations alongside the other sports.
 
 Run the API and web dev commands in `AGENTS.md`. The usual web origin is

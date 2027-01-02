@@ -10,11 +10,11 @@ import { useDKProps, usePrizePicksProps } from '~/hooks/useProps'
 import { usePlayerMatches } from '~/hooks/useTennisPlayer'
 import { useTennisToday } from '~/hooks/useTennisToday'
 import {
-  FORM_PARAM, MARKET_PARAM, MATCH_PARAM, PROP_PARAM, formShortNote, formWindowOptions, formWindowSample, matchOptions, parseTennisFormWindow, playerMarketTabs, resolveFormWindow, tennisFormSample, tennisFormTitle, tennisTabSearch,
+  FORM_PARAM, MARKET_PARAM, MATCH_PARAM, PROP_PARAM, formShortNote, formWindowOptions, formWindowSample, matchOptions, parseTennisFormWindow, playerBoardTabs, resolveFormWindow, tennisFormSample, tennisFormTitle, tennisTabSearch,
   type FormWindowOption, type PlayerMatchOption, type TennisFormWindow,
 } from '~/utils/tennisPlayerProps'
 import { playerPropsState, playerTabSearch } from '~/utils/tennisPlayerView'
-import { buildTennisPropBoard, lineNumber, marketLabel, marketTitle, moneylineBoardRows, winASetBoardRows, type TennisBoardLine } from '~/utils/tennisPropBoard'
+import { lineNumber, marketLabel, marketTitle, moneylineBoardRows, winASetBoardRows, type TennisBoardLine } from '~/utils/tennisPropBoard'
 import { formBarLabel } from '~/utils/nflFormWindow'
 import { recentStatBars } from '~/utils/tennisPropCards'
 import '~/pages/tennis-prop-board.css'
@@ -77,7 +77,7 @@ function useBoardTabs(playerId: number, playerName: string) {
       ...moneylineBoardRows(matches ?? []),
       ...winASetBoardRows(bestPicks.data?.matches ?? []),
     ]
-    return playerMarketTabs(buildTennisPropBoard(props, matches ?? [], 'all'), playerId, playerName)
+    return playerBoardTabs(props, matches ?? [], playerId, playerName)
   }, [prizePicks.data, draftKings.data, matches, bestPicks.data, playerId, playerName])
   return {
     tabs,

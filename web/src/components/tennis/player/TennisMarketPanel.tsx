@@ -6,7 +6,7 @@ import { PlayerLinesTable, type PlayerLinesRow } from '~/components/shared/Playe
 import { PlayerProjectionHero } from '~/components/shared/PlayerProjectionHero'
 import { propMatchPath } from '~/utils/tennisMatchView'
 import { tennisMarketHero } from '~/utils/tennisPlayerProps'
-import { marketTitle, payoutTier, signalSummary, type TennisBoardLine } from '~/utils/tennisPropBoard'
+import { isTennisRateable, marketTitle, payoutTier, signalSummary, type TennisBoardLine } from '~/utils/tennisPropBoard'
 import { pickClass, propCard } from '~/utils/tennisPropCards'
 
 interface LineRow { row: TennisBoardLine, review: boolean }
@@ -17,7 +17,7 @@ function linesRow({ row, review }: LineRow, selectedId: string | null): PlayerLi
     key: card.key,
     propId: row.id,
     type: card.payoutTier ?? card.source,
-    typeNote: [card.adopted && 'Validated', review && 'review'].filter(Boolean).join(' · ') || undefined,
+    typeNote: [card.adopted && 'Validated', review && !isTennisRateable(row) && 'review'].filter(Boolean).join(' · ') || undefined,
     line: card.valueText,
     gap: card.gapText ?? '--',
     selected: String(row.id) === selectedId,

@@ -6,23 +6,26 @@ import { ALL, type BoardFilter } from '~/utils/propFilters'
 
 interface Props {
   games: ReadonlyArray<{ gameId: number, awayTeam: string, homeTeam: string }>
-  teams: string[]
+  /** Left out on a board without teams. */
+  teams?: string[]
   playerNames: string[]
   filter: BoardFilter
   onPlayers: (players: string[]) => void
   onTeam: (team: string) => void
   onGames: (games: string[]) => void
+  /** Tennis: the two names are players, so the picker reads "A vs B". */
+  versus?: boolean
   /** A board's own extra filters, after the game picker. */
   children?: ReactNode
 }
 
-export default function BoardFilterBar({ games, teams, playerNames, filter, onPlayers, onTeam, onGames, children }: Props) {
+export default function BoardFilterBar({ games, teams, playerNames, filter, onPlayers, onTeam, onGames, versus = false, children }: Props) {
   return <section className="nfl-prop-filter-bar" aria-label="Board filters">
     <PlayerPicker options={playerNames} value={filter.players} onChange={onPlayers} />
-    <Select aria-label="Team" value={filter.team} onChange={onTeam}
-      options={[{ value: ALL, label: 'All teams' }, ...teams.map(team => ({ value: team, label: team }))]} />
-    <GamePicker value={filter.games} onChange={onGames}
-      options={games.map(game => ({ value: String(game.gameId), label: `${game.awayTeam} @ ${game.homeTeam}` }))} />
+    {teams && <Select aria-label="Team" value={filter.team} onChange={onTeam}
+      options={[{ value: ALL, label: 'All teams' }, ...teams.map(team => ({ value: team, label: team }))]} />}
+    <GamePicker noun={versus ? 'matches' : 'games'} value={filter.games} onChange={onGames}
+      options={games.map(game => ({ value: String(game.gameId), label: `${game.awayTeam} ${versus ? 'vs' : '@'} ${game.homeTeam}` }))} />
     {children}
   </section>
 }
