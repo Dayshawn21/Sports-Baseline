@@ -14,7 +14,8 @@ from typing import Literal
 from app.core.box_score_join import WINDOW_AFTER, WINDOW_BEFORE
 from app.core.tennis_format import display_tour
 from app.core.tennis_match_repeats import StoredMatch, best_copy_ids, dropped_copies
-from app.core.tennis_odds_events import names_player
+from app.core.tennis_names import normalize_name
+from app.core.tennis_odds_events import _tokens, _without_suffix
 
 Status = Literal["covered", "missing", "unknown"]
 
@@ -36,6 +37,7 @@ RESTAMPED = "stored time was overwritten after the start"
 STARTS_DISAGREE = "stored between two feeds' start times"
 AFTER_CUTOFF = "stored time was overwritten after the cutoff"
 NO_OPPONENT = "box score has no opponent name"
+UNCLEAR_OPPONENT = "box score opponent name is unclear"
 SHARED_BOX_SCORE = "two meetings could own one box score"
 
 # A box score can belong to any match this far from its date, so the caller loads this many
@@ -92,13 +94,15 @@ class MatchInputTimes:
 
 @dataclass(frozen=True)
 class PropLineRow:
-    """One line, however often it was fetched."""
+    """One line under one source start, however often it was fetched."""
 
     match_id: int
     player_id: int
     stat_type: str
     payout: str
     line: float
+    source_start: datetime | None
+    """The start PrizePicks gave, which can be earlier than the match feed's."""
     fetched_at: datetime | None
     """Earliest time still stored. A same-day refresh moves it."""
     frozen_at: datetime | None
@@ -202,8 +206,13 @@ class MatchGroup:
     copies: tuple[MatchRow, ...]
 
     @property
+    def live(self) -> tuple[MatchRow, ...]:
+        """The copies that describe the match. A cancelled one counts only when nothing else is stored."""
+        return tuple(copy for copy in self.copies if copy.status != "cancelled") or self.copies
+
+    @property
     def main(self) -> MatchRow:
-        return self.copies[0]
+        return self.live[0]
 
     @property
     def ids(self) -> tuple[int, ...]:
@@ -211,7 +220,7 @@ class MatchGroup:
 
     @property
     def starts(self) -> list[datetime]:
-        return [copy.start_utc for copy in self.copies if copy.start_utc is not None]
+        return [copy.start_utc for copy in self.live if copy.start_utc is not None]
 
     @property
     def cancelled(self) -> bool:
@@ -300,6 +309,12 @@ def _player_stats(group: MatchGroup, inputs: CoverageInputs) -> Finding:
     return both(player(group.main.p1_id), player(group.main.p2_id))
 
 
+def _judge_line(group: MatchGroup, row: PropLineRow) -> Finding:
+    """A line is pre-match only before its own start too. Without a match start it stays undated."""
+    own = [row.source_start] if group.starts and row.source_start else []
+    return judge([*group.starts, *own], fixed=[row.frozen_at], moving=[row.fetched_at])
+
+
 def _prop_lines(group: MatchGroup, lines: Mapping[int, Sequence[PropLineRow]]) -> dict[tuple, Finding]:
     """One finding per distinct line across the match's copies."""
     by_line: dict[tuple, list[PropLineRow]] = defaultdict(list)
@@ -307,7 +322,7 @@ def _prop_lines(group: MatchGroup, lines: Mapping[int, Sequence[PropLineRow]]) -
         for row in lines.get(match_id, ()):
             by_line[(row.player_id, row.stat_type, row.payout, row.line)].append(row)
     return {
-        key: judge(group.starts, fixed=[r.frozen_at for r in rows], moving=[r.fetched_at for r in rows])
+        key: _any_line(_judge_line(group, row) for row in rows)
         for key, rows in by_line.items()
     }
 
@@ -328,6 +343,28 @@ def _pre_match(group: MatchGroup, inputs: CoverageInputs, lines: Mapping[tuple, 
     }
 
 
+def _names_opponent(stored: str, label: str) -> Literal["same", "unclear", "other"]:
+    """Whether a box score's opponent label names this player.
+
+    `names_player` matches on surname alone, which the grading join backs up with the score.
+    This report never reads a score, so the given name has to agree as well.
+    """
+    if normalize_name(stored) == normalize_name(label):
+        return "same"
+    name, other = _without_suffix(_tokens(stored)), _without_suffix(_tokens(label))
+    if not name or not other or name[-1] not in other:
+        return "other"
+    if sorted(name) == sorted(other):
+        return "same"
+    given = list(other)
+    given.remove(name[-1])
+    if len(name) > 1 and len(name[0]) > 1 and name[0] in given:
+        return "same"
+    if len(name) == 1 or not given or set(given) & set(name) or any(token[0] == name[0][0] for token in given):
+        return "unclear"
+    return "other"
+
+
 def _could_own(match: MatchRow, box_date: date) -> bool:
     return match.match_date - WINDOW_BEFORE <= box_date <= match.match_date + WINDOW_AFTER
 
@@ -337,7 +374,8 @@ def _player_box_score(
     rivals: Sequence[MatchGroup], cutoff: datetime,
 ) -> Finding:
     near = [row for row in rows if row.player_id == player_id and _could_own(group.main, row.match_date)]
-    named = [row for row in near if row.opponent_name and names_player(opponent_name, row.opponent_name)]
+    labels = [(row, _names_opponent(opponent_name, row.opponent_name)) for row in near if row.opponent_name]
+    named = [row for row, match in labels if match == "same"]
     seen = [row for row in named if row.fetched_at <= cutoff]
     if seen:
         claimants = 1 + sum(any(_could_own(rival.main, row.match_date) for row in seen) for rival in rivals)
@@ -347,6 +385,8 @@ def _player_box_score(
         return Finding("unknown", SHARED_BOX_SCORE)
     if named:
         return Finding("unknown", AFTER_CUTOFF)
+    if any(match == "unclear" for _, match in labels):
+        return Finding("unknown", UNCLEAR_OPPONENT)
     if any(not row.opponent_name for row in near):
         return Finding("unknown", NO_OPPONENT)
     return Finding("missing", NOT_STORED)
@@ -381,7 +421,7 @@ def window_groups(
 
 
 def _first_stored_after_start(group: MatchGroup) -> bool:
-    return bool(group.starts) and min(copy.created_at for copy in group.copies) >= min(group.starts)
+    return bool(group.starts) and min(copy.created_at for copy in group.live) >= min(group.starts)
 
 
 def build_report(window: Window, cutoff: datetime, inputs: CoverageInputs) -> CoverageReport:

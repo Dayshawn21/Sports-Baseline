@@ -108,23 +108,26 @@ async def get_prop_lines(
     db: AsyncSession, match_ids: Sequence[int], player_ids: Sequence[int], start: datetime, end: datetime,
     cutoff: datetime,
 ) -> list[PropLineRow]:
-    """Each distinct PrizePicks line of these matches once, with its earliest stored times.
+    """Each distinct PrizePicks line of these matches once per start PrizePicks gave it, with its
+    earliest stored times.
 
     `start` and `end` bound the matches' own starts, so an unlinked line elsewhere is never read.
     """
     rows = await db.execute(
         text("""
             WITH linked AS (
-                SELECT p.player_id, p.stat_type, p.odds_type, p.line, p.fetched_at,
+                SELECT p.player_id, p.stat_type, p.odds_type, p.line, p.start_time, p.fetched_at,
                        CASE WHEN own.id IS NOT NULL AND own.status <> 'cancelled' AND (
                                      p.start_time IS NULL OR own.start_utc IS NULL
                                      OR ABS(EXTRACT(EPOCH FROM (own.start_utc - p.start_time))) <= :gap)
                             THEN own.id ELSE nearest.id END AS match_id
                 FROM props p
                 LEFT JOIN matches own ON own.id = p.match_id AND p.player_id IN (own.p1_id, own.p2_id)
+                                     AND own.created_at <= :cutoff
                 LEFT JOIN LATERAL (
                     SELECT mm.id FROM matches mm
                     WHERE p.player_id IN (mm.p1_id, mm.p2_id) AND mm.status <> 'cancelled'
+                      AND mm.created_at <= :cutoff
                       AND mm.match_date BETWEEN (p.start_time AT TIME ZONE 'UTC')::date - 1
                                             AND (p.start_time AT TIME ZONE 'UTC')::date + 1
                       AND ABS(EXTRACT(EPOCH FROM (mm.start_utc - p.start_time))) <= :gap
@@ -136,20 +139,20 @@ async def get_prop_lines(
                        OR p.start_time BETWEEN CAST(:start AS timestamptz) - :gap * interval '1 second'
                                            AND CAST(:end AS timestamptz) + :gap * interval '1 second')
             ), sightings AS (
-                SELECT match_id, player_id, stat_type, odds_type, line,
+                SELECT match_id, player_id, stat_type, odds_type, line, start_time,
                        fetched_at, NULL::timestamptz AS frozen_at
                 FROM linked WHERE match_id = ANY(CAST(:match_ids AS bigint[]))
                 UNION ALL
-                SELECT s.match_id, s.player_id, s.stat_type, s.odds_type, s.line, NULL, s.snapshot_at
+                SELECT s.match_id, s.player_id, s.stat_type, s.odds_type, s.line, s.start_time, NULL, s.snapshot_at
                 FROM prop_projection_snapshots s
                 JOIN matches m ON m.id = s.match_id AND s.player_id IN (m.p1_id, m.p2_id)
                 WHERE s.match_id = ANY(CAST(:match_ids AS bigint[])) AND s.snapshot_at <= :cutoff
             )
             SELECT match_id, player_id, stat_type, LOWER(COALESCE(NULLIF(odds_type, ''), 'standard')) AS payout,
-                   line, MIN(fetched_at) AS fetched_at, MIN(frozen_at) AS frozen_at
+                   line, start_time AS source_start, MIN(fetched_at) AS fetched_at, MIN(frozen_at) AS frozen_at
             FROM sightings
-            GROUP BY 1, 2, 3, 4, 5
-            ORDER BY 1, 2, 3, 4, 5
+            GROUP BY 1, 2, 3, 4, 5, 6
+            ORDER BY 1, 2, 3, 4, 5, 6
         """),
         {"match_ids": list(match_ids), "player_ids": list(player_ids), "start": start, "end": end,
          "cutoff": cutoff, "gap": _LINK_GAP_SECONDS},

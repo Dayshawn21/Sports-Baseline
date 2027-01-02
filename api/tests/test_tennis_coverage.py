@@ -35,7 +35,7 @@ def match(match_id: int = 10, **fields: object) -> tc.MatchRow:
 
 
 def line(match_id: int = 10, **fields: object) -> tc.PropLineRow:
-    base = tc.PropLineRow(match_id, ANA, "Aces", "standard", 5.5, fetched_at=hours(-5), frozen_at=None)
+    base = tc.PropLineRow(match_id, ANA, "Aces", "standard", 5.5, source_start=None, fetched_at=hours(-5), frozen_at=None)
     return replace(base, **fields)
 
 
@@ -154,6 +154,25 @@ def test_lines_are_counted_once_each_and_the_match_once() -> None:
     assert finding(atp.inputs[tc.PROP_LINE]) == ("covered", None)
 
 
+def test_a_line_fetched_after_its_own_start_is_not_pre_match() -> None:
+    own_start = hours(-2)
+    between = line(source_start=own_start, fetched_at=hours(-1))
+    frozen_between = line(line=6.5, source_start=own_start, fetched_at=hours(-1), frozen_at=hours(-1))
+    frozen_before = line(line=7.5, source_start=own_start, fetched_at=hours(-1), frozen_at=hours(-3))
+    earlier_fetch = line(source_start=own_start, fetched_at=hours(-3))
+
+    assert tour(report(match(), prop_lines=[between])).prop_lines == {"unknown": 1}
+    assert tour(report(match(), prop_lines=[frozen_between])).prop_lines == {"unknown": 1}
+    assert tour(report(match(), prop_lines=[frozen_before])).prop_lines == {"covered": 1}
+    assert tour(report(match(), prop_lines=[between, earlier_fetch])).prop_lines == {"covered": 1}
+
+
+def test_a_lines_own_start_does_not_date_a_match_with_no_start() -> None:
+    result = report(match(start_utc=None), prop_lines=[line(source_start=START)])
+
+    assert finding(tour(result).inputs[tc.PROP_LINE]) == ("unknown", tc.NO_START)
+
+
 @pytest.mark.parametrize(("stored", "p1_tour", "p2_tour", "expected"), [
     ("ATP", "ATP", "ATP", "ATP"),
     ("wta", "WTA", "WTA", "WTA"),
@@ -196,6 +215,28 @@ def test_only_started_uncancelled_matches_in_the_window_are_counted() -> None:
     assert (result.exclusions.cancelled, result.exclusions.not_started_by_cutoff) == (1, 1)
 
 
+def test_a_cancelled_copy_never_moves_or_removes_a_live_match() -> None:
+    after_midnight = WINDOW.start + timedelta(hours=1)
+    live = match(11, start_utc=after_midnight, match_date=after_midnight.date())
+    # Lower id and earlier start, on the day before the window.
+    dead = match(10, start_utc=after_midnight - timedelta(hours=2), status="cancelled", tour="ITF",
+                 match_date=WINDOW.first_day - timedelta(days=1), created_at=hours(-240))
+    times = {11: tc.MatchInputTimes(odds_at=after_midnight - timedelta(hours=1))}
+
+    alone, both = report(live, times=times), report(live, dead, times=times)
+
+    for result in (alone, both):
+        assert tour(result).matches == 1
+        assert finding(tour(result).inputs[tc.LINKED_ODDS]) == ("covered", None)
+        assert result.exclusions.cancelled == 0
+
+
+def test_a_match_whose_copies_are_all_cancelled_is_one_exclusion() -> None:
+    result = report(match(10, status="cancelled"), match(11, status="cancelled", start_utc=hours(2)))
+
+    assert (tour(result).matches, result.exclusions.cancelled) == (0, 1)
+
+
 def test_box_scores_use_completed_matches_only_as_their_denominator() -> None:
     result = report(
         match(10, status="completed"),
@@ -218,6 +259,28 @@ def test_box_scores_use_completed_matches_only_as_their_denominator() -> None:
 ])
 def test_a_box_score_needs_both_players_and_the_right_opponent(rows, expected) -> None:
     assert finding(tour(report(match(status="completed"), box_scores=rows)).box_scores) == expected
+
+
+@pytest.mark.parametrize(("opponent", "expected"), [
+    ("Clara Two", ("missing", tc.NOT_STORED)),
+    ("C. Two", ("missing", tc.NOT_STORED)),
+    ("B. Two", ("unknown", tc.UNCLEAR_OPPONENT)),
+    ("Two", ("unknown", tc.UNCLEAR_OPPONENT)),
+    ("Beatriz Two", ("unknown", tc.UNCLEAR_OPPONENT)),
+    ("Two, Bea", ("covered", None)),
+    ("B\u00e9a Two Jr", ("covered", None)),
+])
+def test_a_shared_surname_is_not_the_same_opponent(opponent, expected) -> None:
+    rows = [box(ANA, opponent), box(BEA, "Ana One")]
+
+    assert finding(tour(report(match(status="completed"), box_scores=rows)).box_scores) == expected
+
+
+def test_a_shared_double_surname_is_not_proof() -> None:
+    brothers = match(status="completed", p2_name="Bea Carreno Busta")
+    rows = [box(ANA, "Jose Carreno Busta"), box(BEA, "Ana One")]
+
+    assert finding(tour(report(brothers, box_scores=rows)).box_scores) == ("unknown", tc.UNCLEAR_OPPONENT)
 
 
 def test_one_box_score_cannot_cover_two_meetings() -> None:
@@ -271,6 +334,12 @@ def test_an_empty_window_reports_zeros_and_no_percentages() -> None:
     assert body["all_tours"]["pre_match"][tc.FORECAST]["covered"] == {"count": 0, "percent": None}
     assert body["all_tours"]["largest_gap"] is None
     assert body["tours_with_largest_gaps"] == []
+
+
+def test_the_summary_never_claims_proof_the_table_denies() -> None:
+    text = out.format_report(report(match(), times={10: tc.MatchInputTimes(forecast_at=hours(1))}))
+
+    assert "Provable before the start: 0 of 5 checks. Missing 5 (100.0%), unknown 0 (0.0%)." in text
 
 
 def test_a_tour_with_no_completed_match_prints_a_dash() -> None:

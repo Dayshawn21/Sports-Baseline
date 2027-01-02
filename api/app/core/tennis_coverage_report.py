@@ -20,7 +20,8 @@ LIMITATIONS = (
     "Only the latest scheduled start, status and tour are kept. A match re-timed after play is judged on the new time.",
     "WTA 125 is read from the players' tours. Women's matches the feed files as ATP are counted as ATP.",
     "Completed includes retirements and walkovers, which may never get a box score.",
-    "A box score whose opponent name cannot be matched counts as missing.",
+    "A box score opponent must match on surname and given name. An abbreviated or variant given name is unknown, "
+    "and a different one counts as missing.",
     "A cutoff in the past limits insert-only rows. It cannot undo later changes to starts, statuses or overwritten rows.",
 )
 
@@ -164,9 +165,6 @@ def _reason_rows(tour: str, inputs: Iterable[tuple[str, Tally]]) -> list[list[st
 
 def _answers(report: CoverageReport, total: TourCoverage) -> list[str]:
     checks = input_checks(total)
-    unknown = checks.counts["unknown"]
-    proof = (f"Not always: {_share(checks, 'unknown')} of the checks cannot be dated before the start."
-             if unknown else "Yes, for every input that is stored.")
     return [
         f"How complete: {checks.counts['covered']} of {checks.total} input checks covered "
         f"({checks.percent('covered')}%), five checks a match.",
@@ -174,7 +172,8 @@ def _answers(report: CoverageReport, total: TourCoverage) -> list[str]:
         f"Unverifiable most often: {_gap_cell(largest_unknown(total))}",
         f"Largest gaps by tour: {', '.join(tours_with_largest_gaps(report)) or 'no classified tour'} "
         "(smallest share of checks covered)",
-        f"Provable before the start: {proof}",
+        f"Provable before the start: {checks.counts['covered']} of {checks.total} checks. "
+        f"Missing {_share(checks, 'missing')}, unknown {_share(checks, 'unknown')}.",
     ]
 
 

@@ -166,6 +166,38 @@ async def test_an_unlinked_or_misdated_line_goes_to_the_nearest_match_only(db: A
     assert [(row.match_id, row.line) for row in lines] == [(today, 5.5), (today, 6.5)]
 
 
+async def test_a_line_fetched_between_its_own_start_and_the_matchs_is_unknown(db: AsyncSession) -> None:
+    ana, _, match_id = await _pair(db, "k1", ("Ana One", "Bea Two"))
+    own_start = before_start(hours=2)
+    await add_prop(db, ana, match_id, before_start(hours=1), start=own_start)
+
+    between = (await _report(db))["ATP"]
+    await add_prop(db, ana, match_id, before_start(hours=3), start=own_start)
+    earlier = (await _report(db))["ATP"]
+
+    assert _counts(between)[tc.PROP_LINE] == {"unknown": 1}
+    assert _counts(earlier)[tc.PROP_LINE] == {"covered": 1}
+    assert earlier.prop_lines == {"covered": 1}
+
+
+async def test_a_match_stored_after_the_cutoff_cannot_take_a_line(db: AsyncSession) -> None:
+    ana, bea, first = await _pair(db, "k1", ("Ana One", "Bea Two"))
+    line_start = START + timedelta(hours=2)
+    cat = await add_player(db, "Cat Three")
+    unlinked = await add_prop(db, ana, None, before_start(hours=3), start=line_start)
+    before = to_json(await load_report(db, WINDOW, CUTOFF))
+
+    closer = await add_match(db, "closer", ana, cat, start=line_start)
+    await db.execute(text("UPDATE matches SET created_at = :at WHERE id = :id"),
+                     {"at": CUTOFF + timedelta(hours=1), "id": closer})
+    nearest = to_json(await load_report(db, WINDOW, CUTOFF))
+    await db.execute(text("UPDATE props SET match_id = :m WHERE id = :p"), {"m": closer, "p": unlinked})
+    relinked = to_json(await load_report(db, WINDOW, CUTOFF))
+
+    assert before["all_tours"]["distinct_prop_lines"]["covered"] == 1
+    assert nearest == relinked == before
+
+
 async def test_payout_spellings_and_repeat_fetches_are_one_line(db: AsyncSession) -> None:
     ana, bea, match_id = await _pair(db, "k1", ("Ana One", "Bea Two"))
     for payout in (None, "", "standard", "Standard"):
