@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.core.prop_projection import (
-    _downstream_total_games,
+    downstream_total_games,
     compute_stat_avg,
     expected_break_point_chances,
     expected_service_points,
@@ -53,7 +53,7 @@ def _args():
     return _stats(), _stats(2), 0.55, None
 
 
-LENGTH_DERIVED = (_downstream_total_games, expected_service_points, expected_break_point_chances)
+LENGTH_DERIVED = (downstream_total_games, expected_service_points, expected_break_point_chances)
 
 
 @pytest.mark.parametrize("fn", LENGTH_DERIVED, ids=lambda f: f.__name__)
@@ -85,8 +85,8 @@ def test_market_total_still_wins_over_the_format():
     # re-scale it. This is the one path where BO3 and BO5 agree by design.
     stats, opp, wp, _ = _args()
     market = 30.5
-    assert _downstream_total_games(stats, opp, wp, market, 5) == pytest.approx(
-        _downstream_total_games(stats, opp, wp, market, 3)
+    assert downstream_total_games(stats, opp, wp, market, 5) == pytest.approx(
+        downstream_total_games(stats, opp, wp, market, 3)
     )
 
 
@@ -94,7 +94,7 @@ def test_total_games_scales_by_the_documented_bo5_factor():
     from app.core.tennis_props import _BEST_OF_5_TOTAL_SCALE
 
     stats, opp, wp, mkt = _args()
-    ratio = _downstream_total_games(stats, opp, wp, mkt, 5) / _downstream_total_games(
+    ratio = downstream_total_games(stats, opp, wp, mkt, 5) / downstream_total_games(
         stats, opp, wp, mkt, 3
     )
     assert ratio == pytest.approx(_BEST_OF_5_TOTAL_SCALE)

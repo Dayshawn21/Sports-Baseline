@@ -1,6 +1,6 @@
 # Lineform - Project Overview
 
-<!-- blueprint:source-hash b1f2ca9e27610a817bc48a9ced2aa07004f077ad3b235c776462fad1ebf776c1 -->
+<!-- blueprint:source-hash 18c50398181463e61c2beba62da4d4b527594b493e6fcf2c03a8c6860e0b03c6 -->
 
 > A single-owner sports betting intelligence app (formerly SportApp V2): it ingests
 > tennis, NFL, NBA and NHL schedules, odds, stats and PrizePicks props, models
@@ -110,6 +110,9 @@ admin surface.
   search 9/10 answer checks at $0.00066 a question; full context 10/10 at
   $0.00132); not enabled in production.
 - [x] 77 - Ask Lineform NHL answers: games, players, validated picks and record.
+- [x] 81 - tennis prop evidence drawer: `GET /tennis/props/prizepicks/{prop_id}/reasons`
+  also returns `evidence`, the inputs that stat's projection used, worked out
+  when asked. Display only.
 
 **Content analysis:** [x] 46 - `analysis/` notebooks for the Numbers Behind the
 Game account, read-only, own venv, never part of the app.

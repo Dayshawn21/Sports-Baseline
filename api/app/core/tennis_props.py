@@ -98,7 +98,7 @@ def expected_games_won_from_matchup(
     """Estimate one player's expected games won from the *model* match total.
 
     Deliberately uncalibrated: `_DOWNSTREAM_GAMES_CALIBRATION` belongs at the
-    per-player stat call sites (see prop_projection._downstream_total_games), not
+    per-player stat call sites (see prop_projection.downstream_total_games), not
     in this primitive, which also feeds paths that must not be scaled.
     """
     p = 0.5 if win_prob is None else clamp(float(win_prob), 0.01, 0.99)

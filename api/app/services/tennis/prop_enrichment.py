@@ -4,6 +4,7 @@ The props page, the reasons and audit routes, and the daily snapshot job
 (`app.ingest.prop_snapshots`) all build rows here, so a stored `props-v3`
 snapshot is exactly what the page showed.
 """
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
 
@@ -38,6 +39,7 @@ from app.core.prop_projection import (
     serve_hold as _serve_hold,
 )
 from app.core.rolling_stats import SMALL_SAMPLE_MATCHES, pick_stats_for_player
+from app.core.tennis_prop_evidence import BookLength, WinProbSource
 from app.core.tennis_first_set import FIRST_SET_STATS, pmf_probabilities, stat_pmf
 from app.repositories.matches import (
     MarketTotal,
@@ -49,6 +51,9 @@ from app.repositories.matches import (
 from app.repositories.players import PlayerRollingStats, get_rolling_stats_batch_all_surfaces
 from app.repositories.props import Prop
 from app.schemas.props import PropAudit, PropLine, PropsAuditSummary
+
+# Below this a stored total is not a full-match line.
+_MIN_BOOK_TOTAL = 17.0
 
 # Default expected counts per match (used for Poisson when no player stats available)
 _DEFAULT_EXPECTED: dict[str, float] = {
@@ -207,6 +212,22 @@ def _compute_opponent_allowed(
     return None
 
 
+def book_length(
+    total: Optional[float], over_prob: Optional[float], win_prob: Optional[float], best_of: int,
+) -> Optional[BookLength]:
+    """The match length a book total gives the projections, or None when they use the model's.
+
+    A book line is the 50/50 point, not the mean (48a), so projections read the
+    mean it implies. The row still reports the line itself.
+    """
+    if total is None or total < _MIN_BOOK_TOTAL:
+        return None
+    mean = total_games_mean_from_line(
+        total, over_prob if over_prob is not None else 0.5, best_of, _deciding_set_probability(win_prob, best_of),
+    )
+    return BookLength(line=total, mean=mean, priced=over_prob is not None)
+
+
 def _enrich(
     prop: Prop,
     stats: Optional[PlayerRollingStats] = None,
@@ -259,22 +280,10 @@ def _enrich(
     # Compute player-specific stat average and recommendation
     stat_avg = edge_pct = recommendation = None
     expected_service_points = None
-    projection_source = "market_total" if market_total_games is not None and market_total_games >= 17.0 else "model_total"
-    # A book line is the 50/50 point, not the mean (48a), so projections read the
-    # mean it implies. The row still reports the line itself.
-    book_total = market_total_games if projection_source == "market_total" else None
-    total_mean = (
-        total_games_mean_from_line(
-            book_total,
-            market_total_over_prob if market_total_over_prob is not None else 0.5,
-            best_of,
-            _deciding_set_probability(win_prob, best_of),
-        )
-        if book_total is not None
-        else None
-    )
-    projection_total = total_mean if total_mean is not None else market_total_games
-    if book_total is None and stat_norm in TOTALS_DEPENDENT_STATS:
+    book = book_length(market_total_games, market_total_over_prob, win_prob, best_of)
+    projection_source = "market_total" if book is not None else "model_total"
+    projection_total = book.mean if book is not None else market_total_games
+    if book is None and stat_norm in TOTALS_DEPENDENT_STATS:
         data_quality_flags.append("no_market_total")
     projection_inputs: dict[str, float | str] = {}
     matches_count = None
@@ -295,12 +304,10 @@ def _enrich(
         projection_inputs = _projection_inputs(
             prop.stat_type, stats, opponent_stats, win_prob, projection_total, best_of
         )
-        if book_total is not None and total_mean is not None:
-            projection_inputs["market_total_games"] = round(book_total, 2)
-            projection_inputs["market_total_mean"] = round(total_mean, 2)
-            projection_inputs["market_total_price_source"] = (
-                "devigged" if market_total_over_prob is not None else "even"
-            )
+        if book is not None:
+            projection_inputs["market_total_games"] = round(book.line, 2)
+            projection_inputs["market_total_mean"] = round(book.mean, 2)
+            projection_inputs["market_total_price_source"] = "devigged" if book.priced else "even"
         matches_count = stats.matches_count
         if matches_count is not None and matches_count < SMALL_SAMPLE_MATCHES:
             data_quality_flags.append("small_sample")
@@ -457,24 +464,79 @@ def _enrich(
     )
 
 
-def _pick_stats(
-    prop: "Prop",
-    all_stats: dict[tuple[int, Optional[str]], PlayerRollingStats],
-) -> Optional[PlayerRollingStats]:
-    return pick_stats_for_player(prop.player_id, prop.surface, all_stats)
+@dataclass(frozen=True)
+class PropInputs:
+    """Everything a set of props is projected from, loaded once."""
+
+    opponent_ids: dict[tuple[int, int], int]
+    rolling_stats: dict[tuple[int, Optional[str]], PlayerRollingStats]
+    prediction_probs: dict[tuple[int, int], float]
+    market_probs: dict[tuple[int, int], float]
+    market_totals: dict[int, MarketTotal]
+
+
+@dataclass(frozen=True)
+class LineInputs:
+    """One prop's share of `PropInputs`."""
+
+    stats: Optional[PlayerRollingStats]
+    opponent_stats: Optional[PlayerRollingStats]
+    win_prob: Optional[float]
+    win_prob_source: Optional[WinProbSource]
+    total: Optional[MarketTotal]
+
+
+async def load_prop_inputs(db: AsyncSession, props: list["Prop"]) -> PropInputs:
+    opponent_ids = await get_opponent_ids(db, props)
+    player_ids = {p.player_id for p in props if p.player_id is not None} | set(opponent_ids.values())
+    return PropInputs(
+        opponent_ids=opponent_ids,
+        rolling_stats=await get_rolling_stats_batch_all_surfaces(db, list(player_ids)),
+        prediction_probs=await get_prediction_win_probs(db, props),
+        market_probs=await get_market_win_probs(db, props),
+        market_totals=await get_market_totals(db, props),
+    )
+
+
+def resolve_win_prob(
+    key: tuple[int, int],
+    prediction_probs: dict[tuple[int, int], float],
+    market_probs: dict[tuple[int, int], float],
+) -> tuple[Optional[float], Optional[WinProbSource]]:
+    """The stored forecast, else the market's de-vigged price. A zero forecast counts as missing."""
+    forecast = prediction_probs.get(key)
+    if forecast:
+        return forecast, "forecast"
+    market = market_probs.get(key)
+    return market, "market" if market is not None else None
+
+
+def line_inputs(prop: "Prop", inputs: PropInputs) -> LineInputs:
+    key = (prop.player_id, prop.match_id) if prop.player_id and prop.match_id else None
+    win_prob, source = resolve_win_prob(key, inputs.prediction_probs, inputs.market_probs) if key else (None, None)
+    return LineInputs(
+        stats=pick_stats_for_player(prop.player_id, prop.surface, inputs.rolling_stats),
+        opponent_stats=pick_stats_for_player(
+            inputs.opponent_ids.get(key) if key else None, prop.surface, inputs.rolling_stats,
+        ),
+        win_prob=win_prob,
+        win_prob_source=source,
+        total=inputs.market_totals.get(prop.match_id) if prop.match_id is not None else None,
+    )
+
+
+def enrich_line(prop: "Prop", inputs: LineInputs, *, now: datetime) -> PropLine:
+    return _enrich(
+        prop, inputs.stats, inputs.opponent_stats, inputs.win_prob,
+        market_total_games=inputs.total.line if inputs.total is not None else None,
+        market_total_over_prob=inputs.total.p_over if inputs.total is not None else None,
+        now=now,
+    )
 
 
 async def enrich_props(db: AsyncSession, props: list["Prop"], *, now: datetime) -> list[PropLine]:
-    opponent_ids_map = await get_opponent_ids(db, props)
-    player_ids = {p.player_id for p in props if p.player_id is not None}
-    opponent_ids = set(opponent_ids_map.values())
-    rolling_stats = await get_rolling_stats_batch_all_surfaces(db, list(player_ids | opponent_ids))
-    prediction_probs = await get_prediction_win_probs(db, props)
-    market_probs = await get_market_win_probs(db, props)
-    market_totals = await get_market_totals(db, props)
-    return enrich_with(
-        props, opponent_ids_map, rolling_stats, prediction_probs, market_probs, market_totals, now=now,
-    )
+    inputs = await load_prop_inputs(db, props)
+    return [enrich_line(p, line_inputs(p, inputs), now=now) for p in props]
 
 
 def enrich_with(
@@ -488,41 +550,8 @@ def enrich_with(
     now: datetime,
 ) -> list[PropLine]:
     """The board's rows from already-loaded inputs; best-pick cards read the same rows."""
-    return [
-        _enrich_with_total(
-            p,
-            market_totals.get(p.match_id) if p.match_id is not None else None,
-            _pick_stats(p, rolling_stats),
-            pick_stats_for_player(
-                opponent_ids_map.get((p.player_id, p.match_id)) if p.player_id and p.match_id else None,
-                p.surface,
-                rolling_stats,
-            ),
-            (
-                prediction_probs.get((p.player_id, p.match_id))
-                or market_probs.get((p.player_id, p.match_id))
-            ) if p.player_id and p.match_id else None,
-            now=now,
-        )
-        for p in props
-    ]
-
-
-def _enrich_with_total(
-    prop: Prop,
-    total: Optional[MarketTotal],
-    stats: Optional[PlayerRollingStats],
-    opponent_stats: Optional[PlayerRollingStats],
-    win_prob: Optional[float],
-    *,
-    now: datetime,
-) -> PropLine:
-    return _enrich(
-        prop, stats, opponent_stats, win_prob,
-        market_total_games=total.line if total is not None else None,
-        market_total_over_prob=total.p_over if total is not None else None,
-        now=now,
-    )
+    inputs = PropInputs(opponent_ids_map, rolling_stats, prediction_probs, market_probs, market_totals)
+    return [enrich_line(p, line_inputs(p, inputs), now=now) for p in props]
 
 
 def audit_summary(props: list[PropLine]) -> PropsAuditSummary:

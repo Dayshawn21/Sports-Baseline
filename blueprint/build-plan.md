@@ -73,6 +73,7 @@ works, not because the loop produced them.
 - [x] 78. **Match forecast explanation** - the tennis match page shows the gap between the forecast and the market, which inputs were used, why ELO was left out, and plain-language warnings, from data already in the match response; display only, with no model, pick or API change
 - [ ] 79. **Tennis coverage report** - a read-only command that counts, by tour and UTC window, which inputs each tennis match had stored before it started (odds, two-sided price, forecast, both players' stats, prop line), keeps covered, missing and unknown apart, and reports box scores over completed matches; deliverable 2 of `docs/90-day-plan.md`, done once a real run names each tour's largest gap
 - [x] 80. **Tennis serve-point storage** - store serve points, first serves in, and points won on first and second serve from TennisMyLife, read them through a separate research lookup, and report their coverage by tour; no projection, grading or pick change; deliverable 3 of `docs/90-day-plan.md`, done once coverage is reported and the section 3 checks pass on real data
+- [x] 81. **Tennis prop evidence drawer** - the PrizePicks reasons drawer shows the line and when it was last seen, the projection and its sample, whether match length came from a book or the model, and the inputs that stat's projection used, apart from background; every stat, display only, no projection or pick change; the stat-neutral part of deliverable 4 in `docs/90-day-plan.md`
 
 ## Sports expansion
 

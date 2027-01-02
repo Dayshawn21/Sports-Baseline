@@ -22,8 +22,8 @@ from datetime import UTC, datetime
 from app.db.pool import SessionLocal
 from app.repositories.prop_snapshots import insert_prop_projection_snapshots
 from app.repositories.props import get_today_props
-from app.services.tennis.prop_enrichment import enrich_with
-from app.services.tennis.prop_sim import load_sim_inputs, sim_prop_lines
+from app.services.tennis.prop_enrichment import enrich_with, load_prop_inputs
+from app.services.tennis.prop_sim import sim_prop_lines
 from app.services.tennis.prop_snapshots import (
     PROJECTION_VERSION,
     SIM_PROJECTION_VERSION,
@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 async def snapshot_props(*, dry_run: bool = False) -> dict[str, int]:
     async with SessionLocal() as db:
         props = await get_today_props(db, source="prizepicks")
-        inputs = await load_sim_inputs(db, props)
+        inputs = await load_prop_inputs(db, props)
         v3_lines = enrich_with(
             props, inputs.opponent_ids, inputs.rolling_stats, inputs.prediction_probs,
             inputs.market_probs, inputs.market_totals, now=datetime.now(UTC),

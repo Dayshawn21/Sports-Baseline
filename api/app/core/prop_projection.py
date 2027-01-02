@@ -6,7 +6,8 @@ player/match inputs, eliminating the divergence between the props page and BestP
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Optional
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Literal, Optional, TypeGuard
 
 from app.core.tennis_first_set import (
     FIRST_SET_STATS, FirstSetDistribution, first_set_distribution, pmf_mean, shift_underdog_hold, stat_pmf,
@@ -80,6 +81,10 @@ _SURFACE_DF_FACTOR: dict[str, float] = {
 }
 
 
+# Below this a market total is not a full match.
+_MIN_MARKET_TOTAL = 17.0
+
+
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def opt_float(v) -> Optional[float]:
@@ -99,55 +104,100 @@ def markov_hold(spw: float) -> float:
     return p**4 * (1 + 4*q + 10*q**2) + 20*(p**3)*(q**3) * (p**2 / (p**2 + q**2))
 
 
-def serve_hold(stats: "PlayerRollingStats") -> float:
+HoldSource = Literal["serve", "hold_pct", "baseline"]
+MatchupSource = Literal["allowed", "return_points", "none"]
+
+
+@dataclass(frozen=True)
+class Matchup:
+    """An opponent multiplier, the data behind it, and whether a clamp set it."""
+
+    factor: float
+    source: MatchupSource
+    limited: bool = False
+
+
+_NEUTRAL_MATCHUP = Matchup(1.0, "none")
+
+
+def serve_hold_with_source(stats: Optional["PlayerRollingStats"]) -> tuple[float, HoldSource]:
     """Best available hold% estimate: Markov from serve components, else empirical, else baseline."""
+    if stats is None:
+        return _BASELINE_HOLD_PCT, "baseline"
     fip = opt_float(stats.first_in_pct)
     fwon = opt_float(stats.first_won_pct)
     swon = opt_float(stats.second_won_pct)
     if fip is not None and fwon is not None and swon is not None:
         spw = fip * fwon + (1 - fip) * swon
-        return markov_hold(spw)
-    return opt_float(stats.hold_pct) or _BASELINE_HOLD_PCT
+        return markov_hold(spw), "serve"
+    hold_pct = opt_float(stats.hold_pct)
+    return (hold_pct, "hold_pct") if hold_pct else (_BASELINE_HOLD_PCT, "baseline")
+
+
+def serve_hold(stats: Optional["PlayerRollingStats"]) -> float:
+    return serve_hold_with_source(stats)[0]
 
 
 def _league_rate(rates: dict[str, float], pooled: float, tour: Optional[str]) -> float:
     return rates.get((tour or "").upper(), pooled)
 
 
-def ace_matchup_factor(opponent_stats: Optional["PlayerRollingStats"], tour: Optional[str] = None) -> float:
+def _clamped_matchup(raw: float, lo: float, hi: float, source: MatchupSource) -> Matchup:
+    factor = clamp(raw, lo, hi)
+    return Matchup(factor, source, factor != raw)
+
+
+def ace_matchup(opponent_stats: Optional["PlayerRollingStats"], tour: Optional[str] = None) -> Matchup:
     """Multiplier on a player's baseline ace rate based on how the opponent defends serves.
 
     Prefers the opponent's actual allowed-ace rate (`allowed_aces_per_sp`).
     Falls back to ret_pts_won proxy when that stat isn't populated.
     """
     if opponent_stats is None:
-        return 1.0
+        return _NEUTRAL_MATCHUP
+    limits = _ACE_MATCHUP_FACTOR_MIN, _ACE_MATCHUP_FACTOR_MAX
     allowed_ace = opt_float(getattr(opponent_stats, "allowed_aces_per_sp", None))
     if allowed_ace is not None and allowed_ace > 0:
         league = _league_rate(_LEAGUE_ACE_RATE_BY_TOUR, _LEAGUE_ACE_RATE, tour)
-        return clamp(allowed_ace / league, _ACE_MATCHUP_FACTOR_MIN, _ACE_MATCHUP_FACTOR_MAX)
+        return _clamped_matchup(allowed_ace / league, *limits, "allowed")
     opp_ret_pts_won = opt_float(opponent_stats.ret_pts_won)
     if opp_ret_pts_won is None:
-        return 1.0
+        return _NEUTRAL_MATCHUP
     baseline_nonreturn = max(1e-6, 1.0 - _BASELINE_RET_PTS_WON)
     opp_nonreturn = max(0.05, 1.0 - opp_ret_pts_won)
-    return clamp(opp_nonreturn / baseline_nonreturn, _ACE_MATCHUP_FACTOR_MIN, _ACE_MATCHUP_FACTOR_MAX)
+    return _clamped_matchup(opp_nonreturn / baseline_nonreturn, *limits, "return_points")
+
+
+def ace_matchup_factor(opponent_stats: Optional["PlayerRollingStats"], tour: Optional[str] = None) -> float:
+    return ace_matchup(opponent_stats, tour).factor
+
+
+def double_fault_matchup(
+    opponent_stats: Optional["PlayerRollingStats"], tour: Optional[str] = None,
+) -> Matchup:
+    """Multiplier on a player's baseline double-fault rate from opponent pressure."""
+    if opponent_stats is None:
+        return _NEUTRAL_MATCHUP
+    limits = _DF_MATCHUP_FACTOR_MIN, _DF_MATCHUP_FACTOR_MAX
+    allowed_df = opt_float(getattr(opponent_stats, "allowed_df_per_sp", None))
+    if allowed_df is not None and allowed_df > 0:
+        league = _league_rate(_LEAGUE_DF_RATE_BY_TOUR, _LEAGUE_DF_RATE, tour)
+        return _clamped_matchup(allowed_df / league, *limits, "allowed")
+    opp_ret_pts_won = opt_float(opponent_stats.ret_pts_won)
+    if opp_ret_pts_won is None:
+        return _NEUTRAL_MATCHUP
+    return _clamped_matchup(opp_ret_pts_won / _BASELINE_RET_PTS_WON, *limits, "return_points")
 
 
 def double_fault_matchup_factor(
     opponent_stats: Optional["PlayerRollingStats"], tour: Optional[str] = None,
 ) -> float:
-    """Multiplier on a player's baseline double-fault rate from opponent pressure."""
-    if opponent_stats is None:
-        return 1.0
-    allowed_df = opt_float(getattr(opponent_stats, "allowed_df_per_sp", None))
-    if allowed_df is not None and allowed_df > 0:
-        league = _league_rate(_LEAGUE_DF_RATE_BY_TOUR, _LEAGUE_DF_RATE, tour)
-        return clamp(allowed_df / league, _DF_MATCHUP_FACTOR_MIN, _DF_MATCHUP_FACTOR_MAX)
-    opp_ret_pts_won = opt_float(opponent_stats.ret_pts_won)
-    if opp_ret_pts_won is None:
-        return 1.0
-    return clamp(opp_ret_pts_won / _BASELINE_RET_PTS_WON, _DF_MATCHUP_FACTOR_MIN, _DF_MATCHUP_FACTOR_MAX)
+    return double_fault_matchup(opponent_stats, tour).factor
+
+
+def usable_market_total(total: Optional[float]) -> TypeGuard[float]:
+    """Whether the projections read this market total, or fall back to the model's length."""
+    return total is not None and total >= _MIN_MARKET_TOTAL
 
 
 def expected_total_games(
@@ -158,14 +208,14 @@ def expected_total_games(
     best_of: int = 3,
 ) -> float:
     """Expected total games in the match. Prioritizes market line when available."""
-    if market_total_games is not None and market_total_games >= 17.0:
+    if usable_market_total(market_total_games):
         return market_total_games
     hold = serve_hold(stats)
     opp_hold = serve_hold(opponent_stats) if opponent_stats is not None else _BASELINE_HOLD_PCT
     return expected_total_games_from_matchup(hold, opp_hold, win_prob, best_of)
 
 
-def _downstream_total_games(
+def downstream_total_games(
     stats: "PlayerRollingStats",
     opponent_stats: Optional["PlayerRollingStats"],
     win_prob: Optional[float],
@@ -179,7 +229,7 @@ def _downstream_total_games(
     they need that level restored — see _DOWNSTREAM_GAMES_CALIBRATION. A market
     total was never inflated, so it passes through untouched.
     """
-    if market_total_games is not None and market_total_games >= 17.0:
+    if usable_market_total(market_total_games):
         return market_total_games
     return (
         expected_total_games(stats, opponent_stats, win_prob, market_total_games, best_of)
@@ -195,7 +245,7 @@ def expected_service_points(
     best_of: int = 3,
 ) -> float:
     """Expected serve points for this player in the match, scaled to actual match length."""
-    total_games = _downstream_total_games(
+    total_games = downstream_total_games(
         stats, opponent_stats, win_prob, market_total_games, best_of
     )
     expected_svc_games = max(1.0, total_games / 2.0)
@@ -209,6 +259,15 @@ def expected_service_points(
     return expected_svc_games * (_SERVE_POINTS_PER_MATCH / _SERVICE_GAMES_PER_MATCH) * hold_pressure
 
 
+def break_chance_rates(
+    stats: "PlayerRollingStats", opponent_stats: Optional["PlayerRollingStats"],
+) -> tuple[Optional[float], Optional[float]]:
+    """Chances per game this player creates and the opponent allows; None where not usable."""
+    created = opt_float(getattr(stats, "break_points_created_per_return_game", None))
+    allowed = opt_float(getattr(opponent_stats, "allowed_break_points_per_service_game", None))
+    return (created if created and created > 0 else None, allowed if allowed and allowed > 0 else None)
+
+
 def expected_break_point_chances(
     stats: "PlayerRollingStats",
     opponent_stats: Optional["PlayerRollingStats"],
@@ -218,17 +277,11 @@ def expected_break_point_chances(
 ) -> float:
     """Expected break point chances for this player as returner."""
     opp_hold = serve_hold(opponent_stats) if opponent_stats is not None else _BASELINE_HOLD_PCT
-    return_games = _downstream_total_games(
+    return_games = downstream_total_games(
         stats, opponent_stats, win_prob, market_total_games, best_of
     ) / 2.0
 
-    created_rate = opt_float(getattr(stats, "break_points_created_per_return_game", None))
-    allowed_rate = (
-        opt_float(getattr(opponent_stats, "allowed_break_points_per_service_game", None))
-        if opponent_stats is not None
-        else None
-    )
-    rates = [r for r in (created_rate, allowed_rate) if r is not None and r > 0]
+    rates = [rate for rate in break_chance_rates(stats, opponent_stats) if rate is not None]
     if rates:
         return return_games * (sum(rates) / len(rates))
 
@@ -242,15 +295,23 @@ def expected_break_point_chances(
     return return_games * chances_per_return_game * volume_factor
 
 
+def first_set_holds(
+    stats: "PlayerRollingStats",
+    opponent_stats: Optional["PlayerRollingStats"],
+    tour: Optional[str] = None,
+) -> tuple[float, float]:
+    """Both holds as the first-set chain reads them, the opponent at baseline when unknown."""
+    shift = _FIRST_SET_UNDERDOG_HOLD_SHIFT.get((tour or "").upper(), 0.0)
+    return shift_underdog_hold(serve_hold(stats), serve_hold(opponent_stats), shift)
+
+
 def first_set_for_matchup(
     stats: "PlayerRollingStats",
     opponent_stats: Optional["PlayerRollingStats"],
     tour: Optional[str] = None,
 ) -> FirstSetDistribution:
-    """The first-set chain on the two holds, the opponent at baseline when unknown."""
-    opponent_hold = serve_hold(opponent_stats) if opponent_stats is not None else _BASELINE_HOLD_PCT
-    shift = _FIRST_SET_UNDERDOG_HOLD_SHIFT.get((tour or "").upper(), 0.0)
-    return first_set_distribution(*shift_underdog_hold(serve_hold(stats), opponent_hold, shift))
+    """The first-set chain on the two holds."""
+    return first_set_distribution(*first_set_holds(stats, opponent_stats, tour))
 
 
 def compute_stat_avg(
@@ -311,7 +372,7 @@ def compute_stat_avg(
         # Apply the share to the downstream total so a market total, when we have
         # one, actually reaches this stat — and so the calibration is applied
         # exactly once, on the model total only.
-        total_games_ = _downstream_total_games(
+        total_games_ = downstream_total_games(
             stats, opponent_stats, win_prob, market_total_games, best_of
         )
         return total_games_ * games_won_share_from_matchup(hold, opp_hold, win_prob)
@@ -340,7 +401,7 @@ def compute_stat_avg(
         # Both sides come off the same total, so games_won and games_lost stay
         # true complements. Deriving them from differently-calibrated totals left
         # games_lost ~1 game low and inflated the score.
-        total_games_ = _downstream_total_games(
+        total_games_ = downstream_total_games(
             stats, opponent_stats, wr, market_total_games, best_of
         )
         games_won = total_games_ * games_won_share_from_matchup(hold, opp_hold, wr)

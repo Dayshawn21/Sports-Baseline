@@ -292,6 +292,34 @@ export interface PropReasonSummary {
   median: number
 }
 
+export interface PropEvidenceInput {
+  key: string
+  label: string
+  text: string
+  group: 'summary' | 'detail'
+}
+
+/** Where a line's projection came from (81), worked out at `calculatedAt`, not before the match. */
+export interface PropEvidence {
+  source: string
+  lineSeenAt: string
+  calculatedAt: string
+  /** The match may have begun by `calculatedAt`. */
+  matchStarted: boolean
+  projection: number | null
+  status: string
+  matches: number | null
+  /** Null when the sample covers every court. */
+  statsSurface: string | null
+  statsComputedAt: string | null
+  /** Null when this stat does not use match length. */
+  lengthSource: 'book' | 'model' | null
+  matchLength: number | null
+  formula: string | null
+  inputs: PropEvidenceInput[]
+  notes: PropReason[]
+}
+
 /** Why a PrizePicks line could go over or under (63): reference, never a pick. */
 export interface TennisPropReasonsResponse {
   propId: number
@@ -305,6 +333,8 @@ export interface TennisPropReasonsResponse {
   over: PropReason[]
   under: PropReason[]
   caveats: PropReason[]
+  /** Missing only from an API older than the page. */
+  evidence?: PropEvidence
 }
 
 export interface PropsAuditSummary {
