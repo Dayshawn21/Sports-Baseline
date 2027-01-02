@@ -61,7 +61,7 @@ export default function TennisPropBoardPage() {
   }
   const onContext = (patch: Partial<TennisContextFilter>) => setParams(withTennisContextFilter(params, { ...context, ...patch }), { replace: true })
   return <div className="page-shell tennis-prop-board"><div className="page-container is-wide">
-    <PageHead title="Tennis props" meta="Next 24 hours" />
+    <PageHead title="Tennis props" meta="Lines fetched in the last 24 hours" />
     <BoardRecordStrip record={record} />
     {all.length > 0 && <>
       <MarketChips chips={filtered.map(item => ({ value: item.market, label: item.label, count: item.rows.length }))} selected={shownMarket} onSelect={selectMarket} />
@@ -74,7 +74,7 @@ export default function TennisPropBoardPage() {
     <BoardLegend lead="Reference only unless tagged Validated.">PrizePicks lines beside the model's projection and its gap to the standard line (projection minus line). "Needs" is the break-even that payout takes. Goblin and demon lines sit under each player with their own model P(over). Validated lines come first, largest margin first; then players with a standard line; rows then follow start time and player name, and are not ranked. Players for review have missing, stale, ungraded or thin data. Start times are {TZ_LABEL}.</BoardLegend>
     <div className="board-watch">
       <div>
-        {all.length === 0 ? <div className="tennis-prop-empty-state">No tennis prop lines are posted for the next 24 hours.</div>
+        {all.length === 0 ? <div className="tennis-prop-empty-state">No tennis prop lines were fetched in the last 24 hours.</div>
           : !group || group.rows.length === 0 ? <div className="tennis-prop-empty-state">No lines match these filters. Choose another player, match, tour, surface or format.</div>
             : <TennisPropBoardMarket key={group.market} group={group} matches={board.data.matches} from={tennisBoardReturnPath(params)} />}
       </div>

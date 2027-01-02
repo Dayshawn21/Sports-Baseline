@@ -1,7 +1,7 @@
 import type { NflHistorySample } from '~/types/nfl'
-import type { MatchPrediction, PlayerMatchLogRow, RecentMatchResult } from '~/types/tennis'
+import type { MatchPrediction, PlayerMatchLogRow, PropLine, RecentMatchResult } from '~/types/tennis'
 import { sampleCaption, type PlayerProjectionHero } from '~/utils/playerProjection'
-import { isMoneyline, isWinASet, marketKey, marketLabel, type TennisBoardCategory, type TennisBoardLine } from '~/utils/tennisPropBoard'
+import { buildTennisPropBoard, isMoneyline, isWinASet, marketKey, marketLabel, type TennisBoardCategory, type TennisBoardLine } from '~/utils/tennisPropBoard'
 import { propCard, type RecentStatBar } from '~/utils/tennisPropCards'
 import { playerSearch } from '~/utils/playerPage'
 
@@ -58,6 +58,11 @@ export function playerMarketTabs(categories: TennisBoardCategory[], playerId: nu
       review: category.other.filter(line => isPlayerLine(line, playerId, playerName)),
     }))
     .filter(tab => tab.rated.length + tab.review.length > 0)
+}
+
+/** Goblins stay in: the board links to one when it is the player's only line in a market. */
+export function playerBoardTabs(props: PropLine[], matches: MatchPrediction[], playerId: number, playerName: string): PlayerMarketTab[] {
+  return playerMarketTabs(buildTennisPropBoard(props, matches, 'all', true), playerId, playerName)
 }
 
 function opponentOf(prediction: MatchPrediction | undefined, playerId: number, playerName: string): Pick<PlayerMatchOption, 'opponentId' | 'opponentName'> {
