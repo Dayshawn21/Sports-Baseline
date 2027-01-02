@@ -1,6 +1,8 @@
 import { lazy, Suspense, useRef, useState } from 'react'
 import { ASK_ICON } from '~/components/layout/shellIcons'
+import PanelErrorBoundary, { PanelErrorDrawer } from '~/components/shared/PanelErrorBoundary'
 import { useAskStatus } from '~/hooks/useAskStatus'
+import { preloadChunk } from '~/utils/preloadChunk'
 import type { Sport } from '~/utils/sportNav'
 
 // The drawer, its stream parser and session state stay out of the startup bundle until someone reaches for Ask.
@@ -20,14 +22,16 @@ export default function AskLauncher({ sport, variant }: { sport: Sport | null, v
   const [opened, setOpened] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   if (!data?.enabled) return null
+  const close = () => setOpen(false)
+  const restoreFocus = () => triggerRef.current?.focus()
   return (
     <>
       <button
         ref={triggerRef}
         type="button"
         className={VARIANT[variant].className}
-        onPointerEnter={() => void loadAskDrawer()}
-        onFocus={() => void loadAskDrawer()}
+        onPointerEnter={() => void preloadChunk(loadAskDrawer)}
+        onFocus={() => void preloadChunk(loadAskDrawer)}
         onClick={() => {
           setOpened(true)
           setOpen(true)
@@ -39,14 +43,11 @@ export default function AskLauncher({ sport, variant }: { sport: Sport | null, v
         <span>{VARIANT[variant].label}</span>
       </button>
       {opened && (
-        <Suspense fallback={null}>
-          <AskDrawer
-            open={open}
-            sport={sport}
-            onClose={() => setOpen(false)}
-            onClosed={() => triggerRef.current?.focus()}
-          />
-        </Suspense>
+        <PanelErrorBoundary fallback={<PanelErrorDrawer title="Ask Lineform" open={open} onClose={close} onClosed={restoreFocus} />}>
+          <Suspense fallback={null}>
+            <AskDrawer open={open} sport={sport} onClose={close} onClosed={restoreFocus} />
+          </Suspense>
+        </PanelErrorBoundary>
       )}
     </>
   )

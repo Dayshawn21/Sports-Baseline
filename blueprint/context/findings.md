@@ -299,3 +299,19 @@ forward, never on the 2025 holdout again.
 **Why it matters:** SQLAlchemy puts `[parameters: ...]` in a statement error's text, and `scrub_event` keeps exception messages. Reproduced: a marker bound to a failing statement appeared in the event. The values reachable today are low risk: slate dates and ids, an admin route's public `ta_slug`, and a truncated piece of the `search_docs` query's embedding, never the question text. But the docs say request bodies are kept out, and a later query that binds visitor text would leak it with no warning.
 **Suggested fix:** Set `hide_parameters=True` on the engine in `pool.py` (it also cleans the Render log), or state in `AGENTS.md` and `docs/commands.md` that exception messages can hold SQL parameters. The first loses parameter values when debugging; no current requirement is lost.
 **Resolution:**
+
+### F-109 [P1] closed - WTA scoring can read the same outcomes repeatedly
+
+**File:** api/app/backtest/tennis_wta_market_check.py:179 (PR #118, 77156ce2)
+**Found:** 2026-12-31 by /audit (scope: PR #118, lens: quality)
+**Why it matters:** A provisional lock can include retirements. The command reads winners before checking the final floor, then exits without a report on shortfall. A retry reads those winners again.
+**Suggested fix:** Determine settlement eligibility without returning winners before locking the sample. Claim the scoring run exclusively before reading outcomes.
+**Resolution:** Verified 4781b27d in PR #119 at b3be5059. Settlement flags establish eligibility and exclusive report creation precedes winner reads.
+
+### F-110 [P1] closed - WTA scoring reads outcomes outside the locked sample
+
+**File:** api/app/backtest/tennis_wta_market_check.py:178-184 (PR #118, 77156ce2)
+**Found:** 2026-12-31 by /audit (scope: PR #118, lens: quality and performance)
+**Why it matters:** All mature candidates include days beyond the lock. The closing price lookup also loads winners and scores across all tours and dates.
+**Suggested fix:** Fetch winners only for locked IDs and use a closing-price-only query for those IDs. Test a later mature day and assert both query scopes.
+**Resolution:** Verified 4781b27d in PR #119 at b3be5059. Winner and closing-price queries receive only locked match IDs.

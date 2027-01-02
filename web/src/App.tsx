@@ -20,6 +20,8 @@ import MobileSportSwitcher from '~/components/shared/MobileSportSwitcher'
 import AppSidebar from '~/components/layout/AppSidebar'
 import BottomTabBar from '~/components/layout/BottomTabBar'
 import { BrandMark } from '~/components/layout/shellIcons'
+import PanelErrorBoundary, { PanelErrorDrawer, PanelErrorMessage } from '~/components/shared/PanelErrorBoundary'
+import RouteErrorBoundary from '~/components/shared/RouteErrorBoundary'
 import LoadingState from '~/components/shared/LoadingState'
 import TableSkeleton from '~/components/shared/TableSkeleton'
 import { routeLoadingShape } from '~/utils/routeLoading'
@@ -92,10 +94,13 @@ function Nav() {
   }, [])
   useShellShortcuts(nav, shortcutsOpen, openShortcuts)
   usePreloadWhenIdle(loadPhoneMenu, loadShortcutsPanel)
+  const closeShortcuts = () => setShortcutsOpen(false)
   const shortcutsPanel = shortcutsMounted && (
-    <Suspense fallback={null}>
-      <ShortcutsPanel open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-    </Suspense>
+    <PanelErrorBoundary fallback={<PanelErrorDrawer title="Keyboard shortcuts" open={shortcutsOpen} onClose={closeShortcuts} />}>
+      <Suspense fallback={null}>
+        <ShortcutsPanel open={shortcutsOpen} onClose={closeShortcuts} />
+      </Suspense>
+    </PanelErrorBoundary>
   )
   const { scope: commandScope } = useSlateCommand()
   // Same rule as the field: a slate, or a game page that registered its week's games.
@@ -153,17 +158,19 @@ function Nav() {
           body: { background: 'var(--bg-app)', padding: 0 },
         }}
       >
-        <Suspense fallback={null}>
-          <PhoneMenu
-            pathname={pathname}
-            adminVisible={adminVisible}
-            modelPath={nav.sections.find(section => section.key === 'model')?.path ?? null}
-            onNavigate={path => {
-              navigate(path)
-              setDrawerOpen(false)
-            }}
-          />
-        </Suspense>
+        <PanelErrorBoundary fallback={<PanelErrorMessage />}>
+          <Suspense fallback={null}>
+            <PhoneMenu
+              pathname={pathname}
+              adminVisible={adminVisible}
+              modelPath={nav.sections.find(section => section.key === 'model')?.path ?? null}
+              onNavigate={path => {
+                navigate(path)
+                setDrawerOpen(false)
+              }}
+            />
+          </Suspense>
+        </PanelErrorBoundary>
       </Drawer>
       {shortcutsPanel}
     </>
@@ -218,9 +225,11 @@ export default function App() {
               <a className="app-skip-link" href="#main" onClick={skipToMain}>Skip to content</a>
               <Nav />
               <main id="main" className="app-main" tabIndex={-1}>
-                <Suspense fallback={<RouteFallback />}>
-                  <AppRoutes />
-                </Suspense>
+                <RouteErrorBoundary>
+                  <Suspense fallback={<RouteFallback />}>
+                    <AppRoutes />
+                  </Suspense>
+                </RouteErrorBoundary>
               </main>
             </div>
           </SlateCommandProvider>
