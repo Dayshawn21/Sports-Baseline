@@ -2,7 +2,7 @@
 
 **From build-plan:** feature 80
 **Build attempt:** 1
-**Status:** in review on PR 152, C1 to C4 fixed locally; real-data checks not run
+**Status:** verified
 **Branch:** feature/tennis-serve-point-storage
 
 Build-plan line, added under 79:
