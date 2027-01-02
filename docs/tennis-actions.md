@@ -24,9 +24,10 @@ job stores no total-games or game-spread lines. Only matches the feed marks
 A run stops before any odds
 batch when the remaining requests are at the safety floor or cannot be
 read (the rule NFL and NHL share, `app/core/odds_api_io_quota.py`), and exits
-nonzero when the provider's plan refuses every odds batch (402/403). Tennis stops
-at 5 remaining, NFL and NHL at 40. The events request comes before that check, so
-a tennis run with matches to price spends one request even at the floor.
+nonzero when the provider's plan refuses every odds batch (402/403). Tennis sends
+no more odds batches at 5 remaining, NFL and NHL at 40. In all three the events
+request comes before that check, so a run with matches or games to price spends
+one request even at the floor.
 
 Game Odds also follows each successful Match Ingest, scheduled or manual,
 because GitHub starts both schedules hours late. On 2027-01-01 the ingest

@@ -74,9 +74,12 @@ its gaps prove too long.
 Odds-API.io drops to 100 requests a day on January 5, shared with NFL and NHL.
 There is no shared reserve; each job checks the remaining balance itself:
 
-- Tennis odds stop sending batches at 5 remaining. The events request comes before
-  that check, so each later run with matches to price still spends one.
-- NFL and NHL stop at 40 remaining, so they give way to tennis first.
+- Tennis sends no more odds batches at 5 remaining.
+- NFL and NHL send no more odds batches at 40 remaining, so they give way to tennis
+  first.
+
+In all three the events request comes before that check, so a later run with
+matches or games to price still spends one request.
 
 | Source | Typical day | Busy day |
 |---|---|---|
@@ -86,10 +89,10 @@ There is no shared reserve; each job checks the remaining balance itself:
 | NFL and NHL, about 3 starts each at 3 requests | 18 | 18 |
 | **Total** | **60** | **110** |
 
-A busy day does not fit. NFL and NHL stop first, once 60 requests are spent, and
-the last tennis runs can also stop early. Without the odds job's own schedule the
-total is 84, which fits the 100, but NFL and NHL runs late in that day would still
-be skipped.
+A busy day does not fit. NFL and NHL lose their odds batches first, once 60
+requests are spent, and the last tennis runs can also stop early. Without the odds
+job's own schedule the total is 84, which fits the 100, but late NFL and NHL runs
+that day would still fetch events and no odds.
 
 ## Steps
 
