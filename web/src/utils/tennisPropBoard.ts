@@ -206,13 +206,6 @@ export function payoutTier(line: Pick<PropLine, 'oddsType' | 'source'>): 'standa
   return 'standard'
 }
 
-export function winASetStrength(modelProbability: number | null | undefined): 'LOCK' | 'STRONG' | null {
-  if (modelProbability == null) return null
-  if (modelProbability >= 0.70) return 'LOCK'
-  if (modelProbability >= 0.62) return 'STRONG'
-  return null
-}
-
 /**
  * Turns existing match predictions into side-specific board rows without adding a new API.
  * Reference only: tennis moneyline picks are off since 26d (MONEYLINE_PICKS_ENABLED in
@@ -265,7 +258,6 @@ export function winASetBoardRows(matches: MatchBestPicks[]): PropLine[] {
   return matches.flatMap(match => match.picks.flatMap((pick, index) => {
       if (pick.pickType !== 'derived' || pick.label !== 'Win a Set' || pick.oddsSource !== 'unpriced' || pick.modelProb == null) return []
       const modelProb = pick.modelProb
-      const strength = winASetStrength(modelProb)
       return {
         id: -(match.matchId * 10 + index + 3),
         playerId: null,
@@ -279,7 +271,7 @@ export function winASetBoardRows(matches: MatchBestPicks[]): PropLine[] {
         startTime: match.startUtc,
         pOver: null,
         pUnder: null,
-        confidence: strength ?? pick.confidence,
+        confidence: null,
         recommendation: null,
         statAvg: modelProb * 100,
         edgePct: pick.edgePct,

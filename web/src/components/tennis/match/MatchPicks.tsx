@@ -13,7 +13,6 @@ function PickRows({ picks, bestBet }: { picks: BestPick[]; bestBet: boolean }) {
       <div className="tennis-match-picks__numbers">
         <span>{fmtAmerican(pick.oddsAmerican)} · Model {fmtPct(pick.modelProb)}</span>
         <span className="tennis-match-picks__ev">{fmtEv(pick.evPct)} EV</span>
-        <span className="tennis-tier is-neutral">{pick.confidence}</span>
       </div>
     </li>)}
   </ul>
