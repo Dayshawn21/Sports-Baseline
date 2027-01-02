@@ -1,6 +1,6 @@
 # Tennis odds timing plan
 
-Status: option F chosen and built 2027-01-01, not merged. Times are UTC unless
+Status: option F chosen, built and merged 2027-01-01 (#148). Times are UTC unless
 marked.
 
 ## The problem
@@ -53,7 +53,7 @@ and a timer inside the API (512 MB, and restarts would lose or repeat runs).
 ## Chosen: F, GitHub's own jobs start the chain
 
 `tennis-refresh.yml` listens for every scheduled job outside the chain. When one
-succeeds and the last good match ingest is at least four hours old, it runs
+succeeds on its schedule and the last good match ingest is at least four hours old, it runs
 matches, odds and forecasts in order.
 
 Replayed on December's real run times and 643 finished matches:
@@ -72,7 +72,14 @@ its gaps prove too long.
 ### Request budget
 
 Odds-API.io drops to 100 requests a day on January 5, shared with NFL and NHL.
-The jobs stop at a floor of 20, leaving 80.
+There is no shared reserve; each job checks the remaining balance itself:
+
+- Tennis sends no more odds batches at 5 remaining.
+- NFL and NHL send no more odds batches at 40 remaining, so they give way to tennis
+  first.
+
+In all three the events request comes before that check, so a later run with
+matches or games to price still spends one request.
 
 | Source | Typical day | Busy day |
 |---|---|---|
@@ -82,13 +89,15 @@ The jobs stop at a floor of 20, leaving 80.
 | NFL and NHL, about 3 starts each at 3 requests | 18 | 18 |
 | **Total** | **60** | **110** |
 
-A busy day does not fit. Without the odds job's own schedule it is 84, still
-slightly over, so the last runs of such a day would stop early.
+A busy day does not fit. NFL and NHL lose their odds batches first, once 60
+requests are spent, and the last tennis runs can also stop early. Without the odds
+job's own schedule the total is 84, which fits the 100, but late NFL and NHL runs
+that day would still fetch events and no odds.
 
 ## Steps
 
 1. Done 2027-01-01: the chain ran once from a manual Tennis Match Ingest.
-2. Built 2027-01-01: option F, with tests. Merge needs its own yes.
+2. Done 2027-01-01: option F built with tests and merged.
 3. Watch three days.
 4. If they pass, remove the odds job's four-hour schedule in a small pull
    request.
