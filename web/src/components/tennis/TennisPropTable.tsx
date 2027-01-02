@@ -91,10 +91,10 @@ function rowModel({ item: { row, rated }, path, from, label, reasons }: RowInput
     footer: reasons && <>
       <button type="button" className="tennis-prop-text-action" onClick={reasons.onToggle}
         aria-expanded={reasons.open} aria-controls={reasons.open ? reasons.panelId : undefined}
-        aria-label={`${reasons.open ? 'Hide' : 'Show'} why ${card.playerName}'s ${market} ${card.valueText} could go over or under`}>
-        {reasons.open ? 'Hide why' : 'Why over / under'}
+        aria-label={`${reasons.open ? 'Hide' : 'Show'} projection details for ${card.playerName}'s ${market} ${card.valueText}`}>
+        {reasons.open ? 'Hide projection details' : 'Projection details'}
       </button>
-      {reasons.open && <div id={reasons.panelId} className="tennis-prop-reasons-panel"><TennisPropReasons propId={row.id} /></div>}
+      {reasons.open && <div id={reasons.panelId} className="tennis-prop-reasons-panel"><TennisPropReasons row={row} /></div>}
     </>,
   }
 }

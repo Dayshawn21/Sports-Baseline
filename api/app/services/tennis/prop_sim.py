@@ -27,18 +27,11 @@ from app.core.rolling_stats import pick_stats_for_player
 from app.core.tennis_match_chain import SET_EFFECT_SD, solve_holds
 from app.core.tennis_match_sim import ACE_RATE_SHAPE, DEFAULT_DRAWS, DF_RATE_SHAPE, MatchDraws, simulate_match
 from app.core.tennis_tiebreak import TiebreakRule
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.repositories.matches import (
-    MarketTotal,
-    get_market_totals,
-    get_market_win_probs,
-    get_opponent_ids,
-    get_prediction_win_probs,
-)
-from app.repositories.players import PlayerRollingStats, get_rolling_stats_batch_all_surfaces
+from app.repositories.matches import MarketTotal
+from app.repositories.players import PlayerRollingStats
 from app.repositories.props import Prop
 from app.schemas.props import PropLine
+from app.services.tennis.prop_enrichment import PropInputs as SimInputs
 
 _StatReader = Callable[[MatchDraws, int], np.ndarray]
 
@@ -107,17 +100,6 @@ def line_probabilities(values: np.ndarray, line: float) -> PropProbabilities:
 _OVER_ONLY = frozenset({"demon", "goblin"})
 _ACE_STATS = frozenset({"aces", "fantasy_score"})
 _DF_STATS = frozenset({"double_faults", "fantasy_score"})
-
-
-@dataclass(frozen=True)
-class SimInputs:
-    """What `prop_enrichment.enrich_with` already loads for the same props."""
-
-    opponent_ids: dict[tuple[int, int], int]
-    rolling_stats: dict[tuple[int, str | None], PlayerRollingStats]
-    prediction_probs: dict[tuple[int, int], float]
-    market_probs: dict[tuple[int, int], float]
-    market_totals: dict[int, MarketTotal]
 
 
 @dataclass(frozen=True)
@@ -289,19 +271,6 @@ def _sim_line(prop: Prop, line: PropLine, sim: MatchSim | None) -> PropLine:
         "projection_inputs": _projection_inputs(sim, player),
         "projection_status": "ok",
     })
-
-
-async def load_sim_inputs(db: AsyncSession, props: list[Prop]) -> SimInputs:
-    """The inputs `enrich_props` loads, once, so v3 (`prop_enrichment.enrich_with`) and v4 read the same values."""
-    opponent_ids = await get_opponent_ids(db, props)
-    player_ids = {p.player_id for p in props if p.player_id is not None} | set(opponent_ids.values())
-    return SimInputs(
-        opponent_ids=opponent_ids,
-        rolling_stats=await get_rolling_stats_batch_all_surfaces(db, list(player_ids)),
-        prediction_probs=await get_prediction_win_probs(db, props),
-        market_probs=await get_market_win_probs(db, props),
-        market_totals=await get_market_totals(db, props),
-    )
 
 
 def sim_prop_lines(props: list[Prop], lines: list[PropLine], inputs: SimInputs) -> list[PropLine]:

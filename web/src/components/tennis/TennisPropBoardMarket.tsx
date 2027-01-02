@@ -77,10 +77,10 @@ function rowModel(item: TennisPropRow, { label, matches, from, open, onToggle }:
     altsDetailLabel: 'model P(over)',
     footer: hasReasons(main) && <>
       <button type="button" className="tennis-prop-text-action" onClick={onToggle} aria-expanded={open} aria-controls={open ? panelId : undefined}
-        aria-label={`${open ? 'Hide' : 'Show'} why ${item.row.playerName}'s ${label.toLowerCase()} ${card.valueText} could go over or under`}>
-        {open ? 'Hide why' : `Why over / under ${card.valueText}`}
+        aria-label={`${open ? 'Hide' : 'Show'} projection details for ${item.row.playerName}'s ${label.toLowerCase()} ${card.valueText}`}>
+        {open ? 'Hide projection details' : `Projection details ${card.valueText}`}
       </button>
-      {open && <div id={panelId} className="tennis-prop-reasons-panel"><TennisPropReasons propId={main.id} /></div>}
+      {open && <div id={panelId} className="tennis-prop-reasons-panel"><TennisPropReasons row={main} /></div>}
     </>,
   }
   if (main.playerId === null) return model

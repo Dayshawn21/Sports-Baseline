@@ -30,8 +30,8 @@ from app.repositories.player_match_stats import (
 from app.repositories.players import PlayerRollingStats, get_player_name_index, upsert_rolling_stats
 from app.repositories.tennis_elo_report import begin_read_only_report
 from app.repositories.tennis_serve_coverage import get_fingerprints
-from app.services.tennis.prop_enrichment import enrich_props
-from app.services.tennis.prop_sim import load_sim_inputs, sim_prop_lines
+from app.services.tennis.prop_enrichment import enrich_props, load_prop_inputs
+from app.services.tennis.prop_sim import sim_prop_lines
 from app.services.tennis.prop_snapshots import PROJECTION_VERSION, SNAPSHOT_ELIGIBILITY_POLICY
 from app.services.tennis.track_record import TIER_RULE_VERSION, build_line_settlement, build_tier_grading
 from tests.postgres.seed import START, add_match, add_odds, add_player, add_prop, before_start, count
@@ -221,7 +221,7 @@ async def _projections(db: AsyncSession, prop_id: int, now: datetime) -> list[di
     prop = await props.get_prizepicks_prop(db, prop_id)
     assert prop is not None
     v3 = await enrich_props(db, [prop], now=now)
-    v4 = sim_prop_lines([prop], v3, await load_sim_inputs(db, [prop]))
+    v4 = sim_prop_lines([prop], v3, await load_prop_inputs(db, [prop]))
     return [line.model_dump(mode="json") for line in (*v3, *v4)]
 
 

@@ -88,6 +88,10 @@ Applying the migration and running the reload against the shared database each n
 
 ## 4. Ace research page
 
+**The part that fits any stat is built** (build-plan item 81, 2027-01-02): the three bullets below, for
+every PrizePicks stat. Choosing aces or total games, the work specific to that stat, and the tester
+check are still open.
+
 Extend the prop board's reasons drawer (`TennisPropReasons`), which covers PrizePicks lines only:
 
 - line, source and time

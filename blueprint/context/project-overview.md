@@ -110,6 +110,9 @@ admin surface.
   search 9/10 answer checks at $0.00066 a question; full context 10/10 at
   $0.00132); not enabled in production.
 - [x] 77 - Ask Lineform NHL answers: games, players, validated picks and record.
+- [ ] 81 - tennis prop evidence drawer: `GET /tennis/props/prizepicks/{prop_id}/reasons`
+  also returns `evidence`, the inputs that stat's projection used, worked out
+  when asked. Display only. Built; not merged yet.
 
 **Content analysis:** [x] 46 - `analysis/` notebooks for the Numbers Behind the
 Game account, read-only, own venv, never part of the app.

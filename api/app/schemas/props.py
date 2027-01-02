@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
@@ -146,6 +146,32 @@ class RecentSummarySchema(_CamelModel):
     median: float
 
 
+class EvidenceItemSchema(_CamelModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
+    key: str
+    label: str
+    text: str
+    group: Literal["summary", "detail"]
+
+
+class PropEvidenceSchema(_CamelModel):
+    """Where a line's projection came from (81), worked out when it was asked for."""
+
+    source: str
+    line_seen_at: datetime            # the last pull that still had the line
+    calculated_at: datetime
+    projection: Optional[float]
+    status: str
+    matches: Optional[int]
+    stats_surface: Optional[str]      # null when the sample covers every court
+    stats_computed_at: Optional[datetime]
+    length_source: Optional[Literal["book", "model"]]
+    match_length: Optional[float]
+    formula: Optional[str]
+    inputs: list[EvidenceItemSchema]
+    notes: list[PropReasonSchema]
+
+
 class TennisPropReasonsResponse(_CamelModel):
     """Why a line could go over or under (63): reference, never a pick."""
 
@@ -159,3 +185,4 @@ class TennisPropReasonsResponse(_CamelModel):
     over: list[PropReasonSchema]
     under: list[PropReasonSchema]
     caveats: list[PropReasonSchema]
+    evidence: PropEvidenceSchema

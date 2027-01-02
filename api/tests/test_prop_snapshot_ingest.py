@@ -100,7 +100,7 @@ def _wire(monkeypatch: pytest.MonkeyPatch, props: list[Prop], inserts: list[list
 
     monkeypatch.setattr(ingest, "SessionLocal", lambda: session)
     monkeypatch.setattr(ingest, "get_today_props", load)
-    monkeypatch.setattr(ingest, "load_sim_inputs", load_inputs)
+    monkeypatch.setattr(ingest, "load_prop_inputs", load_inputs)
     monkeypatch.setattr(ingest, "enrich_with", enrich)
     monkeypatch.setattr(ingest, "sim_prop_lines", simulate)
     monkeypatch.setattr(ingest, "datetime", Clock)

@@ -1,4 +1,4 @@
-/* Why over / Why under (63): neutral text only, never the signal greens or reds. */
+/* Projection details (81) and background (63): neutral text only, never the signal greens or reds. */
 .prop-table tr.tennis-prop-table__reasons-row td {
   padding: 4px 10px 16px;
   white-space: normal;
@@ -12,6 +12,45 @@
   padding-top: var(--space-3);
 }
 
+.tennis-prop-reasons__projection {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 720px;
+  padding: var(--space-3) 0;
+}
+
+.tennis-prop-reasons__projection p { margin: 0; }
+.tennis-prop-reasons__line b { margin-right: var(--space-2); color: var(--text-primary); font-weight: 600; }
+.tennis-prop-reasons__change { color: var(--text-primary); font-size: 13px; }
+
+.tennis-prop-reasons__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+}
+
+.tennis-prop-reasons__facts dt,
+.tennis-prop-reasons__inputs dt { color: var(--text-secondary); font-size: 12px; font-weight: 400; }
+.tennis-prop-reasons__facts dd { margin: 0; color: var(--text-primary); font: 600 18px/1.3 var(--font-num); }
+.tennis-prop-reasons__facts small { display: block; color: var(--text-muted); font: 400 12px var(--font-body); }
+
+.tennis-prop-reasons__inputs { display: grid; gap: 6px; margin: 0; }
+.tennis-prop-reasons__inputs > div { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-3); }
+.tennis-prop-reasons__inputs dd { margin: 0; color: var(--text-primary); font-size: 13px; }
+.tennis-prop-reasons__formula { color: var(--text-primary); font: 500 13px var(--font-num); }
+
+.tennis-prop-reasons__more { border-top: 1px solid var(--border-subtle); }
+.tennis-prop-reasons__more summary { padding: 10px 0; color: var(--text-secondary); font-size: 13px; cursor: pointer; }
+.tennis-prop-reasons__more summary:hover { color: var(--text-primary); }
+.tennis-prop-reasons__more summary:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; border-radius: 2px; }
+.tennis-prop-reasons__more > :last-child { padding-bottom: var(--space-3); }
+
+@media (pointer: coarse) {
+  .tennis-prop-reasons__more summary { padding: 13px 0; }
+}
+
+.tennis-prop-reasons__projection h4,
 .tennis-prop-reasons h4 {
   margin: 0 0 var(--space-2);
   color: var(--text-secondary);
@@ -71,4 +110,5 @@
 
 @media (max-width: 600px) {
   .tennis-prop-reasons { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .tennis-prop-reasons__inputs > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
