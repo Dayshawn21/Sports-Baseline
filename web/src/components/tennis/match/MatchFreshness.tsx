@@ -1,4 +1,3 @@
-import MatchCard from '~/components/tennis/match/MatchCard'
 import type { MatchDetail } from '~/types/tennis'
 import { bookLabel } from '~/utils/matchOdds'
 import { TZ_LABEL, fmtSurface } from '~/utils/format'
@@ -10,7 +9,8 @@ export default function MatchFreshness({ detail }: { detail: MatchDetail }) {
   const overall = researchPair(detail, true)
   const eloDates = players.map(player => detail.research?.players.find(item => item.playerId === player.playerId)?.eloAsOfDate)
   const odds = detail.research?.odds ?? []
-  return <MatchCard title="Data freshness">
+  return <details className="tennis-match-freshness">
+    <summary>Data freshness</summary>
     <p className="tennis-research-note">{ratingsNote(detail.research?.eloSource)} Refresh times describe when rolling statistics were stored. Statistics cover the last 52 weeks and are current snapshots.</p>
     <div className="tennis-research-table-wrap"><table className="tennis-research-table" aria-label="Player data update dates">
       <thead><tr><th scope="col">Input</th>{players.map(player => <th scope="col" key={player.playerId}>{player.name}</th>)}</tr></thead>
@@ -26,5 +26,5 @@ export default function MatchFreshness({ detail }: { detail: MatchDetail }) {
         : <div><dt>Book odds fetched</dt><dd>Unavailable</dd></div>}
     </dl>
     <p className="tennis-research-note">Timestamps are in your local time ({TZ_LABEL}). Date-only ELO and workload records retain their source dates. Odds timestamps use the newest stored row per book{detail.startUtc ? ' before the scheduled start.' : '; no start time is available to establish a pre-match cutoff.'} Update times do not guarantee complete data coverage.</p>
-  </MatchCard>
+  </details>
 }

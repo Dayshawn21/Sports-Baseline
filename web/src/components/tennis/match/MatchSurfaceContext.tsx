@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import MatchCard from '~/components/tennis/match/MatchCard'
+import MatchFactor from '~/components/tennis/match/MatchFactor'
 import type { MatchDetail, MatchResearchStats } from '~/types/tennis'
 import { fmtPct } from '~/utils/odds'
 import { fmtSurface } from '~/utils/format'
@@ -53,7 +53,8 @@ export default function MatchSurfaceContext({ detail }: { detail: MatchDetail })
     <button type="button" aria-pressed={!overall} onClick={() => setOverall(false)}>{detail.surface ? fmtSurface(detail.surface) : 'Match surface'}</button>
     <button type="button" aria-pressed={overall} onClick={() => setOverall(true)}>All surfaces</button>
   </div>
-  return <MatchCard title="Surface &amp; serve comparison" action={scopeSwitch}>
+  return <MatchFactor title="Surface and serve" hint="Win rate, hold, serve and return">
+    {scopeSwitch}
     <p className="tennis-research-note">{scope} · Last 52 weeks · TennisAbstract · Current rolling snapshot.</p>
     {detail.indoor && !overall && <p className="tennis-research-note">Includes indoor and outdoor matches on this surface.</p>}
     {isFinished(detail) && <p className="tennis-research-note">These are current statistics, not the stats available before this finished match.</p>}
@@ -72,5 +73,5 @@ export default function MatchSurfaceContext({ detail }: { detail: MatchDetail })
       </tbody>
     </table></div>
     <p className="tennis-research-note">First serves in is per service point; serve points won is per first- or second-serve point. Return points won is one minus the corresponding serve-points-won rate allowed to opponents. The same {scope.toLowerCase()} match samples apply to both tables; point-count denominators are unavailable.</p>
-  </MatchCard>
+  </MatchFactor>
 }
