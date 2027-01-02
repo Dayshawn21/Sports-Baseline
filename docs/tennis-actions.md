@@ -1,6 +1,6 @@
 # Tennis GitHub Actions
 
-Tennis uses eight workflow files, with the same UTC schedules and ingest commands
+Tennis uses nine workflow files, with the same UTC schedules and ingest commands
 as the previous combined workflow. This split is implemented locally; GitHub
 registration and runner behavior require a separately approved merge/push and
 remote verification. It does not reduce API usage or change provider limits.
@@ -8,6 +8,7 @@ remote verification. It does not reduce API usage or change provider limits.
 | Actions entry | File | Schedule (UTC) | Manual operation |
 |---|---|---|---|
 | Tennis Match Ingest | `tennis-ingest.yml` | Daily 06:30 | Run directly; matches and H2H |
+| Tennis Refresh | `tennis-refresh.yml` | After a scheduled run of any job outside the chain succeeds (not a manual one), when matches were last ingested at least four hours ago | None; runs matches, odds, then forecasts |
 | Tennis Game Odds | `tennis-odds.yml` | Every four hours at :10; also after each successful Tennis Match Ingest run | Run directly; next 14 hours |
 | Tennis Total Games | `tennis-totals.yml` | Daily 12:45 | Run directly; next 24 hours |
 | Tennis PrizePicks Prop Lines | `tennis-prop-lines.yml` | Daily 13:00 and 19:45; the 19:45 run then snapshots projections | Run directly |
@@ -23,13 +24,25 @@ job stores no total-games or game-spread lines. Only matches the feed marks
 A run stops before any odds
 batch when the remaining requests are at the safety floor or cannot be
 read (the rule NFL and NHL share, `app/core/odds_api_io_quota.py`), and exits
-nonzero when the provider's plan refuses every odds batch (402/403).
+nonzero when the provider's plan refuses every odds batch (402/403). Tennis sends
+no more odds batches at 5 remaining, NFL and NHL at 40. In all three the events
+request comes before that check, so a run with matches or games to price spends
+one request even at the floor.
 
 Game Odds also follows each successful Match Ingest, scheduled or manual,
 because GitHub starts both schedules hours late. On 2027-01-01 the ingest
 stored 38 of the day's 39 matches at 15:13 UTC, after the last odds run
 (12:42), so none had a price. This adds about one run a day, at most 11 of the
 100 requests on the busiest slate seen, and forecasts then follow that odds run.
+
+Tennis Refresh exists because GitHub starts only some of a workflow's scheduled
+runs: the odds job got 20 of 42 from 2026-12-25 to 2026-12-31. The other jobs
+start at scattered hours, so whichever finishes next runs the chain once it is
+due (`.github/scripts/tennis_refresh_due.py`). Replayed on December's start
+times it gives 5 runs a day, or 3.9 from the year-round jobs alone, and a run not
+yet due ends after its check. It calls the three workflows in one run, so their
+own follow-on triggers do not fire twice. A new scheduled workflow must be added
+to its list; `test_tennis_refresh_workflow.py` fails until it is.
 
 Total Games (48b, added after the split) stores book total-games lines from
 The Odds API for ATP and WTA tour-level matches, Pinnacle first. It runs after

@@ -1,0 +1,84 @@
+name: Tennis Refresh
+
+on:
+  # GitHub starts scheduled runs hours late or not at all, whatever the cadence.
+  # Every scheduled job outside the tennis chain is listed: whichever finishes
+  # next starts the chain when it is due.
+  workflow_run:
+    workflows:
+      - "Data Freshness Check"
+      - "NBA Ingest"
+      - "NBA Injury Snapshots"
+      - "NBA Game Odds"
+      - "NBA Preseason"
+      - "NBA PrizePicks Prop Lines"
+      - "NFL Data Ingest"
+      - "NFL DraftKings and FanDuel Odds"
+      - "NFL PrizePicks Prop Lines"
+      - "NFL Sportsbook Prop Odds"
+      - "NFL Scores"
+      - "NFL Game Weather"
+      - "NHL Injury and Goalie Snapshots"
+      - "NHL Ingest"
+      - "NHL DraftKings and FanDuel Odds"
+      - "NHL PrizePicks Prop Lines"
+      - "Soccer Ingest"
+      - "Soccer Odds"
+      - "Tennis Box Scores and Candidate ELO"
+      - "Tennis Player Stats"
+      - "Tennis PrizePicks Prop Lines"
+      - "Tennis Total Games"
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tennis-refresh
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The called workflows read this same event and skip themselves after a failure.
+    # A job started by hand must not write matches or spend odds requests here.
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'schedule'
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      due: ${{ steps.due.outputs.due }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: Check when matches were last ingested
+        id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/tennis_refresh_due.py
+
+  # One run calls all three in order. Were the ingest started on its own here, the
+  # not-due runs would also end in success and set off odds and forecasts.
+  matches:
+    name: Matches
+    needs: check
+    if: needs.check.outputs.due == 'true'
+    uses: ./.github/workflows/tennis-ingest.yml
+    secrets: inherit
+
+  odds:
+    name: Odds
+    needs: matches
+    uses: ./.github/workflows/tennis-odds.yml
+    secrets: inherit
+
+  forecasts:
+    name: Forecasts
+    needs: odds
+    uses: ./.github/workflows/tennis-predictions.yml
+    secrets: inherit
