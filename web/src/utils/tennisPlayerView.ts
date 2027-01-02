@@ -24,15 +24,16 @@ export function playerTabSearch(params: URLSearchParams, tab: PlayerTab): URLSea
 
 interface PropSource {
   isLoading: boolean
+  isError: boolean
   data: unknown
 }
 
-/** A source with nothing loaded could hold this player's lines, so no tabs then means incomplete, not empty. */
+/** A source that failed could hold this player's lines, even when an older answer is still cached, so no tabs then means incomplete, not empty. */
 export function playerPropsState(tabCount: number, books: readonly PropSource[], others: readonly PropSource[]): 'loading' | 'incomplete' | 'empty' | 'ready' {
   const sources = [...books, ...others]
   const missing = (source: PropSource) => source.data === undefined
   if (sources.some(source => source.isLoading)) return 'loading'
   if (books.every(missing)) return 'incomplete'
   if (tabCount > 0) return 'ready'
-  return sources.some(missing) ? 'incomplete' : 'empty'
+  return sources.some(source => source.isError || missing(source)) ? 'incomplete' : 'empty'
 }

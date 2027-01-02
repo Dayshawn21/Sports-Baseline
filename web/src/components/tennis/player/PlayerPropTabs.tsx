@@ -84,7 +84,7 @@ function useBoardTabs(playerId: number, playerName: string) {
     predictions: matches ?? [],
     state: playerPropsState(tabs.length, [prizePicks, draftKings], [predictions, bestPicks]),
     retry: () => {
-      for (const query of [prizePicks, draftKings, predictions, bestPicks]) if (query.data === undefined) void query.refetch()
+      for (const query of [prizePicks, draftKings, predictions, bestPicks]) if (query.isError || query.data === undefined) void query.refetch()
     },
   }
 }

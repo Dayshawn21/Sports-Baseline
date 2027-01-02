@@ -33,14 +33,21 @@ describe('player page tab', () => {
 })
 
 describe('playerPropsState', () => {
-  const loaded = { isLoading: false, data: {} }
-  const failed = { isLoading: false, data: undefined }
-  const pending = { isLoading: true, data: undefined }
+  const loaded = { isLoading: false, isError: false, data: {} }
+  const failed = { isLoading: false, isError: true, data: undefined }
+  const pending = { isLoading: true, isError: false, data: undefined }
 
   it('says no props are listed only when every source loaded', () => {
     expect(playerPropsState(0, [loaded, loaded], [loaded, loaded])).toBe('empty')
     expect(playerPropsState(0, [failed, loaded], [loaded, loaded])).toBe('incomplete')
     expect(playerPropsState(0, [loaded, loaded], [failed, loaded])).toBe('incomplete')
+  })
+
+  it('does not read an old empty answer as current when its refresh failed', () => {
+    const staleEmpty = { isLoading: false, isError: true, data: { props: [] } }
+    expect(playerPropsState(0, [staleEmpty, loaded], [loaded, loaded])).toBe('incomplete')
+    expect(playerPropsState(0, [loaded, loaded], [staleEmpty, loaded])).toBe('incomplete')
+    expect(playerPropsState(2, [staleEmpty, staleEmpty], [loaded, loaded])).toBe('ready')
   })
 
   it('shows the props that did load, unless no book loaded', () => {
