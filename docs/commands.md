@@ -185,7 +185,10 @@ per command; read this file before running, scheduling or changing one.
   side; it reads adopt only when its fixed 200-pick, 4-week sample clears
   break-even by 3 SE, and a reject is final for that version. Undecided slices
   print size only, no running hit rate. The first real run needs a separate
-  yes in chat; changing a rule constant means a new rule name and sample.
+  yes in chat; changing a rule constant means a new rule name and sample. The
+  book anchor means a stored line of 17+, not that `props-v3` used it: when the
+  average the line implies is under 17, v3 uses the model's match length. The
+  snapshot's `projection_inputs.projection_source` records which one it used.
 - Tennis shrinkage diagnostic (66a): `python -m app.backtest.tennis_shrink_diagnostic
   --live | --history [--data-dir DIR]`. Read-only exploration, never a verdict.
   `--live` replays `ensemble-v3` on settled live matches that never had a v3

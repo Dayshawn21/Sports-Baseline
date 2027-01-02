@@ -9,7 +9,7 @@ import { nflPlayerMarketLink } from '~/utils/nflPlayer'
 import { nbaSlateSummary, type NbaSlateDigestItem } from '~/utils/nbaSlate'
 import type { NflSlateDigestItem } from '~/utils/nflSlate'
 import { nhlSlateSummary } from '~/utils/nhlSlate'
-import { enrichTennisPropLines, isTennisRateable, marketTitle, payoutTier } from '~/utils/tennisPropBoard'
+import { enrichTennisPropLines, isTennisRateable, marketKey, marketTitle, payoutTier } from '~/utils/tennisPropBoard'
 import { propPlayerPath } from '~/utils/tennisPlayerProps'
 import { signedGapUnits } from '~/utils/gapUnits'
 import { tzLabelAt, fmtSigned } from '~/utils/format'
@@ -222,6 +222,17 @@ export function isPricedMatch(match: MatchPrediction): boolean {
   return match.p1OddsAmerican != null && match.p2OddsAmerican != null
 }
 
+/** Mirrors `TOTALS_DEPENDENT_STATS` in `api/app/core/prop_projection.py`. */
+const LENGTH_DEPENDENT_STATS = new Set([
+  'total_games', 'total_games_won', 'games_won', 'aces', 'double_faults', 'break_points_won', 'break_points_converted', 'fantasy_score',
+])
+
+/** True when the model set the match length: no book total, or one too low for the projection to use. */
+function ranOnModelTotal(line: PropLine): boolean {
+  if ((line.dataQualityFlags ?? []).includes('no_market_total')) return true
+  return line.marketTotalGames != null && line.projectionSource === 'model_total' && LENGTH_DEPENDENT_STATS.has(marketKey(line.statType))
+}
+
 /**
  * The tennis board's standard PrizePicks lines as gray gap rows: the projection against the line as a share of
  * the line, the NFL rows' unit. Lines whose projection ran on the model total are left out (48a: it ran low).
@@ -229,7 +240,7 @@ export function isPricedMatch(match: MatchPrediction): boolean {
 export function tennisGapRows(props: PropLine[], matches: MatchPrediction[], now: number): HomeGap[] {
   const seen = new Set<string>()
   const ranked = enrichTennisPropLines(props, matches, 'prizepicks')
-    .filter(line => payoutTier(line) === 'standard' && isTennisRateable(line) && !(line.dataQualityFlags ?? []).includes('no_market_total'))
+    .filter(line => payoutTier(line) === 'standard' && isTennisRateable(line) && !ranOnModelTotal(line))
     .flatMap(line => {
       const start = parsedStart(line.startTime ?? null)
       return start === null || start <= now || line.edgePct == null ? [] : [{ line, start, edge: line.edgePct }]

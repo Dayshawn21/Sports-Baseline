@@ -190,6 +190,16 @@ describe('tennisGapRows', () => {
     expect(rows.map(row => row.key)).toEqual(['8'])
   })
 
+  it('leaves out a line whose book total was too low to use, unless the stat does not depend on match length', () => {
+    const unused: Partial<PropLine> = { marketTotalGames: 17.5, projectionSource: 'model_total' }
+    const rows = tennisGapRows([
+      prop(1, { ...unused, edgePct: 50 }), prop(2, { ...unused, statType: 'Total Games', edgePct: 45 }),
+      prop(3, { ...unused, statType: 'Total Sets', edgePct: 20 }),
+      prop(4, { playerId: 12, playerName: 'P2', matchId: 2, startTime: at(5), marketTotalGames: 22.5, projectionSource: 'market_total', edgePct: 10 }),
+    ], matches, NOW)
+    expect(rows.map(row => row.key)).toEqual(['3', '4'])
+  })
+
   it('leaves out a line whose gap shows as 0.0 and keeps the rest in order', () => {
     const rows = tennisGapRows([
       prop(1, { statType: 'Tie Breaks', line: '0.5', statAvg: 0.52, edgePct: 40 }),

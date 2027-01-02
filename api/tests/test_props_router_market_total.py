@@ -47,6 +47,23 @@ def test_no_book_total_keeps_the_model_total():
     assert row.projection_source == "model_total"
 
 
+@pytest.mark.parametrize("stat", ["Total Games", "Aces"])
+def test_a_book_total_the_projection_rejects_reads_as_the_model_total(stat):
+    """17.5 at a 40% over implies about 15 games, so the model set the length; stored fields stay as they were."""
+    row = _row(stat, "5.5", win_prob=0.55, total=17.5, over_prob=0.4)
+    unpriced = _row(stat, "5.5", win_prob=0.55, total=None)
+    assert row.projection_inputs["market_total_mean"] < 17
+    assert row.stat_avg == unpriced.stat_avg
+    assert row.projection_source == row.projection_inputs["projection_source"] == "model_total"
+    assert row.market_total_games == 17.5
+    assert "no_market_total" not in row.data_quality_flags
+
+
+def test_a_book_total_the_projection_uses_reads_as_the_market_total():
+    row = _row("Total Games", "21.5", total=17.5, over_prob=0.5)
+    assert row.projection_source == row.projection_inputs["projection_source"] == "market_total"
+
+
 def test_tour_reaches_the_projection():
     atp = _row("Double Faults", "3.5", tour="ATP")
     wta = _row("Double Faults", "3.5", tour="WTA")
