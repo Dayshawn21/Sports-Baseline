@@ -1,6 +1,6 @@
 # 90-day plan: tennis first
 
-**Status:** draft for review, 2027-01-01. Runs to 2027-03-31. Nothing here is built yet.
+**Status:** draft for review, 2027-01-01. Runs to 2027-03-31. Progress is in `blueprint/build-plan.md`.
 
 This is the one active roadmap. It replaces the local drafts `tennis-competitive-plan.md` and
 `tennis-forecast-roadmap.md`. Study plans with registered rules stay in force and win any conflict
@@ -62,7 +62,10 @@ complete they are, so reuse its patterns and do not repeat its checks.
 
 ## 3. Serve-point storage
 
-`player_match_stats` has no serve points, first serves in, or points won on first and second serve.
+**Done 2027-01-02** (build-plan item 80). The checks below passed on real data, except that unchanged grading
+and projections were proven on synthetic rows.
+
+`player_match_stats` had no serve points, first serves in, or points won on first and second serve.
 Without them, an ace miss cannot be split into serving opportunity and ace rate. This step runs
 whichever stat section 4 chooses, because serve points also help explain hold rates and match length.
 

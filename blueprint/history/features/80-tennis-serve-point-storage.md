@@ -214,11 +214,16 @@ Decided by the owner on 2027-01-01:
 
 <!-- blueprint:completion {"schemaVersion":2,"specBytes":12574,"specSha256":"70040a8fa9c52509ae0f2cff1b124225f141937a72feff0e7090fddf180147a2","branch":"refs/heads/feature/tennis-serve-point-storage","head":"49cdad7d784a4f8fbe38347d360d684f8155392d","baseRef":"refs/heads/master","baseCommit":"2f5f4059b02b6ca9cdbfaecfa65ebe55fc7ce9a8","sourceTree":"96efa82444f9451a509436d9b6a318ebbcac6cf8","landing":"pull-request","absentOptional":[]} -->
 
-## Still open
+## Finished on real data
 
-Build-plan item 80 stays unchecked. Deliverable 3 of `docs/90-day-plan.md` is done only when coverage is
-reported by tour and the section 3 checks pass on real data. Migration `0063`, the dry run, the reload and
-both coverage reports have not been run.
+Everything that was still open when this was archived was done on 2027-01-02 UTC, each step with the owner's
+yes: migration `0063`, the dry run, the reload, the coverage report with its source check, and a second load
+with the same report. Item 80 is checked off.
+
+- **Source check:** `PASS` both times.
+- **Second load:** the same 11 file hashes, row counts, value fingerprints and coverage as the first.
+- **Coverage is reported by tour.** The numbers are kept out of this public repo.
+- **Grading and projections** were proven unchanged on synthetic rows only, by the reload test.
 
 ## Corrections to the spec above
 

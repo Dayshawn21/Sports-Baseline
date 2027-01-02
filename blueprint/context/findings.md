@@ -300,18 +300,18 @@ forward, never on the 2025 holdout again.
 **Suggested fix:** Set `hide_parameters=True` on the engine in `pool.py` (it also cleans the Render log), or state in `AGENTS.md` and `docs/commands.md` that exception messages can hold SQL parameters. The first loses parameter values when debugging; no current requirement is lost.
 **Resolution:**
 
-### F-109 [P3] open - The coverage JSON can say `PASS` for all tours when the check did not pass
+### F-109 [P3] fixed - The coverage JSON can say `PASS` for all tours when the check did not pass
 
 **File:** api/app/core/tennis_serve_coverage_report.py:31; api/app/core/tennis_serve_coverage_report.py:58
 **Found:** 2027-01-02 by /audit independent (scope: current; lenses: quality, security, performance, tests)
 **Why it matters:** `to_json` builds the `ALL` row from `total_check(checks).verdict`, while the terminal table and the exit code use `overall_verdict`, which also refuses a pass when every eligible row of one tour was refused. Reproduced with synthetic rows: ATP proven, WTA refused for `score_mismatch`. The JSON held `source_check_verdict: INSUFFICIENT EVIDENCE` beside an `ALL` row with `verdict: PASS`; the terminal row said `INSUFFICIENT EVIDENCE`. The top-level verdict, the printed report and the exit code are right, so only someone reading the `ALL` row in a saved file is misled.
 **Suggested fix:** Give the `ALL` row `overall_verdict(checks)` in `to_json`, as `_check_lines` does, and assert it in `test_a_tour_whose_rows_were_all_refused_blocks_an_overall_pass`. No current requirement is lost.
-**Resolution:**
+**Resolution:** The `ALL` row now takes `overall_verdict(checks)`, as the printed table does. The named test asserts all three JSON rows; it failed first. Fixed 2027-01-02, awaiting re-review.
 
-### F-110 [P3] open - The spec says `--until` defaults to today, but it has no default end
+### F-110 [P3] fixed - The spec says `--until` defaults to today, but it has no default end
 
 **File:** blueprint/context/current-feature.md:113; api/app/ingest/tennismylife.py:192
 **Found:** 2027-01-02 by /audit independent (scope: current; lenses: quality, security, performance, tests)
 **Why it matters:** With no `--until`, the ingest keeps an event dated after today. That is the better behavior, because qualifying is played before its event's start date, and it keeps the daily run as it was; `docs/commands.md` and a test both state it. Only the spec still says "default today", and it is about to be archived as the record. Following it later would drop those qualifying rows.
 **Suggested fix:** Change "default today" to "default no end" in the spec. Leave the code alone. No current requirement is lost.
-**Resolution:**
+**Resolution:** The reviewed spec is archived unchanged, and the archive's "Corrections to the spec above" section says `--until` has no default end. Fixed 2027-01-02, awaiting re-review.

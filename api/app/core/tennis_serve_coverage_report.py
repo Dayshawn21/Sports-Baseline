@@ -55,7 +55,9 @@ def to_json(
         ],
         "source_check_verdict": None if checks is None else overall_verdict(checks),
         "source_check_not_judged": report.several_rows,
-        "source_check": None if checks is None else [_check_json(c) for c in (*checks, total_check(checks))],
+        "source_check": None if checks is None else [
+            *(_check_json(c) for c in checks), {**_check_json(total_check(checks)), "verdict": overall_verdict(checks)},
+        ],
         "limitations": list(LIMITATIONS),
     }
 
