@@ -86,9 +86,15 @@ def test_matches_then_odds_then_forecasts_run_only_when_due():
         assert "workflow_call" in _triggers(_workflow(file))
 
 
-def test_it_follows_only_successful_jobs():
-    """The called workflows read the same event and skip themselves after a failed one."""
-    assert _workflow("tennis-refresh.yml")["jobs"]["check"]["if"] == "github.event.workflow_run.conclusion == 'success'"
+def test_it_follows_only_successful_scheduled_runs():
+    """The called workflows read the same event and skip themselves after a failed one.
+
+    A listed job started by hand must not write matches or spend odds requests.
+    """
+    condition = " ".join(_workflow("tennis-refresh.yml")["jobs"]["check"]["if"].split())
+    assert condition == (
+        "github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'schedule'"
+    )
 
 
 def test_the_match_ingest_job_keeps_the_name_the_due_check_reads():

@@ -8,7 +8,7 @@ remote verification. It does not reduce API usage or change provider limits.
 | Actions entry | File | Schedule (UTC) | Manual operation |
 |---|---|---|---|
 | Tennis Match Ingest | `tennis-ingest.yml` | Daily 06:30 | Run directly; matches and H2H |
-| Tennis Refresh | `tennis-refresh.yml` | After any scheduled job outside the chain succeeds, when matches were last ingested at least four hours ago | None; runs matches, odds, then forecasts |
+| Tennis Refresh | `tennis-refresh.yml` | After a scheduled run of any job outside the chain succeeds (not a manual one), when matches were last ingested at least four hours ago | None; runs matches, odds, then forecasts |
 | Tennis Game Odds | `tennis-odds.yml` | Every four hours at :10; also after each successful Tennis Match Ingest run | Run directly; next 14 hours |
 | Tennis Total Games | `tennis-totals.yml` | Daily 12:45 | Run directly; next 24 hours |
 | Tennis PrizePicks Prop Lines | `tennis-prop-lines.yml` | Daily 13:00 and 19:45; the 19:45 run then snapshots projections | Run directly |
@@ -24,7 +24,9 @@ job stores no total-games or game-spread lines. Only matches the feed marks
 A run stops before any odds
 batch when the remaining requests are at the safety floor or cannot be
 read (the rule NFL and NHL share, `app/core/odds_api_io_quota.py`), and exits
-nonzero when the provider's plan refuses every odds batch (402/403).
+nonzero when the provider's plan refuses every odds batch (402/403). Tennis stops
+at 5 remaining, NFL and NHL at 40. The events request comes before that check, so
+a tennis run with matches to price spends one request even at the floor.
 
 Game Odds also follows each successful Match Ingest, scheduled or manual,
 because GitHub starts both schedules hours late. On 2027-01-01 the ingest
