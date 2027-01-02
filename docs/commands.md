@@ -123,7 +123,7 @@ per command; read this file before running, scheduling or changing one.
 - ELO: `python -m app.ingest.elo --web`
 - Player stats: `python -m app.ingest.player_stats --today-only`
 - TennisMyLife box scores: `python -m app.ingest.tennismylife [--days-back 21]
-  [--since YYYY-MM-DD] [--dry-run]` (tracked players only, men labelled `ATP`
+  [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--dry-run]` (tracked players only, men labelled `ATP`
   or `CHALLENGER`; the daily run looks back 21 days, so newly matched players
   need one `--since` run for older matches; TennisAbstract
   remains authoritative, and TennisMyLife fills display gaps without changing
@@ -131,6 +131,18 @@ per command; read this file before running, scheduling or changing one.
   not published yet is skipped with a warning, here and in the candidate ELO;
   any other missing file fails the run. A file without the expected columns
   also fails the run, after the readable files are stored
+  - **Serve points (80, migration `0063`):** serve points, first serves in, and points won on
+    first and second serve are stored together or left empty, never as zero. A
+    total of 0 in the source means not recorded, and one above 32,767 would not
+    fit the column, so both are stored empty. A file without those columns
+    only warns, because a failed run also blocks the candidate ELO.
+  - `--until` is the last tournament start date, included, with no end by default:
+    qualifying is played before its event's start date. Each file's SHA-256 is
+    logged, so two runs can be shown to have read the same files.
+  - Read serve points only through `get_serve_points` in
+    `app/repositories/player_match_stats.py`. The shared join prefers the
+    TennisAbstract row, which has none. Stored copies of one box score that
+    disagree on serve points return nothing.
 - Candidate tennis ELO: `python -m app.ingest.tennis_elo` (dry run by
   default; `--write` stores an isolated, immutable current-UTC-day roster;
   `--manifest <path>` reuses reviewed cached inputs). Runs after the 11:00 UTC
@@ -325,6 +337,27 @@ per command; read this file before running, scheduling or changing one.
     does not mean fresh. The report prints the full list.
   - **Repeatable:** the cutoff defaults to now and is printed. Pass it back to
     get the same output from the same stored data.
+- Tennis serve-point coverage (80): `python -m app.ingest.tennis_serve_coverage
+  --start YYYY-MM-DD --end YYYY-MM-DD [--cutoff ISO-TIME] [--json PATH]
+  [--check-sources]`. Read-only, in one transaction that refuses writes. Counts
+  completed singles by tour where both players have a box score from any source,
+  a TennisMyLife box score, and serve points, with item 79's matches, tours and
+  name-and-date linking.
+  - **Fingerprint:** row count and a hash of the stored values per source, for box
+    scores dated in the window, without `fetched_at`. To compare two loads, give
+    the report the same dates as `--since` and `--until`. Equal hashes prove the
+    stored values only; `tests/postgres/test_tennis_serve_points.py` proves that
+    grading and projection outputs do not move.
+  - **`--check-sources`** reads winners and scores to link rows, and prints counts
+    only. Every stored serve point that links by name and date must come back from
+    `get_serve_points`, unless the shared join refuses the row (counted by
+    reason), and the shared join must still return TennisAbstract where it has
+    stats. The row and source are checked, not only the values. Any miss is
+    `FAIL`. A pass needs at least one player-match that proves both. None, or a tour whose eligible rows
+    were all refused, is `INSUFFICIENT EVIDENCE`. Both exit 1. Players with
+    several rows that could be theirs are counted as not judged.
+  - **After a `--since` reload** every refreshed box score has a new `fetched_at`,
+    so either report run with an older cutoff calls those rows unknown.
 - Tennis prop adoption (48g): `python -m app.ingest.tennis_prop_adoption
   [--version props-v3] [--as-of YYYY-MM-DD] [--dry-run]`. Runs the 48e check
   the same way and stores only the adopted slice keys and counts (no hit

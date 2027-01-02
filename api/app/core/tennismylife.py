@@ -14,6 +14,30 @@ _REQUIRED_COLUMNS = frozenset({
     "l_ace", "l_df", "l_SvGms", "l_bpSaved", "l_bpFaced",
 })
 
+# Optional: a file without them still holds good box scores.
+SERVE_FIELDS = frozenset({"svpt", "1stIn", "1stWon", "2ndWon"})
+
+
+@dataclass(frozen=True)
+class ServePoints:
+    """One player's serve in one match. Stored whole or not at all."""
+
+    service_points: int
+    first_serves_in: int
+    first_serve_points_won: int
+    second_serve_points_won: int
+
+
+@dataclass(frozen=True)
+class StoredServePoints:
+    """Serve points as the research lookup returns them, with the row they came from."""
+
+    stats_id: int
+    points: ServePoints
+    source: str
+    copies: tuple[int, ...] = ()
+    """Every stored copy of the same box score holding these values, `stats_id` included."""
+
 
 @dataclass(frozen=True)
 class TmlBoxScore:
@@ -34,6 +58,7 @@ class TmlBoxScore:
     round: str
     tournament: str | None
     score: str | None
+    serve: ServePoints | None = None
 
 
 @dataclass(frozen=True)
@@ -61,6 +86,24 @@ def _optional_int(value: str | None) -> int | None:
         return int(number) if number.is_integer() and number >= 0 else None
     except (ValueError, OverflowError):
         return None
+
+
+# The SMALLINT limit. One larger value would abort the whole load.
+MAX_SERVE_POINTS = 32767
+
+
+def _serve_points(row: Mapping[str, str | None], side: str) -> ServePoints | None:
+    total, first_in, first_won, second_won = (
+        _optional_int(row.get(f"{side}_{field}")) for field in ("svpt", "1stIn", "1stWon", "2ndWon")
+    )
+    if total is None or first_in is None or first_won is None or second_won is None:
+        return None
+    # The source writes 0 serve points for a match it did not record, even beside real aces.
+    if not 0 < total <= MAX_SERVE_POINTS:
+        return None
+    if first_in > total or first_won > first_in or second_won > total - first_in:
+        return None
+    return ServePoints(total, first_in, first_won, second_won)
 
 
 def _required_text(row: Mapping[str, str | None], column: str) -> str:
@@ -106,6 +149,7 @@ def _parse_side(row: Mapping[str, str | None], tour: str, winner: bool) -> TmlBo
         round=round_name,
         tournament=(row["tourney_name"] or "").strip() or None,
         score=(row["score"] or "").strip() or None,
+        serve=_serve_points(row, side),
     )
 
 
@@ -113,6 +157,10 @@ def require_columns(columns: Iterable[str]) -> None:
     missing = _REQUIRED_COLUMNS.difference(columns)
     if missing:
         raise ValueError(f"Missing TennisMyLife columns: {', '.join(sorted(missing))}")
+
+
+def missing_serve_columns(columns: Iterable[str]) -> list[str]:
+    return sorted({f"{side}_{field}" for side in "wl" for field in SERVE_FIELDS}.difference(columns))
 
 
 def parse_rows(rows: Iterable[Mapping[str, str | None]], tour: str) -> list[TmlBoxScore]:

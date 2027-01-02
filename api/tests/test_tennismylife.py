@@ -5,7 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from app.core.tennismylife import PlayerNameIndex, TmlBoxScore, parse_rows, resolve_name
+from app.core.tennismylife import (
+    SERVE_FIELDS, PlayerNameIndex, ServePoints, TmlBoxScore, missing_serve_columns, parse_rows, resolve_name,
+)
 from app.repositories.players import normalize_name
 
 
@@ -28,6 +30,7 @@ def test_straight_sets_has_exact_player_oriented_counts(rows):
         break_points_faced=6, break_points_saved=4,
         break_chances_created=6, break_points_converted=4,
         opponent_name="Jaume Munar", round="RR", tournament="United Cup", score="6-4 6-4",
+        serve=ServePoints(71, 46, 27, 15),
     )
     assert loser == TmlBoxScore(
         player_name="Jaume Munar", tour="ATP",
@@ -37,6 +40,7 @@ def test_straight_sets_has_exact_player_oriented_counts(rows):
         break_points_faced=6, break_points_saved=2,
         break_chances_created=6, break_points_converted=2,
         opponent_name="Sebastian Baez", round="RR", tournament="United Cup", score="6-4 6-4",
+        serve=ServePoints(52, 39, 25, 6),
     )
 
 
@@ -171,3 +175,62 @@ def test_a_wta_lookup_never_finds_a_men_s_row_by_name(label: str) -> None:
 def test_resolve_name_accepts_names_normalized_by_the_repository(name: str) -> None:
     index = PlayerNameIndex(canonical={("joao sousa", "ATP"): 11}, aliases={})
     assert resolve_name(index, normalize_name(name), "ATP") == 11
+
+
+def _serve_row(**serve: str) -> dict[str, str]:
+    row = {
+        "tourney_id": "2026-1", "tourney_name": "Synthetic Open", "tourney_date": "20260105", "surface": "Hard",
+        "round": "R32", "score": "6-4 6-4", "winner_name": "Ana One", "loser_name": "Bea Two",
+    }
+    for side in "wl":
+        row.update({f"{side}_ace": "5", f"{side}_df": "2", f"{side}_SvGms": "10", f"{side}_bpSaved": "1",
+                    f"{side}_bpFaced": "2", f"{side}_svpt": "60", f"{side}_1stIn": "40",
+                    f"{side}_1stWon": "30", f"{side}_2ndWon": "12"})
+    return {**row, **serve}
+
+
+def test_serve_points_are_read_for_each_side():
+    winner, loser = parse_rows([_serve_row(l_svpt="71", l_1stIn="46", l_1stWon="27", l_2ndWon="15")], "WTA")
+    assert winner.serve == ServePoints(60, 40, 30, 12)
+    assert loser.serve == ServePoints(71, 46, 27, 15)
+
+
+@pytest.mark.parametrize("serve", [
+    {"w_svpt": "", "w_1stIn": "", "w_1stWon": "", "w_2ndWon": ""},
+    {"w_1stWon": ""},
+    {"w_svpt": "NA"},
+    {"w_1stIn": "40.5"},
+    {"w_2ndWon": "-1"},
+    {"w_svpt": "0", "w_1stIn": "0", "w_1stWon": "0", "w_2ndWon": "0"},
+    {"w_1stIn": "61"},
+    {"w_1stWon": "41"},
+    {"w_2ndWon": "21"},
+    # One past what the SMALLINT column holds: storing it would abort the whole load.
+    {"w_svpt": "32768"},
+    {"w_svpt": "40000", "w_1stIn": "30", "w_1stWon": "20", "w_2ndWon": "10"},
+])
+def test_unusable_serve_points_stay_empty_and_keep_the_box_score(serve):
+    winner, loser = parse_rows([_serve_row(**serve)], "ATP")
+    assert winner.serve is None
+    assert (winner.aces, winner.double_faults, winner.service_games) == (5, 2, 10)
+    assert loser.serve == ServePoints(60, 40, 30, 12)
+
+
+def test_a_real_zero_beside_recorded_serve_points_is_kept():
+    winner, _ = parse_rows([_serve_row(w_svpt="4", w_1stIn="2", w_1stWon="0", w_2ndWon="0")], "ATP")
+    assert winner.serve == ServePoints(4, 2, 0, 0)
+
+
+def test_the_largest_storable_serve_total_is_kept():
+    winner, _ = parse_rows([_serve_row(w_svpt="32767")], "ATP")
+    assert winner.serve == ServePoints(32767, 40, 30, 12)
+
+
+def test_serve_points_alone_do_not_create_a_box_score():
+    assert len(parse_rows([_serve_row(w_ace="", w_df="", w_SvGms="")], "ATP")) == 1
+
+
+def test_a_row_without_serve_columns_still_gives_its_box_score():
+    row = {key: value for key, value in _serve_row().items() if key.partition("_")[2] not in SERVE_FIELDS}
+    assert [(box.aces, box.serve) for box in parse_rows([row], "ATP")] == [(5, None), (5, None)]
+    assert missing_serve_columns(row) == [f"{side}_{field}" for side in "lw" for field in sorted(SERVE_FIELDS)]

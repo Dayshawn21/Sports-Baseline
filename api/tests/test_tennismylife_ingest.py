@@ -1,5 +1,6 @@
 import asyncio
 import csv
+import hashlib
 from datetime import date
 from io import StringIO
 from pathlib import Path
@@ -8,7 +9,7 @@ import pytest
 import httpx
 
 from app.ingest import tennismylife
-from app.core.tennismylife import PlayerNameIndex
+from app.core.tennismylife import PlayerNameIndex, ServePoints
 from app.ingest.tennismylife import Counts, SourceFile, collect_rows, source_files
 
 TODAY = date(2026, 10, 20)
@@ -223,3 +224,68 @@ def test_a_file_without_rows_or_header_is_accepted(rows):
     for contents in ("", _csv(rows[:1]).splitlines()[0] + "\n"):
         collect_rows(contents, SOURCE, date(2026, 1, 1), INDEX, {}, counts)
     assert counts.rows_read == 0
+
+
+def test_serve_points_reach_the_stored_row_and_are_counted(rows):
+    counts, pending = Counts(), {}
+    collect_rows(_csv([dict(rows[0], l_svpt="0")]), SOURCE, date(2026, 1, 1), INDEX, pending, counts)
+    assert {stat.player_id: stat.serve for _, stat in pending.values()} == {11: ServePoints(71, 46, 27, 15), 22: None}
+    assert (counts.unique, counts.serve_points) == (2, 1)
+
+
+def test_a_file_without_serve_columns_warns_and_still_gives_box_scores(rows, caplog):
+    counts, pending = Counts(), {}
+    collect_rows(_csv(rows[:1]).replace("w_svpt", "w_points", 1), SOURCE, date(2026, 1, 1), INDEX, pending, counts)
+    assert (counts.unique, counts.serve_points) == (2, 1)
+    assert "2026.csv has no serve columns: w_svpt" in caplog.text
+
+
+def test_until_is_inclusive_and_limits_rows_and_yearly_files(rows):
+    for until, unique in ((date(2026, 1, 2), 2), (date(2026, 1, 1), 0)):
+        counts, pending = Counts(), {}
+        collect_rows(_csv(rows[:1]), SOURCE, date(2025, 12, 1), INDEX, pending, counts, until=until)
+        assert (len(pending), counts.unique) == (unique, unique)
+
+
+def test_a_reload_that_ends_last_year_never_asks_for_this_years_file(rows, monkeypatch):
+    _patch_run(rows, monkeypatch)
+    asked = []
+
+    async def download(_client, path):
+        asked.append(path)
+        return _csv(rows[:1])
+
+    monkeypatch.setattr(tennismylife, "_download", download)
+    asyncio.run(tennismylife.run(date(2025, 12, 1), until=date(2025, 12, 31), dry_run=True))
+    assert [path for path in asked if "20" in path] == [
+        "2025.csv", "2025_challenger.csv", "atp_quali/2025_atp_quali.csv", "2025_wta.csv"]
+
+
+def test_each_read_file_logs_the_hash_of_its_contents(rows, monkeypatch, caplog):
+    _patch_run(rows, monkeypatch)
+    caplog.set_level("INFO")
+    asyncio.run(tennismylife.run(date(2026, 1, 1), dry_run=True))
+    digest = hashlib.sha256(_csv(rows[:1]).encode()).hexdigest()
+    assert f"Read 2026_wta.csv sha256={digest}" in caplog.text
+
+
+@pytest.mark.parametrize("argv", [["--since", "2026-01-05", "--until", "2026-01-04"], ["--until", "2999-01-01"]])
+def test_a_backwards_or_future_end_date_is_refused(argv, capsys):
+    with pytest.raises(SystemExit):
+        tennismylife.parse_args(argv, date(2026, 1, 10))
+    assert "--until" in capsys.readouterr().err
+
+
+def test_the_daily_run_keeps_an_event_dated_after_today(rows, monkeypatch):
+    # Qualifying is played before the event's own start date.
+    _patch_run(rows, monkeypatch)
+
+    class Today(date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 1, 1)
+
+    monkeypatch.setattr(tennismylife, "date", Today)
+    counts = asyncio.run(tennismylife.run(date(2025, 12, 11), dry_run=True))
+    assert sum(c.unique for c in counts.values()) == 2
+    assert tennismylife.parse_args([], date(2026, 1, 1)) == (date(2025, 12, 11), None, False)

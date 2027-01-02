@@ -12,7 +12,7 @@ largest gap, coarse grid then fine grid.
 
 `--dispersion` measures how much wider per-match aces and double faults are
 than a binomial on that match's serve points, from the 2026 TennisMyLife ATP
-and WTA files (`player_match_stats` has no serve points). Each player's rate
+and WTA files (read directly, not from `player_match_stats`). Each player's rate
 is their leave-one-out rate in the file. The fitted gamma shape therefore
 also covers the error in an estimated rate, which the simulation faces too.
 

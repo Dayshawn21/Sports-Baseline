@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Optional
 
@@ -14,7 +14,9 @@ from app.core.box_score_join import (
     JoinResult,
     join_box_score,
     winner_first,
+    _facts,
 )
+from app.core.tennismylife import ServePoints, StoredServePoints
 
 
 @dataclass(frozen=True)
@@ -35,6 +37,7 @@ class PlayerMatchStat:
     round: Optional[str] = None
     tournament: Optional[str] = None
     score: Optional[str] = None
+    serve: ServePoints | None = None
 
 
 async def upsert_player_match_stats(
@@ -50,12 +53,16 @@ async def upsert_player_match_stats(
                 player_id, source, source_match_key, match_date, surface, result,
                 aces, double_faults, service_games, break_points_faced,
                 break_points_saved, break_chances_created, break_points_converted,
-                opponent_name, round, tournament, score, fetched_at
+                opponent_name, round, tournament, score,
+                service_points, first_serves_in, first_serve_points_won, second_serve_points_won,
+                fetched_at
             ) VALUES (
                 :player_id, :source, :source_match_key, :match_date, :surface, :result,
                 :aces, :double_faults, :service_games, :break_points_faced,
                 :break_points_saved, :break_chances_created, :break_points_converted,
-                :opponent_name, :round, :tournament, :score, now()
+                :opponent_name, :round, :tournament, :score,
+                :service_points, :first_serves_in, :first_serve_points_won, :second_serve_points_won,
+                now()
             )
             ON CONFLICT ON CONSTRAINT uq_player_match_stats_source DO UPDATE SET
                 -- One row now lives through placeholder, score-only and full stats, and
@@ -74,6 +81,12 @@ async def upsert_player_match_stats(
                 round = EXCLUDED.round,
                 tournament = EXCLUDED.tournament,
                 score = COALESCE(EXCLUDED.score, player_match_stats.score),
+                service_points = COALESCE(EXCLUDED.service_points, player_match_stats.service_points),
+                first_serves_in = COALESCE(EXCLUDED.first_serves_in, player_match_stats.first_serves_in),
+                first_serve_points_won = COALESCE(
+                    EXCLUDED.first_serve_points_won, player_match_stats.first_serve_points_won),
+                second_serve_points_won = COALESCE(
+                    EXCLUDED.second_serve_points_won, player_match_stats.second_serve_points_won),
                 fetched_at = now()
             """
         ),
@@ -96,6 +109,10 @@ async def upsert_player_match_stats(
                 "round": stat.round,
                 "tournament": stat.tournament,
                 "score": stat.score,
+                "service_points": stat.serve.service_points if stat.serve else None,
+                "first_serves_in": stat.serve.first_serves_in if stat.serve else None,
+                "first_serve_points_won": stat.serve.first_serve_points_won if stat.serve else None,
+                "second_serve_points_won": stat.serve.second_serve_points_won if stat.serve else None,
             }
             for stat in stats
         ],
@@ -193,3 +210,55 @@ async def get_box_score_candidates(
         },
     )
     return group_candidate_rows([dict(r) for r in rows.mappings().all()])
+
+
+async def get_serve_points(
+    db: AsyncSession, pairs: list[tuple[int, int]],
+) -> dict[tuple[int, int], StoredServePoints]:
+    """TennisMyLife serve points per settled (player, match), for research only.
+
+    Kept apart from the shared join, which prefers the TennisAbstract row and would hide them.
+    A pair without a proven box score, or whose box score has no serve points, is left out.
+    So is one whose stored copies disagree: nothing says which copy is right.
+    """
+    contexts = await get_box_score_candidates(db, pairs, sources=("tennismylife",))
+    joined = {pair: copies for pair, context in contexts.items() if (copies := _joined_copies(context))}
+    if not joined:
+        return {}
+    rows = await db.execute(
+        text("""
+            SELECT id, source, service_points, first_serves_in, first_serve_points_won, second_serve_points_won
+            FROM player_match_stats
+            WHERE id = ANY(CAST(:ids AS bigint[])) AND service_points IS NOT NULL
+        """),
+        {"ids": sorted({stats_id for copies in joined.values() for stats_id in copies})},
+    )
+    stored = {
+        r["id"]: (r["source"], ServePoints(
+            r["service_points"], r["first_serves_in"], r["first_serve_points_won"], r["second_serve_points_won"],
+        ))
+        for r in rows.mappings().all()
+    }
+    found: dict[tuple[int, int], StoredServePoints] = {}
+    for pair, copies in joined.items():
+        with_serve = [stats_id for stats_id in copies if stats_id in stored]
+        if len({stored[stats_id][1] for stats_id in with_serve}) == 1:
+            source, points = stored[with_serve[0]]
+            found[pair] = StoredServePoints(with_serve[0], points, source, tuple(with_serve))
+    return found
+
+
+def _joined_copies(context: BoxScoreContext) -> list[int]:
+    """The joined row first, then the rows the shared join treats as the same box score.
+
+    One match can sit under two source keys, and the two can spell the opponent differently.
+    """
+    joined = context.join().candidate
+    if joined is None:
+        return []
+    copies = [
+        c.stats_id for c in context.candidates
+        if c.stats_id != joined.stats_id and _facts(c) == _facts(joined)
+        and replace(context, candidates=[c]).join().candidate is not None
+    ]
+    return [joined.stats_id, *sorted(copies)]
